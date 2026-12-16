@@ -401,6 +401,76 @@ public class HomeModesIntegrationTest {
         assertMatchesRecording("/home-navigation-trace.txt", trace.toString());
     }
 
+    @Test public void returningHomeWithNothingChangedRebuildsNothing() throws Exception {
+        for (DockPreferences.Orientation mode : DockPreferences.Orientation.values()) {
+            choose(mode, 5);
+            focusHeader("");
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 50);
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 50);
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 60);
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 60);
+            RecyclerView dock = field("dockRecycler"), grid = field("grid");
+            int[] changes = {0};
+            RecyclerView.AdapterDataObserver counter = new RecyclerView.AdapterDataObserver() {
+                @Override public void onChanged() { changes[0]++; }
+                @Override public void onItemRangeChanged(int start, int count) { changes[0]++; }
+            };
+            dock.getAdapter().registerAdapterDataObserver(counter);
+            grid.getAdapter().registerAdapterDataObserver(counter);
+            View card = focusedCard();
+            int slot = focusedIn(dock), cell = focusedIn(grid);
+            View scroll = field("classicHomeScroll");
+            int scrolled = scroll.getScrollY();
+            assertNotNull(mode + state(), card);
+            controller.pause().resume();
+            frames(60);
+            dock.getAdapter().unregisterAdapterDataObserver(counter);
+            grid.getAdapter().unregisterAdapterDataObserver(counter);
+            assertEquals(mode + ": tiles were rebuilt", 0, changes[0]);
+            assertEquals(mode + ": the same app keeps the same view", card, focusedCard());
+            assertEquals(mode + state(), slot, focusedIn(dock));
+            assertEquals(mode + state(), cell, focusedIn(grid));
+            assertEquals(mode + ": Home stays where it was", scrolled, scroll.getScrollY());
+            assertGliderOnFocusedCard(mode + ": after returning");
+        }
+    }
+
+    @Test public void returningHomeShowsWhatChangedMeanwhile() throws Exception {
+        AppAdapter adapter = field("adapter");
+        android.content.pm.PackageManager pm = home.getPackageManager();
+        int before = adapter.allEntriesSnapshot().size();
+
+        ComponentName added = new ComponentName("com.example.appz", "com.example.Main");
+        Shadows.shadowOf(pm).addActivityIfNotPresent(added);
+        IntentFilter filter = new IntentFilter(Intent.ACTION_MAIN);
+        filter.addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
+        Shadows.shadowOf(pm).addIntentFilterForActivity(added, filter);
+        controller.pause().resume();
+        frames(60);
+        assertEquals("an installed app appears", before + 1, adapter.allEntriesSnapshot().size());
+
+        Shadows.shadowOf(pm).removeActivity(added);
+        controller.pause().resume();
+        frames(60);
+        assertEquals("a removed app goes", before, adapter.allEntriesSnapshot().size());
+
+        ChildModeManager.setChildModeEnabled(home, true);
+        ChildModeManager.setAppHidden(home, "com.example.appc", true);
+        home.reloadTiles();
+        frames(60);
+        assertEquals("a hidden app goes at once", before - 1, adapter.allEntriesSnapshot().size());
+        assertTrue(hasApp(adapter, "com.example.appa") && !hasApp(adapter, "com.example.appc"));
+        ChildModeManager.setChildModeEnabled(home, false);
+        home.reloadTiles();
+        frames(60);
+        assertEquals("and returns with Child Mode off", before, adapter.allEntriesSnapshot().size());
+    }
+
+    private static boolean hasApp(AppAdapter adapter, String pkg) {
+        for (AppAdapter.Entry entry : adapter.allEntriesSnapshot()) if (entry.pkg.equals(pkg)) return true;
+        return false;
+    }
+
     /** The prayer popup's layout, texts and DPAD path, compared with a recording of how they were. */
     @Test public void prayerPopupLooksAndStepsAsRecorded() throws Exception {
         StringBuilder trace = new StringBuilder();
