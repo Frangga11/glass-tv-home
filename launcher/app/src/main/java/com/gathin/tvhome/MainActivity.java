@@ -1904,7 +1904,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
      */
     boolean reloadTiles() {
         updateTopBarUserIcon();
-        if (adapter != null) adapter.invalidateCache();
         // Read these before reload(): rebinding can move focus to the first tile and overwrite them.
         final String returnKey = lastFocusedKey;
         final int returnSlot = lastFocused;
@@ -1912,9 +1911,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         final String returnTopPillKey = lastFocusedTopPillKey;
         final List<Cards.Card> none = Collections.emptyList();
         cards = moduleCards ? CardFeature.run(() -> Cards.discover(this, hiddenApps, Cards.load(Cards.storeFile(this))), none) : none;
+        boolean previewDropped = adapter.isMoveTransactionActive(); // reload() gives up an unfinished move.
         boolean rebuilt = adapter.reload(cards.isEmpty() ? none : CardFeature.run(() -> Cards.shown(cards), none));
-        if (dockAdapter != null) dockAdapter.refresh();
-        applyDockLayout();
+        // Nothing changed: every tile keeps its view, its focus and its place on screen.
+        if (rebuilt || previewDropped) {
+            if (dockAdapter != null) dockAdapter.refresh();
+            applyDockLayout();
+        }
         // RecyclerView rebinding may transiently move focus and fire onTileFocused(). Preserve
         // the user's top-bar destination across that internal rebuild; it is not a user move.
         int dockPosition = dockAdapter == null ? -1 : dockAdapter.positionOf(returnKey);

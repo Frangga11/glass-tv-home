@@ -271,6 +271,10 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
         // The same installed packages can expose different launchable activities by app mode.
         // Include the catalog policy in the signature so switching modes cannot reuse a stale inventory.
         parts.add("@classic-mode:" + classicVerticalMode);
+        // Child Mode and the active profile decide which installed apps are shown.
+        Set<String> childHidden = ChildModeManager.isChildModeEnabled(ctx)
+                ? ChildModeManager.getHiddenApps(ctx) : Collections.emptySet();
+        for (String pkg : childHidden) parts.add("@hidden:" + pkg);
         Collections.sort(parts);
         String signature = android.text.TextUtils.join(";", parts);
         if (signature.equals(builtFrom) && !items.isEmpty()) return false;
@@ -284,7 +288,7 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
             if (ri.activityInfo == null) continue;
             String pkg = ri.activityInfo.packageName;
             if (!seenPackages.add(pkg)) continue;
-            if (pkg.equals(ctx.getPackageName()) || hidden.contains(pkg) || ChildModeManager.isAppHidden(ctx, pkg)) continue;
+            if (pkg.equals(ctx.getPackageName()) || hidden.contains(pkg) || childHidden.contains(pkg)) continue;
             ComponentName component = new ComponentName(pkg, ri.activityInfo.name);
             Cards.Card card = cardByPkg.get(pkg);
             if (card != null && !card.component.equals(component)) continue;   // the card stands in for this tile
