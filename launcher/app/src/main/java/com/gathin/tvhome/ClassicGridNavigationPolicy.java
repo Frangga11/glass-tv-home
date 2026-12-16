@@ -42,9 +42,9 @@ final class ClassicGridNavigationPolicy {
         }
     }
 
-    /** Width of one Dock slot in Grid columns; the Dock divides the row by at least five slots. */
+    /** Width of one Dock slot in Grid columns. */
     private static float slotInColumns(int capacity, int columns) {
-        return columns / (float) Math.max(DockGeometry.horizontalGridColumns(), capacity);
+        return columns / (float) Math.max(1, capacity);
     }
 
     /** The Grid column under a Dock slot. The Dock is centred, so this follows position, not index. */

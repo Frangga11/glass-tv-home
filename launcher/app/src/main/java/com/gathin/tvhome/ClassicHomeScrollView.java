@@ -20,6 +20,8 @@ import android.widget.ScrollView;
  */
 final class ClassicHomeScrollView extends ScrollView {
     private static final long GLIDE_MS = 220L;
+    /** Started one frame in, so the first frame after a key press already shows movement. */
+    private static final long FIRST_FRAME_MS = 16L;
     private static final long REDUCED_GLIDE_MS = 120L;
 
     /** Follows a glide frame by frame, after the content has moved. */
@@ -96,6 +98,7 @@ final class ClassicHomeScrollView extends ScrollView {
         });
         glide = new ClassicScrollGlide(getScrollY(), target);
         glideAnimator = animator;
+        animator.setCurrentPlayTime(FIRST_FRAME_MS);
         animator.start();
     }
 

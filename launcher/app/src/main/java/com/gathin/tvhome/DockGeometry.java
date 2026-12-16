@@ -3,8 +3,8 @@ package com.gathin.tvhome;
 /**
  * Single source of truth for the horizontal Dock's visual geometry.
  *
- * Horizontal Dock/Grid geometry shares a 30dp left/right/bottom safe frame (29dp top), a five-column
- * slot model, 6/8dp horizontal and 6/12dp vertical decoration offsets, 14dp tray inset, 8dp Grid-to-tray
+ * Horizontal Dock/Grid geometry shares a 30dp left/right/bottom safe frame (29dp top), one
+ * slot per app of the chosen capacity, 6/8dp horizontal and 6/12dp vertical decoration offsets, 14dp tray inset, 8dp Grid-to-tray
  * breathing room, and a 30dp information-shelf-to-tray gap. The Dock and Grid remain independent
  * RecyclerViews but derive their card and slot sizes from this class.
  */
@@ -17,7 +17,6 @@ final class DockGeometry {
     /** Legacy shelf baseline keeps the information panels stationary while Dock cards shrink. */
     private static final float SHELF_ANCHOR_DOCK_EXTRA_HEIGHT_DP = 18f;
     private static final float DOCK_TILE_SCALE = 0.95f;
-    private static final float DOCK_SLOT_GAP_DP = 32f;
     private static final float GRID_TO_TRAY_GAP_DP = 8f;
     private static final float ITEM_EXTRA_HEIGHT_DP = 45f;
     private static final float SAFE_HORIZONTAL_MARGIN_DP = 30f;
@@ -27,24 +26,19 @@ final class DockGeometry {
 
     private DockGeometry() { }
 
-    static int horizontalGridColumns() {
-        return 5;
-    }
-
+    /** One Dock slot: the row divided by the chosen capacity, the same cell a Grid column gets. */
     static int horizontalSlotWidthPx(int safeContentWidthPx, int capacity) {
-        int columns = Math.max(horizontalGridColumns(), DockPreferences.normalizeCapacity(capacity));
-        return Math.max(0, safeContentWidthPx / columns);
+        return Math.max(0, safeContentWidthPx / DockPreferences.normalizeCapacity(capacity));
     }
 
-    /** Five-column Grid viewport width chosen so its cells match the Dock slots at capacities 4/5/6. */
+    /** The Grid has as many columns as the Dock has slots, so it always uses the full content width. */
     static int horizontalGridWidthPx(int safeContentWidthPx, int capacity) {
-        int columns = Math.max(horizontalGridColumns(), DockPreferences.normalizeCapacity(capacity));
-        return Math.max(0, safeContentWidthPx * horizontalGridColumns() / columns);
+        return Math.max(0, safeContentWidthPx);
     }
 
     static int horizontalTileWidthPx(int safeContentWidthPx, int capacity, float density) {
-        int gridWidth = horizontalGridWidthPx(safeContentWidthPx, capacity);
-        return AppAdapter.tileWidthPx(gridWidth, horizontalGridColumns(), density);
+        return AppAdapter.tileWidthPx(horizontalGridWidthPx(safeContentWidthPx, capacity),
+                DockPreferences.normalizeCapacity(capacity), density);
     }
 
     /** Dock-only tile width: shrink the Dock without changing AppAdapter/Grid geometry. */
@@ -60,11 +54,9 @@ final class DockGeometry {
         return Math.max(Math.round(80 * density), Math.round(base * DOCK_TILE_SCALE));
     }
 
-    /** Keep a consistent visual gap after shrinking Dock cards; the glass tray remains full width. */
+    /** Dock slots are Grid cells, so every Dock app stands exactly above its Grid column. */
     static int horizontalDockSlotWidthPx(int safeContentWidthPx, int capacity, float density) {
-        int cell = horizontalSlotWidthPx(safeContentWidthPx, capacity);
-        int tile = horizontalDockTileWidthPx(safeContentWidthPx, capacity, density);
-        return Math.min(cell, tile + Math.round(DOCK_SLOT_GAP_DP * density));
+        return horizontalSlotWidthPx(safeContentWidthPx, capacity);
     }
 
     /**
@@ -126,7 +118,7 @@ final class DockGeometry {
     }
 
     /**
-     * Center Dock slots whose widths match the five-column Grid cells.
+     * Center Dock slots whose widths match the Grid cells.
      * The offset is measured inside the safe content viewport, not the full screen.
      */
     static int horizontalCenterOffsetPx(int safeContentWidthPx, int slotWidthPx, int itemCount) {

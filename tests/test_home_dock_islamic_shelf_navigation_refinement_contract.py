@@ -20,7 +20,6 @@ class HomeDockIslamicShelfNavigationContractTest(unittest.TestCase):
         self.assertIn("horizontalDockTileWidthPx", GEOMETRY)
         self.assertIn("verticalDockTileWidthPx", GEOMETRY)
         self.assertIn("horizontalDockSlotWidthPx", GEOMETRY)
-        self.assertIn("DOCK_SLOT_GAP_DP = 32f", GEOMETRY)
         self.assertIn("horizontalDockTileWidthPx(horizontalWidth, capacity, density)", DOCK)
         self.assertIn("horizontalDockSlotWidthPx(horizontalWidth, capacity, density)", DOCK)
         self.assertIn("verticalDockTileWidthPx(inner, density)", DOCK)
@@ -240,9 +239,6 @@ class HomeAppModeContractTest(unittest.TestCase):
         self.assertIn("int left = inset;", carousel)
         self.assertIn("int right = Math.max(left, getWidth() - inset);", carousel)
         self.assertIn("settleHorizontalCarouselOffset(targetOffset, slotWidth)", MAIN)
-        self.assertIn("onAnimationCancel", MAIN)
-        self.assertIn("ValueAnimator.ofInt(currentOffset, targetOffset)", MAIN)
-        self.assertIn("setDuration(240)", MAIN)
         self.assertIn("DecelerateInterpolator(1.5f)", MAIN)
         self.assertIn("horizontalDockTileWidthPx(horizontalWidth, capacity, density)", dock)
         self.assertIn("horizontalDockSlotWidthPx(horizontalWidth, capacity, density)", dock)
@@ -254,13 +250,11 @@ class HomeAppModeContractTest(unittest.TestCase):
         align_start = MAIN.index("private void alignHorizontalCarousel(int position, boolean animate)")
         align_end = MAIN.index("private void focusDockTileWhenLaidOut", align_start)
         align = MAIN[align_start:align_end]
-        self.assertGreaterEqual(align.count("syncFocusedDockGlider();"), 3)
-        self.assertIn("horizontalCarouselTargetOffsetPx == targetOffset) {", align)
-        self.assertIn("if (!horizontalCarouselGliderAnchored) syncFocusedDockGlider();", align)
-        self.assertIn("horizontalCarouselGliderAnchored = false;", align)
-        self.assertIn("moveFocusedDockGlider(false)", align)
-        self.assertIn("shouldAnchorHorizontalCarouselGlider(position)", MAIN)
-        self.assertIn("if (deferHorizontalCarouselGliderMove && inDock)", MAIN)
+        # The row is laid out at its destination once; only finished pictures move per frame.
+        self.assertIn("ValueAnimator.ofFloat(shift, 0f)", align)
+        update = align[align.index("addUpdateListener"):align.index("addListener(new")]
+        self.assertIn("setCarouselShift(", update)
+        self.assertNotIn("scrollBy(", align)
         self.assertNotIn("LinearSmoothScroller", MAIN)
 
     def test_latest_quick_settings_master_is_preserved_on_this_feature_branch(self):

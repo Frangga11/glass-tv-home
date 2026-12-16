@@ -12,6 +12,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.Rect;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.provider.Settings;
@@ -125,7 +126,7 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
 
     private final Context ctx;
     private final TileListener listener;
-    private final int gridColumns;
+    private int gridColumns;
     /** Dock order (config.xml dock_apps, or a theme's config.json). */
     private final List<String> favourites;
     /** Never shown as tiles (res/values/config.xml, hidden_apps). */
@@ -224,6 +225,16 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
     void refreshPresentation() {
         presentationSnapshot = null;
         notifyDataSetChanged();
+    }
+
+    /** Tiles are sized for the row they sit in; a new column count gets new holders. */
+    void setGridColumns(int columns) {
+        gridColumns = Math.max(1, columns);
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return gridColumns;
     }
 
     boolean isClassicVerticalMode() { return classicVerticalMode; }
@@ -387,11 +398,41 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
                 Resources resources = pm.getResourcesForApplication(ri.activityInfo.applicationInfo);
                 // Keep at least xhdpi detail rather than downsampling artwork before the focus zoom.
                 int density = Math.max(DisplayMetrics.DENSITY_XHIGH, ctx.getResources().getDisplayMetrics().densityDpi);
-                return resources.getDrawableForDensity(id, density, null);
+                return fitBanner(resources.getDrawableForDensity(id, density, null));
             } catch (PackageManager.NameNotFoundException | Resources.NotFoundException ignored) {
             }
         }
-        return ri.activityInfo.loadBanner(pm);
+        return fitBanner(ri.activityInfo.loadBanner(pm));
+    }
+
+    /**
+     * Artwork much larger than a tile at full focus zoom is reduced once, here. Kept whole, a row of
+     * 720p banners needed tens of megabytes of texture, and each one entering the screen was
+     * uploaded again in the middle of the slide.
+     */
+    private Drawable fitBanner(Drawable banner) {
+        if (!(banner instanceof BitmapDrawable)) return banner;
+        Bitmap bitmap = ((BitmapDrawable) banner).getBitmap();
+        if (bitmap == null || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0
+                || bitmap.getConfig() == Bitmap.Config.HARDWARE) return banner;
+        float density = ctx.getResources().getDisplayMetrics().density;
+        float scale = Math.max(DESIGN_W_DP * DOCK_FOCUS_SCALE * density / bitmap.getWidth(),
+                DESIGN_H_DP * DOCK_FOCUS_SCALE * density / bitmap.getHeight());
+        if (scale < 0.75f) {
+            try {
+                int width = Math.round(bitmap.getWidth() * scale), height = Math.round(bitmap.getHeight() * scale);
+                // Halving first keeps thin lettering clean; one large bilinear step skips pixels.
+                while (bitmap.getWidth() >= width * 2 && bitmap.getHeight() >= height * 2) {
+                    bitmap = Bitmap.createScaledBitmap(bitmap, bitmap.getWidth() / 2, bitmap.getHeight() / 2, true);
+                }
+                bitmap = Bitmap.createScaledBitmap(bitmap, Math.max(1, width), Math.max(1, height), true);
+                banner = new BitmapDrawable(ctx.getResources(), bitmap);
+            } catch (OutOfMemoryError e) {
+                return banner;
+            }
+        }
+        bitmap.prepareToDraw();
+        return banner;
     }
 
     @NonNull
@@ -699,8 +740,14 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
     /** Reports one moved tile as a move, so the others keep their views instead of all rebinding. */
     static void notifyOrder(RecyclerView.Adapter<?> adapter, List<String> before, List<String> after) {
         int[] move = DockLayoutModel.singleMove(before, after);
-        if (move == null) adapter.notifyDataSetChanged();
-        else if (move.length == 2) adapter.notifyItemMoved(move[0], move[1]);
+        if (move == null) {
+            androidx.recyclerview.widget.DiffUtil.calculateDiff(new androidx.recyclerview.widget.DiffUtil.Callback() {
+                @Override public int getOldListSize() { return before.size(); }
+                @Override public int getNewListSize() { return after.size(); }
+                @Override public boolean areItemsTheSame(int a, int b) { return before.get(a).equals(after.get(b)); }
+                @Override public boolean areContentsTheSame(int a, int b) { return true; }
+            }).dispatchUpdatesTo(adapter);
+        } else if (move.length == 2) adapter.notifyItemMoved(move[0], move[1]);
     }
 
     /** Immutable presentation partition shared by the independent Dock and App Grid adapters. */
@@ -945,14 +992,12 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
                     view.animate().scaleX(s).scaleY(s)
                             .setDuration(focused ? 120 : 80)
                             .setInterpolator(ZOOM_REDUCED)
-                            .withLayer()
                             .start();
                     name.animate().alpha(focused ? 1f : 0f).setDuration(100).start();
                 } else {
                     view.animate().scaleX(s).scaleY(s)
                             .setDuration(focused ? 320 : 200)
                             .setInterpolator(focused ? ZOOM_IN : ZOOM_OUT)
-                            .withLayer()
                             .start();
                     name.animate().alpha(focused ? 1f : 0f)
                             .translationY(0f)

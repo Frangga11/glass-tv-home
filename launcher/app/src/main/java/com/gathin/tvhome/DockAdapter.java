@@ -128,6 +128,7 @@ final class DockAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
         // Dock and Grid share Holder; recycling must never leave an animated Rim
         // or a scaled card attached to the next app identity.
         holder.setBreathingRimFocused(false);
+        holder.itemView.setTranslationX(0f);
         holder.card.animate().cancel();
         holder.name.animate().cancel();
         holder.card.setScaleX(1f);

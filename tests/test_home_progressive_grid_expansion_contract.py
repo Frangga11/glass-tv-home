@@ -45,15 +45,15 @@ class ProgressiveGridExpansionContractTest(unittest.TestCase):
         self.assertIn("applyDockLayout();", method)
 
 
-    def test_column_change_recreates_atomic_grid_and_restores_stable_focus_identity(self):
-        start = MAIN.index("protected void onResume()")
-        end = MAIN.index("\n    @Override", start + 30)
-        on_resume = MAIN[start:end]
-        self.assertIn("Config latestConfig = Config.load(this);", on_resume)
-        self.assertIn("if (latestConfig.columns != COLUMNS)", on_resume)
-        self.assertIn("recreate();", on_resume)
-        self.assertIn("return;", on_resume)
-        self.assertIn("COLUMNS = cfg.columns;", MAIN)
+    def test_column_change_updates_every_consumer_at_once(self):
+        columns = MAIN[MAIN.index("private void applyGridColumns(int columns)"):MAIN.index("private void applyDockLayout()")]
+        for consumer in ("adapter.setGridColumns(columns);", "COLUMNS = columns;", ".setSpanCount(columns);",
+                         "cachedGridRowPitchPx = 0;"):
+            self.assertIn(consumer, columns)
+        layout = MAIN[MAIN.index("private void applyDockLayout()"):]
+        self.assertLess(layout.index("applyGridColumns(preferences.capacity);"),
+                        layout.index("adapter.refreshPresentation();"))
+        self.assertIn("COLUMNS = DockPreferences.load(this).capacity;", MAIN)
         self.assertIn("navigationPrefs.getString(NavigationState.HOME_FOCUS_KEY, null)", MAIN)
         self.assertIn("putString(NavigationState.HOME_FOCUS_KEY, lastFocusedKey)", MAIN)
 
@@ -442,12 +442,13 @@ class FocusShapeAndMoveModeSyncContractTest(unittest.TestCase):
 
     def test_classic_move_reflow_hard_syncs_glider_to_translated_focused_card(self):
         sync = MAIN[MAIN.index("private void syncFocusedAppGliderImmediately"):
-                    MAIN.index("private boolean shouldAnchorHorizontalCarouselGlider")]
+                    MAIN.index("private String lastNavSoundKey;")]
         self.assertIn("glider.moveToVisualImmediately(", sync)
         self.assertIn("syncFocusedAppGliderImmediately();", MAIN)
         self.assertIn("card.setTranslationX(dx * (1f - fraction));", MAIN)
         self.assertIn("card.setTranslationY(dy * (1f - fraction));", MAIN)
         self.assertIn("|| classicMoveReflowPending) return;", MAIN)
+        self.assertIn("for (CardSlide slide : classicMoveSlides) slide.show(fraction);", MAIN)
 
     def test_mode_change_invalidates_the_shared_partition_and_notifies_grid(self):
         start = APP_ADAPTER.index("void refreshPresentation()")

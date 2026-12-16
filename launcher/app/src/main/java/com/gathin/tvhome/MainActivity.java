@@ -143,11 +143,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private boolean horizontalCarouselMode;
     /** Pixel animator matching TV Home Universal's 240ms horizontal carousel pan. */
     private android.animation.ValueAnimator horizontalCarouselAnimator;
-    private int horizontalCarouselTargetOffsetPx = RecyclerView.NO_POSITION;
-    /** Keep the existing Glider at the Universal focus lane while the carousel row moves beneath it. */
-    private boolean horizontalCarouselGliderAnchored;
-    /** One focus callback may defer retargeting until its coordinated carousel pan has settled. */
-    private boolean deferHorizontalCarouselGliderMove;
+    /** How far the carousel's cards are still drawn from where they already are laid out. */
+    private float carouselShift;
     /** Classic-mode Grid stays parked out of sight until the user presses Down from the Dock. */
     private boolean horizontalGridExpanded;
     /** Serializes the first Dock-to-overflow reveal against repeated vertical DPAD input. */
@@ -498,7 +495,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
         Config cfg = Config.load(this);
-        COLUMNS = cfg.columns;
+        // One setting sizes both surfaces: the Dock holds this many apps and so does every Grid row.
+        COLUMNS = DockPreferences.load(this).capacity;
         android.content.SharedPreferences navigationPrefs =
                 getSharedPreferences(NavigationState.PREFS, MODE_PRIVATE);
         if (lastFocusedKey == null) {
@@ -1205,6 +1203,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
         // Hide the glass when focus leaves the tiles.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
+            if (newF != null && newF == gridWrap) return; // Move Mode is holding focus between two tiles.
             boolean onTile = newF != null && newF.getId() == R.id.card;
             if (horizontalThreeRowFrameActive) root.post(this::reassertThreeRowChrome);
             // Any non-Grid focus destination supersedes queued Grid/resume restoration work.
@@ -1864,16 +1863,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     protected void onResume() {
         super.onResume();
         activityResumed = true;
-        // COLUMNS is captured by GridLayoutManager, AppAdapter and DPAD mapping at Activity creation.
-        // Recreate as one atomic layout change instead of mutating only one of those consumers.
-        Config latestConfig = Config.load(this);
-        if (latestConfig.columns != COLUMNS) {
-            android.util.Log.i("TvHome.Layout", "Grid columns changed " + COLUMNS + " -> "
-                    + latestConfig.columns + "; rebuilding Classic Grid state");
-            if ((adapter != null && adapter.isMoveTransactionActive()) || movingPos >= 0) finishMove();
-            recreate();
-            return;
-        }
         standbyCoordinator = StandbyCoordinator.get(this);
         standbyCoordinator.bindHome(this);
         standbyCoordinator.onHomeResumed();
@@ -2123,13 +2112,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // Invalidate focus work queued before Home yielded the window to another Activity.
         gridFocusRequestGeneration++;
         cancelHorizontalGridRowTransition();
-        if (horizontalCarouselAnimator != null) {
-            horizontalCarouselAnimator.cancel();
-            horizontalCarouselAnimator = null;
-            horizontalCarouselTargetOffsetPx = RecyclerView.NO_POSITION;
-        }
-        horizontalCarouselGliderAnchored = false;
-        deferHorizontalCarouselGliderMove = false;
+        stopCarouselPan();
         activityResumed = false;
         updateHomeTabIndicator();
         unregisterReceiver(packageReceiver);
@@ -2359,6 +2342,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         Rect bounds = new Rect(0, 0, card.getWidth(), card.getHeight());
         root.offsetDescendantRectToMyCoords(card, bounds);
         offsetByAncestorTranslation(card, bounds);
+        bounds.offset(-Math.round(carouselShift), 0);
         float pad = 6f * density;
         float scale = isIconAnimationsEnabled() ? AppAdapter.focusScale(true) : 1f;
         float width = card.getWidth() * scale + 2f * pad;
@@ -2498,15 +2482,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // Dock is a newer, authoritative focus destination; cancel every queued Grid request.
         gridFocusRequestGeneration++;
         if (!dockVertical) cancelHorizontalGridRowTransition();
-        // When the carousel itself must pan, keep the existing Glider in its focus lane. The
-        // destination card will travel underneath it; hard-syncing to the pre-pan child would
-        // cancel the very box-glide we are preserving.
-        boolean preserveGlider = shouldAnchorHorizontalCarouselGlider(position);
-        deferHorizontalCarouselGliderMove = preserveGlider;
-        handleTileFocused(key, position, card, true);
-        deferHorizontalCarouselGliderMove = false;
-        horizontalCarouselGliderAnchored = preserveGlider;
+        // Lay the row out at its destination first; the cursor then heads straight for the place
+        // where this card comes to rest instead of chasing a moving one.
         if (horizontalCarouselMode) alignHorizontalCarousel(position, true);
+        handleTileFocused(key, position, card, true);
     }
 
     /** Hard-sync the one Glider to the currently translated card during Classic Move Mode reflow. */
@@ -2534,29 +2513,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             glider.moveToVisualImmediately(left + pad, top + pad,
                     left + width - pad, top + height - pad, radius);
         }
-    }
-
-    /** True only for an established Dock selection that is about to move under the focus lane. */
-    private boolean shouldAnchorHorizontalCarouselGlider(int position) {
-        if (!horizontalCarouselMode || reducedMotion || resuming || !hasWindowFocus()
-                || !lastFocusedDock || !glassShown || glider == null || !glider.isShowing()
-                || gliderOnPill || movingPos >= 0 || moveHandoffPending
-                || Math.abs(position - lastFocused) != 1
-                || dockRecycler == null || dockAdapter == null || dockRecycler.getWidth() <= 0) {
-            return false;
-        }
-        int capacity = DockPreferences.load(this).capacity;
-        int slotWidth = DockGeometry.horizontalDockSlotWidthPx(
-                DockGeometry.horizontalContentWidthPx(dockRecycler.getWidth(), density), capacity, density);
-        if (slotWidth <= 0) return false;
-        int tailInset = DockGeometry.horizontalCarouselTailInsetPx(
-                dockRecycler.getWidth(), slotWidth, dockAdapter.getItemCount(),
-                capacity, dockRecycler.getPaddingLeft());
-        int maxOffset = Math.max(0, dockAdapter.getItemCount() * slotWidth
-                + dockRecycler.getPaddingLeft() + dockRecycler.getPaddingRight()
-                + tailInset - dockRecycler.getWidth());
-        int targetOffset = Math.min(maxOffset, Math.max(0, position - 1) * slotWidth);
-        return Math.abs(targetOffset - horizontalCarouselScrollOffsetPx(slotWidth)) > 1;
     }
 
     /** The tile whose focus sound has been played; cleared when focus leaves the apps. */
@@ -2603,6 +2559,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         r.set(0, 0, card.getWidth(), card.getHeight());
         root.offsetDescendantRectToMyCoords(card, r);
         offsetByAncestorTranslation(card, r);
+        if (inDock) r.offset(-Math.round(carouselShift), 0);
         float pad = 6f * density;
         float focusScale = isIconAnimationsEnabled() ? AppAdapter.focusScale(inDock) : 1f;
         float w = card.getWidth() * focusScale + 2 * pad;
@@ -2616,9 +2573,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (classicGliderBlendActive) {
             // Classic vertical ScrollView owns the shape until its interpolated handoff completes.
             glider.setStyle(isGlassEffectsEnabled() ? Glider.GLASS : Glider.DARK);
-        } else if (deferHorizontalCarouselGliderMove && inDock) {
-            // The previous focused card occupies the same final second-slot anchor. Leave the
-            // shape alive there while RecyclerView carries the newly focused card underneath it.
         } else if (gliderOnPill) {
             if (inDock) glider.moveToScreen(x + pad, y + pad, x + w - pad, y + h - pad, cardRadius);
             else glider.moveTo(x + pad, y + pad, x + w - pad, y + h - pad, cardRadius);
@@ -3523,9 +3477,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         dockRecycler.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
     }
 
+    /** Every consumer of the column count changes together, before the rows are laid out again. */
+    private void applyGridColumns(int columns) {
+        adapter.setGridColumns(columns);
+        if (COLUMNS == columns) return;
+        COLUMNS = columns;
+        cachedGridRowPitchPx = 0;
+        classicPendingGridPosition = RecyclerView.NO_POSITION;
+        classicReturnColumn = RecyclerView.NO_POSITION;
+        ((GridLayoutManager) grid.getLayoutManager()).setSpanCount(columns);
+    }
+
     private void applyDockLayout() {
         if (gridWrap == null || grid == null || dockRecycler == null || dockAdapter == null) return;
         DockPreferences preferences = DockPreferences.load(this);
+        applyGridColumns(preferences.capacity);
         // Home Universal app modes are distinct presentation and navigation contracts:
         // VERTICAL = ordered Classic Dock + progressive Grid; HORIZONTAL = all-app Carousel Dock.
         dockVertical = false;
@@ -3543,6 +3509,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         dockAdapter.refresh();
         dockRecycler.setClipChildren(horizontalCarouselMode);
         if (!horizontalCarouselMode) {
+            stopCarouselPan();
             dockVertical = false;
             horizontalGridExpanded = true;
             horizontalGridViewportRows = 1;
@@ -3610,13 +3577,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // Use RecyclerView's full padded content area and apply a symmetric visual clip below.
         // The extra scroll extent is a final-item decoration, not host padding.
         dockRecycler.setClipToPadding(false);
-        if (!horizontalCarouselMode) {
-            if (horizontalCarouselAnimator != null) horizontalCarouselAnimator.cancel();
-            horizontalCarouselAnimator = null;
-            horizontalCarouselTargetOffsetPx = RecyclerView.NO_POSITION;
-            horizontalCarouselGliderAnchored = false;
-            deferHorizontalCarouselGliderMove = false;
-        }
         if (horizontalCarouselMode) {
             horizontalGridExpanded = false;
             horizontalGridViewportRows = 1;
@@ -4206,7 +4166,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private boolean movingDock;
     private RecyclerView movingRecycler;
     /** Only the positional reflow animators are tracked; focus scale and Move Mode wiggle stay independent. */
-    private final Map<View, android.animation.AnimatorSet> classicMoveReflowAnimations = new java.util.IdentityHashMap<>();
+    private android.animation.ValueAnimator classicMoveReflow;
+    private final List<CardSlide> classicMoveSlides = new ArrayList<>();
+    /** Same length and easing as the Classic scroll, so rows and cards arrive together. */
+    private static final long MOVE_SLIDE_MS = 220L;
+
+    private static final class CardSlide {
+        final View card;
+        final float dx, dy;
+
+        CardSlide(View card, float dx, float dy) {
+            this.card = card;
+            this.dx = dx;
+            this.dy = dy;
+        }
+
+        void show(float fraction) {
+            card.setTranslationX(dx * (1f - fraction));
+            card.setTranslationY(dy * (1f - fraction));
+        }
+    }
     private int classicMoveReflowGeneration;
 
     private void startMove(String key, boolean inDock) {
@@ -4368,6 +4347,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         movingRecycler = null;
         movingDock = false;
         if (recycler != null) recycler.setItemAnimator(null);
+        releaseMoveFocus();
     }
 
     private void moveTileAcrossRegion(String key, boolean toDock, int dockPosition) {
@@ -4452,6 +4432,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         } else {
             movingCard.requestFocus();
         }
+        releaseMoveFocus();
         // The focus callback selects the normal UI style; Move Mode then reapplies its one
         // canonical glass style after every RecyclerView rebind.
         glider.setMoveModeActive(true, isGlassEffectsEnabled());
@@ -4523,10 +4504,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 if (generation != classicMoveReflowGeneration) return true;
                 animateClassicMoveReflowInRecycler(before, dockRecycler, true);
                 if (!horizontalCarouselMode) animateClassicMoveReflowInRecycler(before, grid, false);
-                if (classicMoveReflowAnimations.isEmpty()) {
-                    classicMoveReflowPending = false;
-                    if (movingPos >= 0) syncFocusedAppGliderImmediately();
-                }
+                startClassicMoveSlides();
                 return true;
             }
         });
@@ -4549,50 +4527,68 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             float dy = previous.top - current.top;
             if (Math.abs(dx) < 1f && Math.abs(dy) < 1f) continue;
 
-            card.setTranslationX(dx);
-            card.setTranslationY(dy);
-            // Keep the single Glider locked to the selected card's real translated bounds.
-            // A spring retargeted from the old un-translated layout lags one DPAD step behind.
-            if (card == movingCard && movingPos >= 0) syncFocusedAppGliderImmediately();
-            android.animation.ValueAnimator progress = android.animation.ValueAnimator.ofFloat(0f, 1f);
-            progress.addUpdateListener(value -> {
-                float fraction = (Float) value.getAnimatedValue();
-                card.setTranslationX(dx * (1f - fraction));
-                card.setTranslationY(dy * (1f - fraction));
-                if (card == movingCard && movingPos >= 0) syncFocusedAppGliderImmediately();
-            });
-            android.animation.AnimatorSet slide = new android.animation.AnimatorSet();
-            slide.playTogether(progress);
-            slide.setDuration(170L);
-            slide.setInterpolator(new android.view.animation.DecelerateInterpolator());
-            classicMoveReflowAnimations.put(card, slide);
-            slide.addListener(new android.animation.AnimatorListenerAdapter() {
-                @Override public void onAnimationEnd(android.animation.Animator animation) {
-                    if (classicMoveReflowAnimations.get(card) == slide) {
-                        classicMoveReflowAnimations.remove(card);
-                    }
-                    if (classicMoveReflowAnimations.isEmpty()) {
-                        classicMoveReflowPending = false;
-                        if (movingPos >= 0) syncFocusedAppGliderImmediately();
-                    }
-                }
-            });
-            slide.start();
+            classicMoveSlides.add(new CardSlide(card, dx, dy));
         }
+    }
+
+    /** One animator moves every card; a set per card cost a listener chain each on every frame. */
+    private void startClassicMoveSlides() {
+        if (classicMoveSlides.isEmpty()) {
+            classicMoveReflowPending = false;
+            if (movingPos >= 0) syncFocusedAppGliderImmediately();
+            return;
+        }
+        final android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        classicMoveReflow = animator;
+        animator.setDuration(MOVE_SLIDE_MS);
+        animator.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
+        animator.addUpdateListener(value -> {
+            if (classicMoveReflow != animator) return;
+            float fraction = (Float) value.getAnimatedValue();
+            for (CardSlide slide : classicMoveSlides) slide.show(fraction);
+            // Keep the single Glider locked to the selected card's real translated bounds.
+            if (movingPos >= 0) syncFocusedAppGliderImmediately();
+        });
+        animator.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (classicMoveReflow != animator) return;
+                classicMoveReflow = null;
+                classicMoveSlides.clear();
+                classicMoveReflowPending = false;
+                if (movingPos >= 0) syncFocusedAppGliderImmediately();
+            }
+        });
+        animator.setCurrentPlayTime(FIRST_FRAME_MS);
+        animator.start();
     }
 
     /** Cancel only the reflow translations; never cancel focus scale or the Move Mode wiggle. */
     private void cancelClassicMoveReflowAnimations() {
         classicMoveReflowGeneration++;
         classicMoveReflowPending = false;
-        if (classicMoveReflowAnimations.isEmpty()) return;
-        List<Map.Entry<View, android.animation.AnimatorSet>> running =
-                new ArrayList<>(classicMoveReflowAnimations.entrySet());
-        classicMoveReflowAnimations.clear();
-        for (Map.Entry<View, android.animation.AnimatorSet> entry : running) {
-            entry.getValue().cancel();
-            entry.getKey().setTranslationX(0f);
-            entry.getKey().setTranslationY(0f);
+        android.animation.ValueAnimator running = classicMoveReflow;
+        classicMoveReflow = null;
+        if (running != null) running.cancel();
+        for (CardSlide slide : classicMoveSlides) slide.show(1f);
+        classicMoveSlides.clear();
+    }
+
+    /**
+     * A card that changes between Dock and Grid is taken off screen for one layout. Left alone,
+     * Android hands its focus to the first control it finds, which announced itself with a second
+     * sound. The shared frame keeps the focus until the card is back.
+     */
+    private void parkMoveFocus() {
+        gridWrap.setFocusable(true);
+        gridWrap.setFocusableInTouchMode(true);
+        gridWrap.setDefaultFocusHighlightEnabled(false);
+        gridWrap.requestFocus();
+    }
+
+    private void releaseMoveFocus() {
+        if (gridWrap != null && gridWrap.isFocusable() && !gridWrap.isFocused()) {
+            gridWrap.setFocusableInTouchMode(false);
+            gridWrap.setFocusable(false);
         }
     }
 
@@ -4644,6 +4640,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 return;
             }
             Map<String, Rect> previousRects = captureClassicMoveCardRects();
+            int dockSlots = dockAdapter.dockCapacity();
+            if ((currentIndex < dockSlots) != (target < dockSlots)) parkMoveFocus();
             if (!adapter.moveAllEntries(currentIndex, target)) return;
             SoundEffects.playNav();
 
@@ -5261,7 +5259,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (correction != 0) dockRecycler.scrollBy(correction, 0);
     }
 
-    /** Match Universal: selected index is anchored at slot two, with a 240ms decelerating pan. */
+    private static final long CAROUSEL_PAN_MS = 200L;
+    /** Started one frame in, so the first frame after a key press already shows movement. */
+    private static final long FIRST_FRAME_MS = 16L;
+
+    /**
+     * Match Universal: the selected app rests at slot two. The row is scrolled to its destination at
+     * once and its cards are drawn back where they were, then slid home. Scrolling on every frame
+     * made RecyclerView lay out and repaint the whole glass tray each time; sliding moves finished
+     * pictures only. Positions are final from the first frame, so a fast next press builds on them.
+     */
     private void alignHorizontalCarousel(int position, boolean animate) {
         if (!horizontalCarouselMode || dockRecycler == null || dockAdapter == null
                 || position < 0 || position >= dockAdapter.getItemCount()) return;
@@ -5281,84 +5288,46 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 + dockRecycler.getPaddingLeft() + dockRecycler.getPaddingRight()
                 + tailInset - dockRecycler.getWidth());
         int targetOffset = Math.min(maxOffset, Math.max(0, position - 1) * slotWidth);
-
-        // A repeated focus callback for the same in-flight destination must not restart its pan.
-        if (horizontalCarouselAnimator != null
-                && horizontalCarouselTargetOffsetPx == targetOffset) {
-            // Same pan: the established Glider remains in the destination lane. Only a fresh
-            // non-anchored focus (for example, restoration) needs to follow the real child.
-            if (!horizontalCarouselGliderAnchored) syncFocusedDockGlider();
-            return;
-        }
-
-        // Cancel a previous destination before the near-zero-delta return. Otherwise an older
-        // animator can keep scrolling after DPAD has already moved focus back to this slot.
-        if (horizontalCarouselAnimator != null) {
-            android.animation.ValueAnimator previous = horizontalCarouselAnimator;
-            horizontalCarouselAnimator = null;
-            previous.cancel();
-        }
-
         int currentOffset = horizontalCarouselScrollOffsetPx(slotWidth);
-        int delta = targetOffset - currentOffset;
-        horizontalCarouselTargetOffsetPx = targetOffset;
-        if (Math.abs(delta) <= 1) {
-            if (delta != 0) dockRecycler.scrollBy(delta, 0);
-            settleHorizontalCarouselOffset(targetOffset, slotWidth);
-            if (horizontalCarouselGliderAnchored) {
-                horizontalCarouselGliderAnchored = false;
-                moveFocusedDockGlider(false);
-            }
-            return;
-        }
-        if (!animate || reducedMotion) {
-            horizontalCarouselGliderAnchored = false;
-            dockRecycler.scrollBy(delta, 0);
-            settleHorizontalCarouselOffset(targetOffset, slotWidth);
-            // A non-animated pan ends at its final geometry; align the outline once, not per frame.
-            syncFocusedDockGlider();
-            return;
-        }
+        // A repeated report of the same destination leaves its slide running.
+        if (animate && targetOffset == currentOffset && horizontalCarouselAnimator != null) return;
 
-        // For established carousel focus, leave the Glider at its Universal lane while the
-        // cards pan beneath it. Fresh/restored focus still follows the actual child on each frame.
-        if (!horizontalCarouselGliderAnchored) syncFocusedDockGlider();
-        final int[] applied = { currentOffset };
-        final android.animation.ValueAnimator animator =
-                android.animation.ValueAnimator.ofInt(currentOffset, targetOffset);
+        float shift = carouselShift;
+        stopCarouselPan();
+        if (targetOffset != currentOffset) {
+            settleHorizontalCarouselOffset(targetOffset, slotWidth);
+            shift += horizontalCarouselScrollOffsetPx(slotWidth) - currentOffset;
+        }
+        if (!animate || reducedMotion || Math.abs(shift) < 1f) return;
+
+        setCarouselShift(shift);
+        final android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(shift, 0f);
         horizontalCarouselAnimator = animator;
-        animator.setDuration(240);
+        animator.setDuration(CAROUSEL_PAN_MS);
         animator.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
         animator.addUpdateListener(value -> {
-            if (horizontalCarouselAnimator != animator || !horizontalCarouselMode) return;
-            int next = (Integer) value.getAnimatedValue();
-            dockRecycler.scrollBy(next - applied[0], 0);
-            applied[0] = next;
-            if (!horizontalCarouselGliderAnchored) syncFocusedDockGlider();
+            if (horizontalCarouselAnimator == animator) setCarouselShift((Float) value.getAnimatedValue());
         });
-        final boolean[] cancelled = { false };
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
-            @Override public void onAnimationCancel(android.animation.Animator animation) {
-                cancelled[0] = true;
-            }
             @Override public void onAnimationEnd(android.animation.Animator animation) {
-                if (horizontalCarouselAnimator == animator) {
-                    horizontalCarouselAnimator = null;
-                    if (!cancelled[0] && horizontalCarouselMode) {
-                        settleHorizontalCarouselOffset(targetOffset, slotWidth);
-                        if (horizontalCarouselGliderAnchored) {
-                            horizontalCarouselGliderAnchored = false;
-                            // Ask for the tile that has focus now, not the one this pan began with:
-                            // a fast 2 -> 1 -> 0 ends in slot one while this pan was for slot two.
-                            moveFocusedDockGlider(false);
-                        } else {
-                            syncFocusedDockGlider();
-                        }
-                    }
-                }
+                if (horizontalCarouselAnimator == animator) stopCarouselPan();
             }
         });
+        animator.setCurrentPlayTime(FIRST_FRAME_MS);
         animator.start();
+    }
+
+    private void setCarouselShift(float shift) {
+        carouselShift = shift;
+        for (int i = 0; i < dockRecycler.getChildCount(); i++) dockRecycler.getChildAt(i).setTranslationX(shift);
+    }
+
+    /** Ends any slide with every card drawn where it is laid out. */
+    private void stopCarouselPan() {
+        android.animation.ValueAnimator running = horizontalCarouselAnimator;
+        horizontalCarouselAnimator = null;
+        if (running != null) running.cancel();
+        if (carouselShift != 0f) setCarouselShift(0f);
     }
 
     private void focusDockTileWhenLaidOut(int position, int attemptsRemaining, int requestGeneration) {

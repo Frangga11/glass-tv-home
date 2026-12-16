@@ -7,8 +7,8 @@ import android.content.SharedPreferences;
  * Persisted Home app-navigation mode and Dock capacity.
  * VERTICAL selects the Home Universal ordered Classic Dock + Grid.
  * HORIZONTAL selects the Home Universal all-app horizontal Carousel Dock.
- * Capacity controls the carousel viewport and Classic Dock slots; MainActivity.COLUMNS
- * remains the independent Grid span for Classic mode.
+ * Capacity is the number of apps in one row everywhere: the carousel viewport, the Classic Dock
+ * and every Classic Grid row (MainActivity.COLUMNS).
  */
 final class DockPreferences {
     enum Orientation { VERTICAL, HORIZONTAL }

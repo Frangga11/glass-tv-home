@@ -135,15 +135,22 @@ public class HomeModesIntegrationTest {
             assertEquals(at + state(), capacity, dock.getAdapter().getItemCount());
             assertTrue(at + "Dock must be on screen", dock.isShown() && dock.getHeight() > 0);
             assertFalse(at + "tray must be drawn", trayIsMissing());
+            assertEquals(at + "every Grid row holds as many apps as the Dock", capacity,
+                    ((androidx.recyclerview.widget.GridLayoutManager) grid.getLayoutManager()).getSpanCount());
+            View first = grid.getChildAt(0), last = grid.getChildAt(capacity - 1), next = grid.getChildAt(capacity);
+            assertEquals(at, first.getTop(), last.getTop());
+            if (next != null) assertTrue(at + "the next app starts a new row", next.getTop() > first.getTop());
+            float[] dockX = new float[1];
 
             focusHeader(at);
             press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
             for (int slot = 0; slot < capacity; slot++) {
                 assertEquals(at + state(), slot, focusedIn(dock));
+                dockX[0] = centerX(focusedCard());
                 press(KeyEvent.KEYCODE_DPAD_DOWN, 60);
                 int cell = focusedIn(grid);
-                assertTrue(at + "slot " + slot + " must lead into the first Grid row, was " + cell,
-                        cell >= 0 && cell < MainActivity.COLUMNS);
+                assertEquals(at + "DOWN leads to the app directly below", slot, cell);
+                assertEquals(at + "Dock and Grid columns line up", dockX[0], centerX(focusedCard()), 2f);
                 press(KeyEvent.KEYCODE_DPAD_UP, 60);
                 assertEquals(at + "UP returns to the slot it came from", slot, focusedIn(dock));
                 assertGliderOnFocusedCard(at + "slot " + slot);
@@ -279,6 +286,44 @@ public class HomeModesIntegrationTest {
         }
     }
 
+    @Test public void carouselMovesOnTheFirstFrameAndNeverJumps() throws Exception {
+        for (int capacity : new int[] {4, 5, 6}) {
+            String at = "capacity " + capacity + ": ";
+            choose(DockPreferences.Orientation.HORIZONTAL, capacity);
+            CarouselRecyclerView dock = field("dockRecycler");
+            DockAdapter adapter = field("dockAdapter");
+            focusHeader(at);
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
+            for (int i = 0; i < APPS; i++) press(KeyEvent.KEYCODE_DPAD_LEFT, 0);
+            frames(40);
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 40);
+            int slot = dock.getChildAt(1).getLeft() - dock.getChildAt(0).getLeft();
+            java.util.Map<String, Float> last = drawnPositions(dock, adapter);
+            // A held key repeats about every 50 ms, then the direction is reversed mid-slide.
+            int[] keys = {KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT};
+            for (int k = 0; k < keys.length; k++) {
+                home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keys[k]));
+                for (int f = 0; f < 3; f++) {
+                    frames(1);
+                    java.util.Map<String, Float> now = drawnPositions(dock, adapter);
+                    float largest = 0f;
+                    for (String app : now.keySet()) if (last.containsKey(app)) {
+                        largest = Math.max(largest, Math.abs(now.get(app) - last.get(app)));
+                    }
+                    if (k == 0 && f == 0) assertTrue(at + "the first frame must already move", largest > slot * 0.08f);
+                    assertTrue(at + "key " + k + " frame " + f + " jumped " + largest + " of " + slot,
+                            largest < slot * 0.7f);
+                    last = now;
+                }
+            }
+            frames(40);
+            assertEquals(at, 3, focusedIn(dock));
+            assertGliderOnFocusedCard(at + "after reversing");
+            for (int i = 0; i < dock.getChildCount(); i++) assertEquals(at, 0f, dock.getChildAt(i).getTranslationX(), 0f);
+        }
+    }
+
     @Test public void carryingAnAppBetweenDockAndGridSoundsOncePerStep() throws Exception {
         choose(DockPreferences.Orientation.VERTICAL, 5);
         RecyclerView grid = field("grid");
@@ -303,6 +348,10 @@ public class HomeModesIntegrationTest {
             assertEquals("step " + ++step + ", focus strayed to: " + strays, sounds + step, navSounds());
         }
         assertTrue(focusedIn(dock) >= 0);
+        assertEquals("focus must stay with the app being moved", "FadeTopFrame",
+                strays.length() == 0 ? "FadeTopFrame" : strays.toString().replace("gridWrap", "FadeTopFrame")
+                        .replaceAll("(FadeTopFrame ?)+", "FadeTopFrame"));
+        assertFalse("the parking place must be closed again", home.findViewById(R.id.gridWrap).isFocused());
     }
 
     private static int navSounds() throws Exception {
@@ -316,7 +365,7 @@ public class HomeModesIntegrationTest {
         for (int i = 0; i < list.getChildCount(); i++) {
             View item = list.getChildAt(i), card = item.findViewById(R.id.card);
             String key = adapter.keyAt(list.getChildAdapterPosition(item));
-            if (key != null) result.put(key, item.getLeft() + card.getLeft() + card.getTranslationX());
+            if (key != null) result.put(key, item.getLeft() + item.getTranslationX() + card.getLeft() + card.getTranslationX());
         }
         return result;
     }
