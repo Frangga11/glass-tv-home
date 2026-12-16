@@ -134,7 +134,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     private AppAdapter adapter;
     private RecyclerView grid;
-    private CarouselRecyclerView dockRecycler;
+    CarouselRecyclerView dockRecycler;
     private DockAdapter dockAdapter;
     private DockDecoration tray;
     /** True when the Home app inventory is rendered as one horizontal carousel row. */
@@ -152,10 +152,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private static final String HOME_FOCUS_REGION = "home_focus_region";
     private static final String HOME_DOCK_FOCUS_KEY = "home_dock_focus_key";
     private static String lastDockFocusedKey;
-    private FrameLayout root;
+    FrameLayout root;
     private View ambient;
     /** The focus: one dark shape gliding between tiles and pills (see Glider). */
-    private Glider glider;
+    Glider glider;
     /** Whether the glider is on the top menu, so a move down travels dark. */
     private boolean gliderOnPill;
     private final int[] pillAt = new int[2], rootAt = new int[2];
@@ -197,10 +197,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private View btnAssistant;
     private View btnCandyBox;
     private View btnHome;
-    private boolean activityResumed;
+    boolean activityResumed;
     private TextView ampmView, dateView;
     private TextView shamsiDate;
-    private TextView prayerTimesView;
+    TextView prayerTimesView;
+    private PrayerPopup prayerPopup;
     private TextView weatherAirQualityView;
     private View nowPlayingCard;
     private ImageView cardAlbumArt;
@@ -237,7 +238,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     /** Module cards (res/values/config.xml, module_cards): discovered on resume, shown only after the owner's Show. */
     private boolean moduleCards;
     /** Calmer motion for weak GPUs (config.xml, reduced_motion): stiff spring, short fades, no replay. */
-    private boolean reducedMotion;
+    boolean reducedMotion;
     /** hidden_apps as the adapter sees them (config.xml or a theme's config.json): a hidden app gets no card either. */
     private Set<String> hiddenApps = Collections.emptySet();
     private List<Cards.Card> cards = Collections.emptyList();
@@ -790,9 +791,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
             date.setPadding(0, (int) (4 * density), 0, 0);
         }
+        prayerPopup = new PrayerPopup(this);
         prayerTimesView = findViewById(R.id.prayerTimes);
         if (prayerTimesView != null) {
-            prayerTimesView.setOnClickListener(v -> showPrayerPopup());
+            prayerTimesView.setOnClickListener(v -> prayerPopup.showPrayerPopup());
             prayerTimesView.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
                 if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -810,7 +812,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_UP) return true;
                 if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-                    showPrayerPopup();
+                    prayerPopup.showPrayerPopup();
                     return true;
                 }
                 return false;
@@ -823,7 +825,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (prayerHeaderView != null) {
             prayerHeaderView.setFocusable(true);
             prayerHeaderView.setClickable(true);
-            prayerHeaderView.setOnClickListener(v -> showPrayerPopup());
+            prayerHeaderView.setOnClickListener(v -> prayerPopup.showPrayerPopup());
             prayerHeaderView.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
                 if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -1833,25 +1835,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         hiddenSinceResume = false;
         updateHomeTabIndicator();
         WifiSettingsDialog.onHostResumed();
-        if (prayerPopupRestoreFocusPending) {
-            final View returnAnchor = prayerPopupReturnAnchor;
-            prayerPopupRestoreFocusPending = false;
-            prayerPopupReturnAnchor = null;
-            if (returnAnchor != null) {
-                root.post(() -> {
-                    if (activityResumed && openMenu == null && !isFinishing() && !isDestroyed()
-                            && returnAnchor.isShown() && returnAnchor.isFocusable()) {
-                        if (!returnAnchor.requestFocus()) {
-                            android.util.Log.w("TvHome.PrayerPopup",
-                                    "Prayer popup return anchor rejected focus restoration");
-                        }
-                    } else if (activityResumed && openMenu == null) {
-                        android.util.Log.w("TvHome.PrayerPopup",
-                                "Prayer popup return anchor is no longer focusable");
-                    }
-                });
-            }
-        }
+        prayerPopup.onHomeResumed();
     }
 
     /** Rebuilds the tiles (and the module cards), then puts focus back where it was. */
@@ -2049,11 +2033,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // Nothing of ours stays on screen over another app; an undecided prompt simply returns next time.
         if (cardPrompt != null) cardPrompt.dismiss();
         if (openPopup != null) openPopup.dismiss();
-        // The Prayer popup must not remain above another Activity. Remember only its caller,
-        // then restore that caller after the external Activity/azan overlay returns to Home.
-        if (openMenu != null && prayerPopupReturnAnchor != null) {
-            prayerPopupRestoreFocusPending = true;
-        }
+        prayerPopup.onHomePaused();
         closeMenu(false);
         if (!classicMoveActive || ClassicAppMovePolicy.shouldCancelOnPause(
                 classicMoveActive, internalMoveOverlayShowing)) {
@@ -8437,640 +8417,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         startActivity(new Intent(this, LocationActivity.class));
     }
 
-    /** Shows an Apple TV-style frosted glass Putrajaya prayer timetable popup. */
-    private void showPrayerPopup() {
-        if (openMenu != null || root == null || root.getWidth() <= 0 || root.getHeight() <= 0) return;
-        SoundEffects.playSelect();
-
-        View anchor = findViewById(R.id.prayerTable);
-        if (anchor == null || !anchor.isShown()) {
-            anchor = prayerTimesView != null ? prayerTimesView : findViewById(R.id.leftBlock);
-        }
-        if (anchor == null || !anchor.isShown()) anchor = root;
-
-        // Width contract: two 115dp timetable capsules + one 6dp center gap
-        // define the 236dp inner content width. The 12dp panel insets on both sides
-        // make the popup exactly 260dp wide. Every outer capsule fills that same 236dp.
-        int safeX = TvResponsiveLayout.safeInsetPx(root.getWidth());
-        int safeY = TvResponsiveLayout.safeInsetPx(root.getHeight());
-        int safeWidth = Math.max(1, root.getWidth() - 2 * safeX);
-        int safeHeight = Math.max(1, root.getHeight() - 2 * safeY);
-        final int panelPaddingPx = Math.round(12 * density);
-        final int scheduleGapPx = Math.round(6 * density);
-        final int scheduleCapsuleWidthPx = Math.round(115 * density);
-        final int innerCapsuleWidthPx = 2 * scheduleCapsuleWidthPx + scheduleGapPx;
-        final int targetPopupWidthPx = innerCapsuleWidthPx + 2 * panelPaddingPx;
-        int width = Math.min(targetPopupWidthPx, safeWidth);
-
-        // Compact right-side panel. The title/location header is informational, not a DPAD stop.
-        FrameLayout panel = new FrameLayout(this);
-        panel.setClipChildren(true);
-        panel.setClipToPadding(true);
-        panel.setElevation(12 * density);
-        panel.setBackground(new GlassDrawable(panel, 20 * density, density, null, 0.5f));
-        panel.setPadding((int) (12 * density), (int) (4 * density),
-                (int) (12 * density), (int) (4 * density));
-
-        LinearLayout rows = new LinearLayout(this);
-        rows.setOrientation(LinearLayout.VERTICAL);
-        rows.setGravity(Gravity.TOP);
-        panel.addView(rows, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        ArrayList<View> focusOrder = new ArrayList<>();
-
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding((int) (4 * density), 0, (int) (2 * density), 0);
-        TextView title = createPrayerPopupText("WAKTU SHOLAT", 13f,
-                TvUiTokens.TEXT_PRIMARY, true);
-        header.addView(title, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-
-        View titleDivider = new View(this);
-        titleDivider.setBackgroundColor(0x66FFFFFF);
-        LinearLayout.LayoutParams titleDividerLp = new LinearLayout.LayoutParams(
-                Math.max(1, (int) density), (int) (18 * density));
-        titleDividerLp.setMargins((int) (4 * density), 0, (int) (5 * density), 0);
-        header.addView(titleDivider, titleDividerLp);
-
-        LinearLayout locationStack = new LinearLayout(this);
-        locationStack.setOrientation(LinearLayout.VERTICAL);
-        locationStack.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout locationLine = new LinearLayout(this);
-        locationLine.setOrientation(LinearLayout.HORIZONTAL);
-        locationLine.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView locationIcon = new ImageView(this);
-        locationIcon.setImageResource(R.drawable.ic_header_location);
-        locationIcon.setColorFilter(TvUiTokens.TEXT_SECONDARY);
-        locationLine.addView(locationIcon, new LinearLayout.LayoutParams(
-                (int) (11 * density), (int) (11 * density)));
-        TextView zone = createPrayerPopupText(PrayerTimes.getShortZoneName(this), 11f,
-                TvUiTokens.TEXT_SECONDARY, true);
-        LinearLayout.LayoutParams zoneLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, (int) (13 * density));
-        zoneLp.leftMargin = (int) (4 * density);
-        locationLine.addView(zone, zoneLp);
-        locationStack.addView(locationLine, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, (int) (13 * density)));
-
-        LinearLayout altitudeLine = new LinearLayout(this);
-        altitudeLine.setOrientation(LinearLayout.HORIZONTAL);
-        altitudeLine.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView mountainIcon = new ImageView(this);
-        mountainIcon.setImageResource(R.drawable.ic_header_mountain);
-        mountainIcon.setColorFilter(TvUiTokens.TEXT_SECONDARY);
-        altitudeLine.addView(mountainIcon, new LinearLayout.LayoutParams(
-                (int) (11 * density), (int) (10 * density)));
-        TextView altitude = createPrayerPopupText("800 mdpl", 9f,
-                TvUiTokens.TEXT_SECONDARY, false);
-        LinearLayout.LayoutParams altitudeLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, (int) (12 * density));
-        altitudeLp.leftMargin = (int) (4 * density);
-        altitudeLine.addView(altitude, altitudeLp);
-        locationStack.addView(altitudeLine, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, (int) (12 * density)));
-        header.addView(locationStack, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        rows.addView(header, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (26 * density)));
-        addPrayerPopupSpacing(rows);
-        java.util.List<PrayerTimes.ScheduleItem> schedule = PrayerTimes.getFullSchedule(this);
-        PrayerTimes.ScheduleItem nextPrayer = null;
-        for (PrayerTimes.ScheduleItem item : schedule) {
-            if (item.isNext) { nextPrayer = item; break; }
-        }
-
-        LinearLayout nextCard = new LinearLayout(this);
-        nextCard.setOrientation(LinearLayout.VERTICAL);
-        nextCard.setGravity(Gravity.CENTER_VERTICAL);
-        nextCard.setPadding((int) (9 * density), (int) (3 * density),
-                (int) (9 * density), (int) (3 * density));
-        nextCard.setBackground(prayerPopupCardBackground(false));
-        nextCard.addView(createPrayerPopupText("Waktu Sholat Berikutnya", 9f,
-                TvUiTokens.TEXT_SECONDARY, false));
-        nextCard.addView(createPrayerPopupText(
-                nextPrayer != null ? nextPrayer.name : "Jadwal diperbarui", 15f,
-                TvUiTokens.TEXT_PRIMARY, true));
-        nextCard.addView(createPrayerPopupText(
-                nextPrayer != null ? prayerPopup24Hour(nextPrayer.timeFormatted) : "--:--", 14f,
-                TvUiTokens.ISLAMIC_GOLD, true));
-        rows.addView(nextCard, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (54 * density)));
-        addPrayerPopupSpacing(rows);
-        LinearLayout scheduleHeading = new LinearLayout(this);
-        scheduleHeading.setGravity(Gravity.CENTER_VERTICAL);
-        scheduleHeading.setPadding((int) (4 * density), 0, 0, 0);
-        scheduleHeading.addView(createPrayerPopupText(
-                "JADWAL HARI INI", 10.5f, TvUiTokens.TEXT_PRIMARY, true));
-        LinearLayout.LayoutParams headingLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (16 * density));
-        headingLp.topMargin = (int) (2 * density);
-        headingLp.bottomMargin = (int) (2 * density);
-        rows.addView(scheduleHeading, headingLp);
-
-        ArrayList<View> scheduleFocus = new ArrayList<>();
-        for (int pair = 0; pair < schedule.size(); pair += 2) {
-            LinearLayout gridRow = new LinearLayout(this);
-            gridRow.setOrientation(LinearLayout.HORIZONTAL);
-            gridRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
-            for (int column = 0; column < 2 && pair + column < schedule.size(); column++) {
-                final PrayerTimes.ScheduleItem item = schedule.get(pair + column);
-                LinearLayout card = new LinearLayout(this);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setGravity(Gravity.CENTER_VERTICAL);
-                card.setPadding((int) (6 * density), 0,
-                        (int) (5 * density), 0);
-                card.setBackground(prayerPopupCardBackground(item.isNext));
-                card.addView(createPrayerPopupText(item.name, 10f,
-                        item.isNext ? TvUiTokens.ISLAMIC_GOLD : TvUiTokens.TEXT_PRIMARY, true));
-                card.addView(createPrayerPopupText(prayerPopup24Hour(item.timeFormatted), 12f,
-                        item.isNext ? TvUiTokens.ISLAMIC_GOLD : TvUiTokens.TEXT_PRIMARY, true));
-                card.setFocusable(true);
-                card.setClickable(true);
-                card.setOnClickListener(v -> SoundEffects.playSelect());
-                scheduleFocus.add(card);
-                // Each timetable capsule is fixed at 115dp. Two 3dp inner-side
-                // margins create the exact 6dp center gap without changing capsule width.
-                LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-                        scheduleCapsuleWidthPx, Math.round(29 * density));
-                if (column == 0) cardLp.rightMargin = Math.round(3 * density);
-                else cardLp.leftMargin = Math.round(3 * density);
-                gridRow.addView(card, cardLp);
-            }
-            LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, (int) (31 * density));
-            if (pair > 0) rowLp.topMargin = Math.round(2 * density);
-            rows.addView(gridRow, rowLp);
-        }
-        focusOrder.addAll(scheduleFocus);
-        addPrayerPopupSpacing(rows);
-        String[] soundKeys = {Azan.SOUND_MAKKAH, Azan.SOUND_MADINAH,
-                Azan.SOUND_KLCC, Azan.SOUND_CHIME, Azan.SOUND_SILENT};
-        String[] soundLabels = {"Makkah", "Madinah", "KLCC", "Chime", "Senyap"};
-
-        LinearLayout masterRow = createPrayerPopupControlRow(
-                "Azan", "Notifikasi azan", "");
-        masterRow.setBackground(prayerPopupCardBackground(false));
-        masterRow.getChildAt(1).setVisibility(View.GONE);
-        FrameLayout masterSwitch = new FrameLayout(this);
-        masterSwitch.setFocusable(false);
-        masterSwitch.setClickable(false);
-        View switchTrack = new View(this);
-        View switchKnob = new View(this);
-        FrameLayout.LayoutParams switchTrackLp = new FrameLayout.LayoutParams(
-                (int) (34 * density), (int) (18 * density), Gravity.CENTER);
-        masterSwitch.addView(switchTrack, switchTrackLp);
-        FrameLayout.LayoutParams switchKnobLp = new FrameLayout.LayoutParams(
-                (int) (12 * density), (int) (12 * density),
-                Gravity.CENTER_VERTICAL | Gravity.LEFT);
-        switchKnobLp.leftMargin = (int) (3 * density);
-        masterSwitch.addView(switchKnob, switchKnobLp);
-        boolean initialAzanEnabled = Azan.isMasterEnabled(this);
-        updatePrayerPopupSwitch(switchTrack, switchKnob, initialAzanEnabled);
-        masterRow.addView(masterSwitch, new LinearLayout.LayoutParams(
-                (int) (36 * density), (int) (20 * density)));
-        masterRow.setContentDescription(initialAzanEnabled
-                ? "Azan, aktif" : "Azan, nonaktif");
-        masterRow.setOnClickListener(v -> {
-            boolean enabled = !Azan.isMasterEnabled(MainActivity.this);
-            Azan.setMasterEnabled(MainActivity.this, enabled);
-            Azan.schedule(MainActivity.this, PrayerTimes.getActiveZone(MainActivity.this));
-            updatePrayerPopupSwitch(switchTrack, switchKnob, enabled);
-            masterRow.setContentDescription(enabled ? "Azan, aktif" : "Azan, nonaktif");
-            SoundEffects.playSelect();
-        });
-        rows.addView(masterRow, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (30 * density)));
-        addPrayerPopupSpacing(rows);
-        focusOrder.add(masterRow);
-
-        LinearLayout soundRow = createPrayerPopupControlRow(
-                "Suara Azan", "Pilih suara muazin",
-                prayerPopupSoundLabel(Azan.getSoundChoice(this), soundKeys, soundLabels) + "  ›");
-        TextView soundValue = (TextView) soundRow.getChildAt(1);
-        soundRow.setBackground(prayerPopupCardBackground(false));
-        soundRow.setOnClickListener(v -> {
-            String current = Azan.getSoundChoice(MainActivity.this);
-            int currentIndex = 0;
-            for (int i = 0; i < soundKeys.length; i++) {
-                if (soundKeys[i].equals(current)) { currentIndex = i; break; }
-            }
-            String next = soundKeys[(currentIndex + 1) % soundKeys.length];
-            Azan.setSoundChoice(MainActivity.this, next);
-            Azan.fetch(MainActivity.this, next);
-            SoundEffects.playSelect();
-            soundValue.setText(prayerPopupSoundLabel(next, soundKeys, soundLabels) + "  ›");
-        });
-        LinearLayout.LayoutParams soundLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (28 * density));
-        soundLp.topMargin = 0;
-        rows.addView(soundRow, soundLp);
-        addPrayerPopupSpacing(rows);
-        focusOrder.add(soundRow);
-
-        LinearLayout testRow = createPrayerPopupControlRow(
-                "Tes Suara Azan", "Dengarkan contoh suara azan", "▶  UJI");
-        testRow.setBackground(prayerPopupCardBackground(false));
-        ((TextView) testRow.getChildAt(1)).setTextSize(10f);
-        testRow.setOnClickListener(v -> {
-            SoundEffects.playSelect();
-            prayerPopupRestoreFocusPending = prayerPopupReturnAnchor != null;
-            closeMenu(false);
-            Intent azanIntent = new Intent(MainActivity.this, AzanActivity.class);            azanIntent.putExtra("prayer", 4);
-            azanIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            startActivity(azanIntent);
-        });
-        LinearLayout.LayoutParams testLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (28 * density));
-        testLp.topMargin = 0;
-        rows.addView(testRow, testLp);
-        addPrayerPopupSpacing(rows);
-        focusOrder.add(testRow);
-
-        LinearLayout footer = new LinearLayout(this);
-        footer.setGravity(Gravity.CENTER);        footer.addView(createPrayerPopupText(
-                "OK Pilih . BACK Kembali.", 8f, TvUiTokens.TEXT_SECONDARY, false));
-        LinearLayout.LayoutParams footerLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (12 * density));
-        footerLp.topMargin = 0;
-        rows.addView(footer, footerLp);
-
-        // Reserve the lane between Wi-Fi and the Dock before measuring the popup.
-        int[] rootScreen = new int[2];
-        int[] wifiScreen = new int[2];
-        int[] dockScreen = new int[2];
-        root.getLocationOnScreen(rootScreen);
-        View wifiAnchor = findViewById(R.id.btnWifi);
-        int desiredTop = safeY;
-        if (wifiAnchor != null && wifiAnchor.isShown() && wifiAnchor.getHeight() > 0) {
-            wifiAnchor.getLocationOnScreen(wifiScreen);
-            desiredTop = wifiScreen[1] + wifiAnchor.getHeight() - rootScreen[1] + Math.round(10 * density); // fixed 10dp top clearance
-        }
-        int dockTop = root.getHeight() - safeY;
-        if (dockRecycler != null && dockRecycler.isShown() && dockRecycler.getHeight() > 0) {
-            dockRecycler.getLocationOnScreen(dockScreen);
-            dockTop = dockScreen[1] - rootScreen[1];
-        }
-        // Hard clearance contract: retain exactly 10dp below Wi-Fi and above Dock.
-        int bottomLimit = Math.max(desiredTop + 1, dockTop - Math.round(10 * density));
-        int maxContentHeight = Math.max(1, Math.min(safeHeight - Math.round(12 * density), bottomLimit - desiredTop));
-        panel.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int naturalContentHeight = panel.getMeasuredHeight();
-        int unscaledContentHeight = naturalContentHeight;
-        if (naturalContentHeight > maxContentHeight) {
-            // Scale the popup's vertical rhythm and typography together; keep every control visible.
-            float contentScale = Math.min(1f,
-                    Math.max(0.68f, (maxContentHeight - Math.round(2 * density))
-                            / (float) naturalContentHeight));
-            scalePrayerPopupVerticalLayout(rows, contentScale);
-            panel.setPadding((int) (12 * density),
-                    Math.round(4 * density * contentScale),
-                    (int) (12 * density),
-                    Math.round(4 * density * contentScale));
-            panel.measure(
-                    View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-            naturalContentHeight = panel.getMeasuredHeight();
-            if (naturalContentHeight > maxContentHeight) {
-                float correction = Math.max(0.68f,
-                        (maxContentHeight - Math.round(2 * density))
-                                / (float) naturalContentHeight);
-                scalePrayerPopupVerticalLayout(rows, correction);
-                panel.measure(
-                        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-                naturalContentHeight = panel.getMeasuredHeight();
-            }
-        }
-        int height = Math.max(1, Math.min(naturalContentHeight, maxContentHeight));
-        if (naturalContentHeight > maxContentHeight) {
-            android.util.Log.e("TvHome.PrayerPopup",
-                    "Content exceeds Wi-Fi-to-Dock lane after compact reflow: required="
-                            + Math.round(naturalContentHeight / density) + "dp, available="
-                            + Math.round(maxContentHeight / density) + "dp");
-        } else {
-            android.util.Log.i("TvHome.PrayerPopup",
-                    "Content fits Wi-Fi-to-Dock lane: required="
-                            + Math.round(naturalContentHeight / density) + "dp, available="
-                            + Math.round(maxContentHeight / density) + "dp, original="
-                            + Math.round(unscaledContentHeight / density) + "dp");
-        }
-        showPrayerPopupOverlay(panel, rows, anchor, width, height, focusOrder, safeX, safeY);
-    }
-
-    private String prayerPopup24Hour(String value) {
-        if (value == null || value.trim().isEmpty()) return "--:--";
-        try {
-            java.text.SimpleDateFormat input = new java.text.SimpleDateFormat("h:mm a", Locale.US);
-            input.setLenient(false);
-            Date parsed = input.parse(value.trim());
-            return parsed == null ? value : new java.text.SimpleDateFormat("HH:mm", Locale.US).format(parsed);
-        } catch (Exception ignored) {
-            return value;
-        }
-    }
-
-    private TextView createPrayerPopupText(String text, float sizeSp, int color, boolean bold) {
-        TextView view = new TextView(this);
-        view.setText(text);
-        view.setIncludeFontPadding(false);
-        view.setLineSpacing(0f, 1f);
-        view.setTextSize(sizeSp);
-        view.setTextColor(color);
-        view.setTypeface(getResources().getFont(R.font.inter), bold ? Typeface.BOLD : Typeface.NORMAL);
-        view.setFontVariationSettings(bold ? "'wght' 650" : "'wght' 500");
-        view.setGravity(Gravity.CENTER_VERTICAL);
-        view.setShadowLayer(2 * density, 0, 1 * density, 0x99000000);
-        return view;
-    }
-
-    private LinearLayout createPrayerPopupControlRow(String title, String description, String value) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding((int) (9 * density), 0, (int) (9 * density), 0);
-        row.setFocusable(true);
-        row.setClickable(true);
-
-        LinearLayout copy = new LinearLayout(this);
-        copy.setOrientation(LinearLayout.VERTICAL);
-        copy.setGravity(Gravity.CENTER_VERTICAL);
-        TextView label = createPrayerPopupText(title, 11f, TvUiTokens.TEXT_PRIMARY, true);
-        TextView detail = createPrayerPopupText(description, 8f, TvUiTokens.TEXT_SECONDARY, false);
-        detail.setSingleLine(true);
-        detail.setEllipsize(TextUtils.TruncateAt.END);
-        copy.addView(label, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        copy.addView(detail, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        row.addView(copy, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-
-        TextView state = createPrayerPopupText(value, 10f, TvUiTokens.TEXT_PRIMARY, true);
-        state.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        state.setMaxLines(1);
-        state.setEllipsize(TextUtils.TruncateAt.END);
-        row.addView(state, new LinearLayout.LayoutParams(
-                (int) (96 * density), ViewGroup.LayoutParams.MATCH_PARENT));
-        return row;
-    }
-
-    private void updatePrayerPopupSwitch(View track, View knob, boolean enabled) {
-        GradientDrawable trackShape = new GradientDrawable();
-        trackShape.setShape(GradientDrawable.RECTANGLE);
-        trackShape.setCornerRadius(999 * density);
-        trackShape.setColor(enabled ? 0xFF269B68 : 0xFF69727D);
-        trackShape.setStroke(Math.max(1, (int) density),
-                enabled ? 0xCC70D99A : 0x889AA3AD);
-        track.setBackground(trackShape);
-
-        GradientDrawable knobShape = new GradientDrawable();
-        knobShape.setShape(GradientDrawable.OVAL);
-        knobShape.setColor(Color.WHITE);
-        knobShape.setStroke(Math.max(1, (int) density), 0x66FFFFFF);
-        knob.setBackground(knobShape);
-        knob.setTranslationX(enabled ? 16 * density : 0f);
-    }
-
-    private void scalePrayerPopupVerticalLayout(View view, float scale) {
-        if (view instanceof TextView) {
-            TextView text = (TextView) view;
-            float minimum = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 8f,
-                    getResources().getDisplayMetrics());
-            text.setTextSize(TypedValue.COMPLEX_UNIT_PX,
-                    Math.max(minimum, text.getTextSize() * scale));
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                scalePrayerPopupVerticalLayout(group.getChildAt(i), scale);
-            }
-        }
-        ViewGroup.LayoutParams params = view.getLayoutParams();
-        if (params != null) {
-            if (params.height > 0) params.height = Math.max(1, Math.round(params.height * scale));
-            if (params instanceof ViewGroup.MarginLayoutParams) {
-                ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
-                margins.topMargin = Math.round(margins.topMargin * scale);
-                margins.bottomMargin = Math.round(margins.bottomMargin * scale);
-            }
-            view.setLayoutParams(params);
-        }
-        view.setPadding(view.getPaddingLeft(),
-                Math.round(view.getPaddingTop() * scale),
-                view.getPaddingRight(),
-                Math.round(view.getPaddingBottom() * scale));
-    }
-
-    private void addPrayerPopupSpacing(LinearLayout rows) {
-        View spacer = new View(this);
-        spacer.setBackgroundColor(Color.TRANSPARENT);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) density));
-        lp.setMargins((int) (7 * density), 0,
-                (int) (7 * density), (int) density);
-        rows.addView(spacer, lp);
-    }
-
-    private String prayerPopupSoundLabel(String key, String[] keys, String[] labels) {
-        for (int i = 0; i < keys.length; i++) {
-            if (keys[i].equals(key)) return labels[i];
-        }
-        return labels[0];
-    }
-
-    private android.graphics.drawable.Drawable prayerPopupCardBackground(boolean selected) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(GradientDrawable.RECTANGLE);
-        shape.setCornerRadius(10 * density);
-        shape.setColor(selected ? 0x25FFFFFF : 0x13FFFFFF);
-        shape.setStroke(Math.max(1, (int) density),
-                selected ? TvUiTokens.ISLAMIC_GOLD : 0x42FFFFFF);
-        return shape;
-    }
-
-    private android.graphics.drawable.Drawable prayerPopupFocusedBackground() {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(GradientDrawable.RECTANGLE);
-        shape.setCornerRadius(10 * density);
-        shape.setColor(0x34FFFFFF);
-        shape.setStroke(Math.max(2, (int) (2 * density)), TvUiTokens.FOCUS_BORDER);
-        return shape;
-    }
-
-    private View findPrayerPopupDirectionalFocus(View current, List<View> focusables, int direction) {
-        int[] from = new int[2];
-        current.getLocationOnScreen(from);
-        float cx = from[0] + current.getWidth() / 2f;
-        float cy = from[1] + current.getHeight() / 2f;
-        View best = null;
-        double bestScore = Double.MAX_VALUE;
-        for (View candidate : focusables) {
-            if (candidate == current || !candidate.isShown() || !candidate.isEnabled()) continue;
-            int[] to = new int[2];
-            candidate.getLocationOnScreen(to);
-            float dx = to[0] + candidate.getWidth() / 2f - cx;
-            float dy = to[1] + candidate.getHeight() / 2f - cy;
-            boolean horizontal = direction == KeyEvent.KEYCODE_DPAD_LEFT
-                    || direction == KeyEvent.KEYCODE_DPAD_RIGHT;
-            boolean inDirection = horizontal
-                    ? (direction == KeyEvent.KEYCODE_DPAD_LEFT ? dx < -1 : dx > 1)
-                    : (direction == KeyEvent.KEYCODE_DPAD_UP ? dy < -1 : dy > 1);
-            if (!inDirection) continue;
-            double primary = horizontal ? Math.abs(dx) : Math.abs(dy);
-            double cross = horizontal ? Math.abs(dy) : Math.abs(dx);
-            // Reject diagonal shortcuts across rows/sections; preserve the visual row/column lane.
-            double crossLimit = horizontal
-                    ? Math.max(current.getHeight(), candidate.getHeight()) * 0.75d
-                    : Math.max(current.getWidth(), candidate.getWidth()) * 0.65d;
-            if (cross > crossLimit) continue;
-            double score = primary + cross * 1.8;
-            if (score < bestScore) {
-                bestScore = score;
-                best = candidate;
-            }
-        }
-        return best;
-    }
-
-    private void showPrayerPopupOverlay(FrameLayout panel, LinearLayout rows, View anchor,
-                                        int width, int height, ArrayList<View> focusOrder,
-                                        int safeX, int safeY) {
-        menuReturnAction = null;
-        // Glass background is applied before measurement so its insets cannot change the measured frame.
-        Backdrop.watch(panel);
-        glider.addCompanion(panel);
-
-        // Horizontal placement follows the exact right edge of the Home prayer timetable.
-        // Wi-Fi is only the vertical anchor; the Dock supplies a hard lower boundary.
-        View prayerScheduleAnchor = findViewById(R.id.prayerTable);
-        View topReference = findViewById(R.id.btnWifi);
-        int rootOnScreen[] = new int[2];
-        int scheduleOnScreen[] = new int[2];
-        int topReferenceOnScreen[] = new int[2];
-        root.getLocationOnScreen(rootOnScreen);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                width, height, Gravity.TOP | Gravity.RIGHT);
-
-        if (prayerScheduleAnchor != null && prayerScheduleAnchor.isShown()
-                && prayerScheduleAnchor.getWidth() > 0) {
-            prayerScheduleAnchor.getLocationOnScreen(scheduleOnScreen);
-            int scheduleRightInRoot = scheduleOnScreen[0] + prayerScheduleAnchor.getWidth() - rootOnScreen[0];
-            lp.rightMargin = Math.max(0, root.getWidth() - scheduleRightInRoot);
-        } else {
-            lp.rightMargin = safeX + (int) (14 * density);
-        }
-
-        int referenceTop = safeY;
-        if (topReference != null && topReference.isShown() && topReference.getHeight() > 0) {
-            topReference.getLocationOnScreen(topReferenceOnScreen);
-            referenceTop = topReferenceOnScreen[1] + topReference.getHeight()
-                    - rootOnScreen[1] + Math.round(10 * density);
-        }
-        int dockTopInRoot = root.getHeight() - safeY;
-        if (dockRecycler != null && dockRecycler.isShown() && dockRecycler.getHeight() > 0) {
-            int[] dockPosition = new int[2];
-            dockRecycler.getLocationOnScreen(dockPosition);
-            dockTopInRoot = dockPosition[1] - rootOnScreen[1];
-        }
-        int bottomLimit = Math.max(referenceTop + 1, dockTopInRoot - Math.round(10 * density));
-        int maxHeightBeforeDock = Math.max(1, bottomLimit - referenceTop);
-        lp.height = Math.min(height, maxHeightBeforeDock);
-        lp.topMargin = Math.max(safeY, referenceTop);
-        root.addView(panel, lp);
-        openMenu = panel;
-        menuAnchor = anchor;
-        prayerPopupReturnAnchor = anchor;
-        prayerPopupRestoreFocusPending = false;
-
-        // Popup owns focus while open. Only explicitly registered, visible controls are candidates;
-        // the Home header and Dock are never included in the directional graph.
-        for (View target : focusOrder) {
-            target.setFocusable(true);
-            target.setFocusableInTouchMode(true);
-            target.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) {
-                    SoundEffects.playNav();
-                    v.setBackground(prayerPopupFocusedBackground());
-                } else if (v.getTag() instanceof Drawable) {
-                    v.setBackground((Drawable) v.getTag());
-                }
-            });
-            if (target.getTag() == null) target.setTag(target.getBackground());
-            target.setOnKeyListener((v, keyCode, event) -> {
-                if (event.getAction() != KeyEvent.ACTION_DOWN) {
-                    switch (keyCode) {
-                        case KeyEvent.KEYCODE_DPAD_UP:
-                        case KeyEvent.KEYCODE_DPAD_DOWN:
-                        case KeyEvent.KEYCODE_DPAD_LEFT:
-                        case KeyEvent.KEYCODE_DPAD_RIGHT:
-                        case KeyEvent.KEYCODE_DPAD_CENTER:
-                        case KeyEvent.KEYCODE_ENTER:
-                        case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                        case KeyEvent.KEYCODE_BACK:
-                        case KeyEvent.KEYCODE_ESCAPE:
-                            return true;
-                        default:
-                            return false;
-                    }
-                }
-                switch (keyCode) {
-                    case KeyEvent.KEYCODE_DPAD_UP:
-                    case KeyEvent.KEYCODE_DPAD_DOWN:
-                    case KeyEvent.KEYCODE_DPAD_LEFT:
-                    case KeyEvent.KEYCODE_DPAD_RIGHT: {
-                        View next = findPrayerPopupDirectionalFocus(v, focusOrder, keyCode);
-                        if (next != null && next != v) next.requestFocus();
-                        return true;
-                    }
-                    case KeyEvent.KEYCODE_DPAD_CENTER:
-                    case KeyEvent.KEYCODE_ENTER:
-                    case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                        v.performClick();
-                        return true;
-                    case KeyEvent.KEYCODE_BACK:
-                    case KeyEvent.KEYCODE_ESCAPE:
-                        prayerPopupReturnAnchor = null;
-                        prayerPopupRestoreFocusPending = false;
-                        closeMenu(true);
-                        return true;
-                    default:
-                        return false;
-                }
-            });
-        }
-
-        panel.setAlpha(0f);
-        panel.setTranslationX(8 * density);
-        panel.animate().alpha(1f).translationX(0f)
-                .setDuration(reducedMotion ? 120 : 190)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
-                .start();
-
-        if (!focusOrder.isEmpty()) {
-            panel.post(() -> requestPrayerPopupInitialFocus(panel, focusOrder, 8));
-        }
-    }
-
-    private void requestPrayerPopupInitialFocus(
-            FrameLayout panel, ArrayList<View> focusOrder, int attemptsRemaining) {
-        if (openMenu != panel || panel.getParent() != root || focusOrder.isEmpty()) return;
-        View target = focusOrder.get(0);
-        if (target.isShown() && target.requestFocus() && target.isFocused()) return;
-        if (attemptsRemaining > 0) {
-            panel.postOnAnimation(() ->
-                    requestPrayerPopupInitialFocus(panel, focusOrder, attemptsRemaining - 1));
-        } else {
-            android.util.Log.e("TvHome.PrayerPopup",
-                    "Initial focus could not be committed; refusing Home-header fallback");
-        }
-    }
-
     private void applyStandbyPanelPreferences() {
         if (screensaverView == null) return;
         View content = screensaverView.findViewById(R.id.nightstandContent);
@@ -9388,12 +8734,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     /** The glass menu while one is open (Inputs, or an app's), and what it opened from. */
-    private View openMenu;
-    private View menuAnchor;
-    // Prayer popup caller is restored after an external Activity/azan overlay returns to Home.
-    private View prayerPopupReturnAnchor;
-    private boolean prayerPopupRestoreFocusPending;
-    private Runnable menuReturnAction;
+    View openMenu;
+    View menuAnchor;
+    Runnable menuReturnAction;
     private final int[] menuAt = new int[2], menuGliderAt = new int[2];
 
     /**
@@ -9647,7 +8990,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     /** Closes the open menu; with {@code toAnchor}, focus and the selection go back to what it opened from. */
-    private void closeMenu(boolean toAnchor) {
+    void closeMenu(boolean toAnchor) {
         View panel = openMenu;
         if (panel == null) return;
         SoundEffects.playNav();

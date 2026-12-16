@@ -86,7 +86,7 @@ class HomeFocusOverlayDpadContractTest(unittest.TestCase):
         quick = (JAVA / "QuickSettingsDialog.java").read_text(encoding="utf-8")
         self.assertIn("if (onDismiss != null) onDismiss.run();", quick)
         self.assertIn("dialog.setOnDismissListener(d -> restoreFocusTo(originFocus));", MAIN)
-        self.assertIn("View anchor = findViewById(R.id.prayerTable);", MAIN)
+        self.assertIn("View anchor = home.findViewById(R.id.prayerTable);", (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/PrayerPopup.java").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

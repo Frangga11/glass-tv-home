@@ -15,7 +15,7 @@ class HomePrayerHeadingFocusContractTest(unittest.TestCase):
         block = MAIN[MAIN.index("// The Waktu Sholat heading is the single Home DPAD/click target."):MAIN.index("updatePrayerTimes();", MAIN.index("// The Waktu Sholat heading is the single Home DPAD/click target."))]
         self.assertIn("prayerHeaderView.setFocusable(true)", block)
         self.assertIn("prayerHeaderView.setClickable(true)", block)
-        self.assertIn("prayerHeaderView.setOnClickListener(v -> showPrayerPopup())", block)
+        self.assertIn("prayerHeaderView.setOnClickListener(v -> prayerPopup.showPrayerPopup())", block)
         self.assertIn("prayerHeaderView.setBackground(TvFocusIndicator.createRoundedStateBackground(", block)
         self.assertIn("KEYCODE_DPAD_DOWN", block)
         self.assertIn("KEYCODE_DPAD_UP", block)

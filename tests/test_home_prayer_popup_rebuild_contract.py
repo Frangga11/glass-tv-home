@@ -3,6 +3,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java").read_text(encoding="utf-8")
+# The popup reaches Home's own views through `home.`; the contracts below are about what it does with them.
+POPUP = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/PrayerPopup.java").read_text(encoding="utf-8").replace("home.", "")
+END = "// end of PrayerPopup"
+POPUP += END
+MAIN += POPUP
 
 
 def method_body(source, start, end):
@@ -15,9 +20,9 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.popup = method_body(
-            MAIN,
-            "private void showPrayerPopup()",
-            "/** Refreshes only the manually opened in-launcher nightstand"
+            POPUP,
+            "void showPrayerPopup()",
+            END
         )
         cls.overlay = method_body(
             cls.popup,
@@ -34,7 +39,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertNotIn("prayerPopupGlassBackground", self.popup)
 
     def test_existing_prayer_schedule_source_and_six_cells_are_preserved(self):
-        self.assertIn("PrayerTimes.getFullSchedule(this)", self.popup)
+        self.assertIn("PrayerTimes.getFullSchedule(home)", self.popup)
         self.assertIn("private String prayerPopup24Hour(String value)", MAIN)
         self.assertIn('"HH:mm"', MAIN)
         self.assertIn("R.drawable.ic_header_location", self.popup)
@@ -51,14 +56,14 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
 
     def test_azan_preferences_schedule_and_existing_test_activity_are_reused(self):
         for token in (
-            "Azan.isMasterEnabled(this)",
+            "Azan.isMasterEnabled(home)",
             "headingLp.topMargin = (int) (2 * density)",
             "headingLp.bottomMargin = (int) (2 * density)",
-            "Azan.setMasterEnabled(MainActivity.this, enabled)",
-            "Azan.schedule(MainActivity.this, PrayerTimes.getActiveZone(MainActivity.this))",
-            "Azan.setSoundChoice(MainActivity.this, next)",
-            "Azan.fetch(MainActivity.this, next)",
-            "new Intent(MainActivity.this, AzanActivity.class)",
+            "Azan.setMasterEnabled(home, enabled)",
+            "Azan.schedule(home, PrayerTimes.getActiveZone(home))",
+            "Azan.setSoundChoice(home, next)",
+            "Azan.fetch(home, next)",
+            "new Intent(home, AzanActivity.class)",
             'azanIntent.putExtra("prayer", 4)',
         ):
             self.assertIn(token, self.popup)
@@ -67,8 +72,8 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("card.addView(createPrayerPopupText(item.name", self.popup)
         self.assertIn("prayerPopup24Hour(item.timeFormatted)", self.popup)
         self.assertNotIn("Azan.on(this, prayerIndex)", self.popup)
-        self.assertNotIn("Azan.set(MainActivity.this, selectedPrayer, enabled)", self.popup)
-        self.assertIn("Azan.isMasterEnabled(this)", self.popup)
+        self.assertNotIn("Azan.set(home, selectedPrayer, enabled)", self.popup)
+        self.assertIn("Azan.isMasterEnabled(home)", self.popup)
         self.assertIn("Suara Azan", self.popup)
         self.assertIn("Tes Suara", self.popup)
 
@@ -123,7 +128,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
 
     def test_owner_refinement_header_next_prayer_schedule_cells_and_azan_status(self):
         self.assertIn("(int) (26 * density)", self.popup)
-        self.assertIn("FrameLayout masterSwitch = new FrameLayout(this)", self.popup)
+        self.assertIn("FrameLayout masterSwitch = new FrameLayout(home)", self.popup)
         self.assertIn("masterSwitch.addView(switchTrack", self.popup)
         self.assertIn("masterSwitch.addView(switchKnob", self.popup)
         self.assertIn("masterRow.setContentDescription(initialAzanEnabled", self.popup)
@@ -146,7 +151,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
     def test_owner_typography_and_proportional_capsule_dimensions_are_exact(self):
         for token in (
             'createPrayerPopupText("WAKTU SHOLAT", 13f',
-            'PrayerTimes.getShortZoneName(this), 11f',
+            'PrayerTimes.getShortZoneName(home), 11f',
             'createPrayerPopupText("800 mdpl", 9f',
             '"Waktu Sholat Berikutnya", 9f',
             'nextPrayer.name : "Jadwal diperbarui", 15f',
@@ -280,7 +285,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("(int) (12 * density), (int) (12 * density)", self.popup)
         self.assertIn("(int) (36 * density), (int) (20 * density)", self.popup)
         self.assertIn("(int) (30 * density)", self.popup)
-        self.assertIn("Azan.schedule(MainActivity.this, PrayerTimes.getActiveZone(MainActivity.this))", self.popup)
+        self.assertIn("Azan.schedule(home, PrayerTimes.getActiveZone(home))", self.popup)
 
     def test_popup_reflows_full_content_before_height_is_clamped(self):
         self.assertLess(self.popup.index("scalePrayerPopupVerticalLayout(rows, contentScale)"),

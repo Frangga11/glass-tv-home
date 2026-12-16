@@ -154,7 +154,7 @@ class HomeAppModeContractTest(unittest.TestCase):
 
     def test_carousel_matches_universal_focus_scroll_contract(self):
         carousel = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/CarouselRecyclerView.java").read_text(encoding="utf-8")
-        self.assertIn("private CarouselRecyclerView dockRecycler;", MAIN)
+        self.assertIn("CarouselRecyclerView dockRecycler;", MAIN)
         self.assertIn("dockRecycler = new CarouselRecyclerView(this);", MAIN)
         self.assertIn("new CarouselLinearLayoutManager(this, orientation, false)", MAIN)
         self.assertIn("setKeepAllCarouselItems(true, carouselPrelayoutExtent)", MAIN)

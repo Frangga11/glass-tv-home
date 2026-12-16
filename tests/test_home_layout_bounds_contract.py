@@ -255,7 +255,7 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         binding = MAIN[start:end]
         self.assertIn("prayerHeaderView.setFocusable(true);", binding)
         self.assertIn("prayerHeaderView.setClickable(true);", binding)
-        self.assertIn("prayerHeaderView.setOnClickListener(v -> showPrayerPopup());", binding)
+        self.assertIn("prayerHeaderView.setOnClickListener(v -> prayerPopup.showPrayerPopup());", binding)
         self.assertIn("KEYCODE_DPAD_CENTER", binding)
         self.assertIn("KEYCODE_ENTER", binding)
         self.assertIn("KEYCODE_DPAD_DOWN", binding)
@@ -264,7 +264,7 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         self.assertIn("prayerTableView.setFocusable(false);", binding)
         self.assertIn("prayerTableView.setClickable(false);", binding)
         self.assertIn("setOnFocusChangeListener", binding)
-        self.assertIn("prayerHeaderView.setOnClickListener(v -> showPrayerPopup());", binding)
+        self.assertIn("prayerHeaderView.setOnClickListener(v -> prayerPopup.showPrayerPopup());", binding)
         self.assertIn("v.performClick();", binding)
         self.assertIn("KEYCODE_BUTTON_A", binding)
 
