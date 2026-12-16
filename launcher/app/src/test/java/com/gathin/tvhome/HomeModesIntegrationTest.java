@@ -63,10 +63,6 @@ public class HomeModesIntegrationTest {
         controller = Robolectric.buildActivity(MainActivity.class).setup();
         home = controller.get();
         frames(4); // The window attaches on its first frame.
-        // A TV remote: leave touch mode, in which the tiles refuse focus.
-        Object attach = org.robolectric.util.ReflectionHelpers.getField(
-                home.getWindow().getDecorView(), "mAttachInfo");
-        org.robolectric.util.ReflectionHelpers.setField(attach, "mInTouchMode", false);
         frames(60);
     }
 
@@ -84,7 +80,7 @@ public class HomeModesIntegrationTest {
             assertFalse(at + "tray must be drawn", trayIsMissing());
             assertLayoutIsAtRest(at);
 
-            home.findViewById(R.id.btnHome).requestFocus();
+            focusHeader(at);
             press(KeyEvent.KEYCODE_DPAD_DOWN, 30);
             assertTrue(at + state() + "DOWN must reach the Dock from the header", focusedIn(dock) >= 0);
             for (int i = 0; i < APPS; i++) press(KeyEvent.KEYCODE_DPAD_LEFT, 0);
@@ -129,7 +125,7 @@ public class HomeModesIntegrationTest {
             assertTrue(at + "Dock must be on screen", dock.isShown() && dock.getHeight() > 0);
             assertFalse(at + "tray must be drawn", trayIsMissing());
 
-            home.findViewById(R.id.btnHome).requestFocus();
+            focusHeader(at);
             press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
             for (int slot = 0; slot < capacity; slot++) {
                 assertEquals(at + state(), slot, focusedIn(dock));
@@ -169,7 +165,7 @@ public class HomeModesIntegrationTest {
             RecyclerView grid = field("grid");
             DockAdapter dockAdapter = field("dockAdapter");
             AppAdapter gridAdapter = field("adapter");
-            home.findViewById(R.id.btnHome).requestFocus();
+            focusHeader(at);
             press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
             String key = dockAdapter.keyAt(0);
             startMove(key, true);
@@ -190,7 +186,7 @@ public class HomeModesIntegrationTest {
             assertEquals(at + state(), 2, gridAdapter.positionOf(key));
 
             choose(DockPreferences.Orientation.HORIZONTAL, capacity);
-            home.findViewById(R.id.btnHome).requestFocus();
+            focusHeader(at);
             press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
             int from = focusedIn(dock);
             assertTrue(at, from >= 0 && from + 2 < dockAdapter.getItemCount());
@@ -264,14 +260,30 @@ public class HomeModesIntegrationTest {
         frames(12);
     }
 
+    /** A TV remote: in touch mode, which the simulated window keeps returning to, tiles refuse focus. */
+    private void leaveTouchMode() {
+        Object attach = home == null ? null : org.robolectric.util.ReflectionHelpers.getField(
+                home.getWindow().getDecorView(), "mAttachInfo");
+        if (attach != null) org.robolectric.util.ReflectionHelpers.setField(attach, "mInTouchMode", false);
+    }
+
+    private void focusHeader(String at) throws Exception {
+        leaveTouchMode();
+        View button = home.findViewById(R.id.btnHome);
+        assertTrue(at + state() + "header must take focus, shown=" + button.isShown() + " size="
+                + button.getWidth() + "x" + button.getHeight(), button.requestFocus());
+    }
+
     private void press(int code, int frames) {
+        leaveTouchMode();
         home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
         home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
         frames(frames);
     }
 
-    private static void frames(int count) {
+    private void frames(int count) {
         for (int i = 0; i < count; i++) {
+            leaveTouchMode();
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
         }
     }
