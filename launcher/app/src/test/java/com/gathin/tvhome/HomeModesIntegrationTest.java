@@ -294,8 +294,32 @@ public class HomeModesIntegrationTest {
                 + button.getWidth() + "x" + button.getHeight(), button.requestFocus());
     }
 
+    private boolean observing;
+    private void probe(String w) {
+        if (trace.length() > 9000) return;
+        try {
+            View f = home.getWindow().getDecorView().findFocus();
+            RecyclerView d = field("dockRecycler");
+            View fc = d.getFocusedChild();
+            trace.append("\nTRACE ").append(w).append(" findFocus=").append(f == null ? "null" : Integer.toHexString(System.identityHashCode(f)))
+              .append(" cur=").append(home.getCurrentFocus() == null).append(" dockFocusedChild=").append(fc == null ? "null" : "pos" + d.getChildAdapterPosition(fc) + " cardFocused=" + fc.findViewById(R.id.card).isFocused() + " parent=" + (fc.getParent() == d));
+        } catch (Exception e) { trace.append(e); }
+    }
     private void press(int code, int frames) {
         leaveTouchMode();
+        if (!observing) { observing = true; try {
+            RecyclerView d = field("dockRecycler");
+            d.getAdapter().registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+                @Override public void onChanged() { trace.append("\nTRACE dock onChanged"); int k = 0;
+                    for (StackTraceElement e : new Throwable().getStackTrace()) if (e.getClassName().startsWith("com.gathin") && k++ < 9) trace.append(" <").append(e.getMethodName()).append(':').append(e.getLineNumber()); }
+            }); } catch (Exception e) { throw new AssertionError(e); } }
+        probe("before " + code);
+        home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+        probe("down");
+        home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+        probe("up");
+        for (int i = 0; i < Math.min(6, frames); i++) { frames(1); probe("frame" + i); }
+        if (true) { frames(Math.max(0, frames - 6)); probe("end"); return; }
         home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
         home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
         frames(frames);
