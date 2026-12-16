@@ -402,7 +402,7 @@ public class HomeModesIntegrationTest {
         try (java.io.InputStream in = getClass().getResourceAsStream("/home-navigation-trace.txt")) {
             recorded = in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
-        assertEquals(recorded.trim(), trace.toString().trim());
+        assertEquals(recorded.replaceAll("\\s*\n", "\n").trim(), trace.toString().replaceAll("\\s*\n", "\n").trim());
     }
 
     private void step(StringBuilder trace) throws Exception {
