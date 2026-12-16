@@ -26,7 +26,6 @@ import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowChoreographer;
-import org.robolectric.shadows.ShadowInstrumentation;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -41,7 +40,15 @@ import java.time.Duration;
 @Config(sdk = 30, qualifiers = "w960dp-h540dp-land-xhdpi")
 public class HomeModesIntegrationTest {
     private static final int APPS = 14;
-    private ActivityController<MainActivity> controller;
+
+    /** Robolectric answers getCurrentFocus() with a fixed value; Home relies on the real one. */
+    public static class FocusReportingHome extends MainActivity {
+        @Override public View getCurrentFocus() {
+            return getWindow() == null ? null : getWindow().getDecorView().findFocus();
+        }
+    }
+
+    private ActivityController<FocusReportingHome> controller;
     private MainActivity home;
 
     @Before public void launchHome() {
@@ -57,10 +64,9 @@ public class HomeModesIntegrationTest {
                 throw new AssertionError(e);
             }
         }
-        ShadowInstrumentation.getInstrumentation().setInTouchMode(false);
         ShadowChoreographer.setPaused(true);
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
-        controller = Robolectric.buildActivity(MainActivity.class).setup();
+        controller = Robolectric.buildActivity(FocusReportingHome.class).setup();
         home = controller.get();
         frames(4); // The window attaches on its first frame.
         frames(60);
@@ -223,7 +229,7 @@ public class HomeModesIntegrationTest {
         s.append(" gridChildren=").append(grid.getChildCount()).append(" movingPos=")
                 .append(this.<Integer>field("movingPos")).append(" pendingLayout=")
                 .append(dock.isLayoutRequested()).append("] ");
-        return s.append(trace).toString();
+        return s.toString();
     }
 
     private void assertLayoutIsAtRest(String at) throws Exception {
@@ -275,51 +281,15 @@ public class HomeModesIntegrationTest {
         for (int i = 0; i < group.getChildCount(); i++) allowFocus(group.getChildAt(i));
     }
 
-    private final StringBuilder trace = new StringBuilder();
-    private boolean tracing;
     private void focusHeader(String at) throws Exception {
         leaveTouchMode();
-        if (!tracing) {
-            tracing = true;
-            home.getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((o, n) -> {
-                if (trace.length() > 6000) return;
-                trace.append("\nTRACE ").append(n == null ? "null" : n.getId() == View.NO_ID ? n.toString() : home.getResources().getResourceEntryName(n.getId()));
-                if (n == null) { int k = 0; for (StackTraceElement e : new Throwable().getStackTrace()) {
-                    if (k++ > 34) break;
-                    trace.append("\nTRACE    ").append(e.getClassName()).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber()); } }
-            });
-        }
         View button = home.findViewById(R.id.btnHome);
         assertTrue(at + state() + "header must take focus, shown=" + button.isShown() + " size="
                 + button.getWidth() + "x" + button.getHeight(), button.requestFocus());
     }
 
-    private boolean observing;
-    private void probe(String w) {
-        if (trace.length() > 9000) return;
-        try {
-            View f = home.getWindow().getDecorView().findFocus();
-            RecyclerView d = field("dockRecycler");
-            View fc = d.getFocusedChild();
-            trace.append("\nTRACE ").append(w).append(" findFocus=").append(f == null ? "null" : Integer.toHexString(System.identityHashCode(f)))
-              .append(" cur=").append(home.getCurrentFocus() == null).append(" dockFocusedChild=").append(fc == null ? "null" : "pos" + d.getChildAdapterPosition(fc) + " cardFocused=" + fc.findViewById(R.id.card).isFocused() + " parent=" + (fc.getParent() == d));
-        } catch (Exception e) { trace.append(e); }
-    }
     private void press(int code, int frames) {
         leaveTouchMode();
-        if (!observing) { observing = true; try {
-            RecyclerView d = field("dockRecycler");
-            d.getAdapter().registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
-                @Override public void onChanged() { trace.append("\nTRACE dock onChanged"); int k = 0;
-                    for (StackTraceElement e : new Throwable().getStackTrace()) if (e.getClassName().startsWith("com.gathin") && k++ < 9) trace.append(" <").append(e.getMethodName()).append(':').append(e.getLineNumber()); }
-            }); } catch (Exception e) { throw new AssertionError(e); } }
-        probe("before " + code);
-        home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
-        probe("down");
-        home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
-        probe("up");
-        for (int i = 0; i < Math.min(6, frames); i++) { frames(1); probe("frame" + i); }
-        if (true) { frames(Math.max(0, frames - 6)); probe("end"); return; }
         home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
         home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
         frames(frames);
