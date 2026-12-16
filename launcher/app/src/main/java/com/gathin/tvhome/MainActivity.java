@@ -1030,7 +1030,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             }
         });
         applyDockLayout();
-        glider.addCompanion(dockRecycler, tray.area);
+        glider.addCompanion(dockRecycler, tray.gliderArea);
         holdFirstFrame();
 
         // Recalculate the two independent regions when the host receives a new size.

@@ -17,7 +17,8 @@ class HomeFocusIntegrationRegressionTest(unittest.TestCase):
         self.assertIn("setBreathingRimFocused(focused)", ADAPTER)
         self.assertIn("private final GlassRim rim;", GLIDER)
         self.assertIn("rim = new GlassRim(", GLIDER)
-        self.assertIn("dockRecycler, tray.area", MAIN)
+        # The whole painted area, bleed included, or a piece of the cursor is left behind.
+        self.assertIn("dockRecycler, tray.gliderArea", MAIN)
 
     def test_collapse_owns_focus_until_idle_geometry_is_committed(self):
         focus_start = MAIN.index("private void focusDockTile(int position)")

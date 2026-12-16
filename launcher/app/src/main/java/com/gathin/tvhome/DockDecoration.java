@@ -31,6 +31,9 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
     private final RectF rect = new RectF();
     /** The tray as last drawn, in the grid's coordinates: where the focus shape shows on it. */
     final RectF area = new RectF();
+    /** The part of the Dock the focus shape is painted in: the tray and the bleed around it. */
+    final RectF gliderArea = new RectF();
+    private static final float GLIDER_BLEED_DP = 36f;
 
     DockDecoration(int dockSize, float density) {
         this(dockSize, density, false);
@@ -110,6 +113,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
         }
         if (!any) {
             area.setEmpty();
+            gliderArea.setEmpty();
             return;
         }
         float pad = DockGeometry.trayPaddingPx(density);
@@ -121,6 +125,8 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             rect.right = parent.getWidth();
         }
         area.set(rect);
+        gliderArea.set(rect);
+        gliderArea.inset(-GLIDER_BLEED_DP * density, -GLIDER_BLEED_DP * density);
         float radius = 26 * density;
         boolean glassEnabled = parent.getContext().getSharedPreferences("wallpaper_prefs", android.content.Context.MODE_PRIVATE)
                 .getBoolean("glass_effects_enabled", true);
@@ -136,9 +142,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
                 parent.getLocationInWindow(at);
                 glider.getLocationInWindow(gliderAt);
                 c.save();
-                RectF clipArea = new RectF(rect);
-                clipArea.inset(-36f * density, -36f * density);
-                c.clipRect(clipArea);
+                c.clipRect(gliderArea);
                 glider.drawShape(c, gliderAt[0] - at[0], gliderAt[1] - at[1], parent);
                 c.restore();
             }
@@ -151,10 +155,7 @@ public class DockDecoration extends RecyclerView.ItemDecoration {
             parent.getLocationInWindow(at);
             glider.getLocationInWindow(gliderAt);
             c.save();
-            RectF clipArea = new RectF(rect);
-            float shadowBleed = 36f * density;
-            clipArea.inset(-shadowBleed, -shadowBleed);
-            c.clipRect(clipArea);
+            c.clipRect(gliderArea);
             glider.drawShape(c, gliderAt[0] - at[0], gliderAt[1] - at[1], parent);
             c.restore();
         }

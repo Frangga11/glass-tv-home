@@ -77,6 +77,8 @@ final class Glider extends View {
     private final List<View> companions = new ArrayList<>();
     /** Per companion, the part of it the shape matters to (in its own coordinates), or null for all of it. */
     private final List<RectF> companionAreas = new ArrayList<>();
+    /** Per companion, whether its picture may still hold the shape from its last redraw. */
+    private final List<Boolean> companionHolds = new ArrayList<>();
     /** Where the shape was last drawn and where it is now, in this view's coordinates. */
     private final RectF drawn = new RectF(), dirty = new RectF(), area = new RectF();
     private final int[] gliderAt = new int[2], companionAt = new int[2];
@@ -166,6 +168,7 @@ final class Glider extends View {
     void addCompanion(View v, RectF area) {
         companions.add(v);
         companionAreas.add(area);
+        companionHolds.add(false);
     }
 
     void removeCompanion(View v) {
@@ -173,6 +176,7 @@ final class Glider extends View {
         if (i < 0) return;
         companions.remove(i);
         companionAreas.remove(i);
+        companionHolds.remove(i);
     }
 
     /** The target edges, in scroll-free space, in one reused array. */
@@ -434,7 +438,7 @@ final class Glider extends View {
         } else {
             drawn.setEmpty();
         }
-        if (dirty.isEmpty()) return;
+        if (dirty.isEmpty() && !companionHolds.contains(true)) return;
         getLocationInWindow(gliderAt);
         for (int i = 0; i < companions.size(); i++) {
             View v = companions.get(i);
@@ -444,7 +448,11 @@ final class Glider extends View {
             if (only == null || only.isEmpty()) area.set(0, 0, v.getWidth(), v.getHeight());
             else area.set(only);
             area.offset(dx, dy);
-            if (RectF.intersects(area, dirty)) v.invalidate();
+            // A companion that scrolls carries its old picture along, so comparing positions alone
+            // can miss it: whoever held the shape is always redrawn once after it has gone.
+            boolean held = companionHolds.get(i);
+            companionHolds.set(i, RectF.intersects(area, drawn));
+            if (held || RectF.intersects(area, dirty)) v.invalidate();
         }
     }
 
