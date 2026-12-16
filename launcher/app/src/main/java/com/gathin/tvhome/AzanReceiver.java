@@ -22,8 +22,10 @@ public class AzanReceiver extends BroadcastReceiver {
             boolean onTime = Math.abs(System.currentTimeMillis() - at) <= Azan.LATE_MS;
             boolean masterOn = Azan.isMasterEnabled(ctx);
             boolean prayerOn = prayer >= 0 && Azan.on(ctx, prayer);
+            // Known only while the remote-key service is on; otherwise the azan plays as it always has.
+            boolean liveTv = InputKeyService.liveTvInFront(Config.load(ctx).liveTvPackage);
             String name = prayer >= 0 && prayer < PrayerTimes.NAMES.length ? PrayerTimes.NAMES[prayer] : "?";
-            if (masterOn && prayerOn && awake && onTime) {
+            if (masterOn && prayerOn && awake && onTime && !liveTv) {
                 // Wake the TV out of its screensaver first.
                 if (pm != null) {
                     @SuppressWarnings("deprecation")
@@ -47,7 +49,7 @@ public class AzanReceiver extends BroadcastReceiver {
                 Azan.note(ctx, name + ": azan popup played (in front: " + InputKeyService.front() + ")");
             } else {
                 Azan.note(ctx, name + ": skipped, masterOn=" + masterOn + " prayerOn=" + prayerOn
-                        + " tvAwake=" + awake + " onTime=" + onTime + " (in front: " + InputKeyService.front() + ")");
+                        + " tvAwake=" + awake + " onTime=" + onTime + " liveTv=" + liveTv + " (in front: " + InputKeyService.front() + ")");
             }
         } finally {
             // The next prayer's alarm (this one is now in the past, so it is skipped).

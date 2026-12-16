@@ -56,6 +56,12 @@ public class AzanReceiverTest {
         }
     }
 
+    @Test public void theSetsOwnLiveTvAppCountsToo() {
+        bringToFront("com.vendor.tuner");
+        org.junit.Assert.assertFalse(InputKeyService.liveTvInFront(""));
+        org.junit.Assert.assertTrue(InputKeyService.liveTvInFront("com.vendor.tuner"));
+    }
+
     @Test public void playsAgainOnceLiveTvIsLeft() {
         bringToFront("com.android.tv");
         bringToFront(app.getPackageName());
