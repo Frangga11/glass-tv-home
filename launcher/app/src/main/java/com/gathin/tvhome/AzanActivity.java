@@ -32,6 +32,8 @@ public class AzanActivity extends Activity {
     // 0.843 total linear scale targets approximately 12% of screen area from the prior photo-based area estimate.
     // Keep the window anchor and top offset independent so the popup does not move.
     private static final float CARD_SCALE = 0.843f;
+    /** Show the reminder without any sound. */
+    static final String EXTRA_QUIET = "quiet";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
     private AudioManager audio;
@@ -132,7 +134,8 @@ public class AzanActivity extends Activity {
         Backdrop.watch(card);
         card.requestFocus();
 
-        String soundChoice = Azan.getSoundChoice(this);
+        String soundChoice = getIntent().getBooleanExtra(EXTRA_QUIET, false)
+                ? Azan.SOUND_SILENT : Azan.getSoundChoice(this);
         if (Azan.SOUND_SILENT.equals(soundChoice)) {
             hint.setText(AppLanguage.strAzanPopupSilentHint(this));
             handler.postDelayed(this::finish, 15_000);
@@ -207,14 +210,31 @@ public class AzanActivity extends Activity {
         }
     }
 
+    /**
+     * Back or OK silences and hides the card the moment it is pressed. The window itself goes when the
+     * key is released: gone sooner, the release would reach the app underneath and act there as Back.
+     */
     @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
-                || keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        if (code != KeyEvent.KEYCODE_BACK && code != KeyEvent.KEYCODE_ESCAPE
+                && code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER
+                && code != KeyEvent.KEYCODE_NUMPAD_ENTER) return super.dispatchKeyEvent(event);
+        if (event.getAction() == KeyEvent.ACTION_UP) {
             finish();
-            return true;
+        } else if (event.getRepeatCount() == 0) {
+            getWindow().getDecorView().setVisibility(View.INVISIBLE);
+            if (player != null) player.setVolume(0f, 0f);
+            handler.postDelayed(this::finish, 1_000); // In case the release never comes.
         }
-        return super.onKeyDown(keyCode, event);
+        return true;
+    }
+
+    /** The notification that can also open this card must not bring it back once it has been closed. */
+    @Override
+    public void finish() {
+        Azan.cancelNotification(this);
+        super.finish();
     }
 
     @Override

@@ -214,6 +214,13 @@ final class Azan {
         fetch(ctx, getSoundChoice(ctx));
     }
 
+    private static final int NOTIFICATION_ID = 9999;
+
+    static void cancelNotification(Context ctx) {
+        android.app.NotificationManager nm = ctx.getSystemService(android.app.NotificationManager.class);
+        if (nm != null) nm.cancel(NOTIFICATION_ID);
+    }
+
     /** Displays FullScreenIntent notification so system guarantees overlay on all Android versions. */
     static void showFullScreenNotification(Context ctx, int prayer, Intent azanIntent) {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return;
@@ -246,7 +253,7 @@ final class Azan {
                     .setVisibility(android.app.Notification.VISIBILITY_PUBLIC)
                     .setFullScreenIntent(pi, true)
                     .setAutoCancel(true);
-            nm.notify(9999, builder.build());
+            nm.notify(NOTIFICATION_ID, builder.build());
         } catch (Exception e) {
             Log.w(TAG, "Notification error: " + e.getMessage());
         }

@@ -2,12 +2,16 @@ package com.gathin.tvhome;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.app.AlarmManager;
 import android.app.Application;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.view.KeyEvent;
+import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
 
 import org.junit.After;
@@ -49,7 +53,7 @@ public class AzanReceiverTest {
         fire(true);
     }
 
-    @Test public void staysQuietOverLiveTvAndHdmiInputs() {
+    @Test public void remindsWithoutSoundOverLiveTvAndHdmiInputs() {
         for (String pkg : new String[] {"com.android.tv", "com.mediatek.wwtv.tvcenter", "com.sony.dtv.tvx"}) {
             bringToFront(pkg);
             fire(false);
@@ -58,8 +62,8 @@ public class AzanReceiverTest {
 
     @Test public void theSetsOwnLiveTvAppCountsToo() {
         bringToFront("com.vendor.tuner");
-        org.junit.Assert.assertFalse(InputKeyService.liveTvInFront(""));
-        org.junit.Assert.assertTrue(InputKeyService.liveTvInFront("com.vendor.tuner"));
+        assertFalse(InputKeyService.liveTvInFront(""));
+        assertTrue(InputKeyService.liveTvInFront("com.vendor.tuner"));
     }
 
     @Test public void playsAgainOnceLiveTvIsLeft() {
@@ -74,14 +78,36 @@ public class AzanReceiverTest {
         fire(true);
     }
 
+    @Test public void backOrOkClosesTheReminderAtOnceAndLeavesNothingBehind() throws Exception {
+        NotificationManager notifications = app.getSystemService(NotificationManager.class);
+        for (int key : new int[] {KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_DPAD_CENTER}) {
+            Intent intent = new Intent(app, AzanActivity.class).putExtra("prayer", 4)
+                    .putExtra(AzanActivity.EXTRA_QUIET, true);
+            Azan.showFullScreenNotification(app, 4, intent);
+            AzanActivity card = Robolectric.buildActivity(AzanActivity.class, intent).setup().get();
+            java.lang.reflect.Field player = AzanActivity.class.getDeclaredField("player");
+            player.setAccessible(true);
+            assertNull("no sound is prepared", player.get(card));
+            View window = card.getWindow().getDecorView();
+            assertEquals(View.VISIBLE, window.getVisibility());
+
+            card.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+            assertEquals("gone on the press itself", View.INVISIBLE, window.getVisibility());
+            assertFalse("the release must not reach the app underneath", card.isFinishing());
+            card.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+            assertTrue(card.isFinishing());
+            assertEquals("nothing left that could reopen it", 0, Shadows.shadowOf(notifications).size());
+        }
+    }
+
     private void bringToFront(String pkg) {
         AccessibilityEvent event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);
         event.setPackageName(pkg);
         service.onAccessibilityEvent(event);
     }
 
-    /** Fires the Maghrib alarm on time and checks both the popup and that the next alarm is unchanged. */
-    private void fire(boolean plays) {
+    /** Fires the Maghrib alarm on time and checks the popup, its sound and that the next alarm is unchanged. */
+    private void fire(boolean withSound) {
         ShadowAlarmManager alarms = Shadows.shadowOf(app.getSystemService(AlarmManager.class));
         NotificationManager notifications = app.getSystemService(NotificationManager.class);
         notifications.cancelAll();
@@ -91,14 +117,11 @@ public class AzanReceiverTest {
         new AzanReceiver().onReceive(app, new Intent().putExtra("prayer", 4).putExtra("at", System.currentTimeMillis()));
 
         Intent started = Shadows.shadowOf(app).getNextStartedActivity();
-        if (plays) {
-            assertNotNull("the azan must open", started);
-            assertEquals(AzanActivity.class.getName(), started.getComponent().getClassName());
-            assertEquals(4, started.getIntExtra("prayer", -1));
-        } else {
-            assertNull("no azan over " + InputKeyService.front(), started);
-        }
-        assertEquals(plays ? 1 : 0, Shadows.shadowOf(notifications).size());
+        assertNotNull("the reminder must open over " + InputKeyService.front(), started);
+        assertEquals(AzanActivity.class.getName(), started.getComponent().getClassName());
+        assertEquals(4, started.getIntExtra("prayer", -1));
+        assertEquals(!withSound, started.getBooleanExtra(AzanActivity.EXTRA_QUIET, false));
+        assertEquals(1, Shadows.shadowOf(notifications).size());
         assertEquals("the next azan keeps its time", next, alarms.peekNextScheduledAlarm().triggerAtTime);
     }
 }
