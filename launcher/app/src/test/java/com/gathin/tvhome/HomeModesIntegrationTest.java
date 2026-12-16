@@ -232,6 +232,64 @@ public class HomeModesIntegrationTest {
         return s.toString();
     }
 
+    @Test public void heldMoveKeySlidesCardsWithoutJumpsAndSoundsOncePerStep() throws Exception {
+        for (DockPreferences.Orientation mode : DockPreferences.Orientation.values()) {
+            choose(mode, 5);
+            CarouselRecyclerView dock = field("dockRecycler");
+            DockAdapter dockAdapter = field("dockAdapter");
+            focusHeader(mode + ": ");
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
+            int sounds = navSounds();
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 30);
+            assertEquals(mode + ": one sound per ordinary step", sounds + 1, navSounds());
+
+            String key = dockAdapter.keyAt(focusedIn(dock));
+            sounds = navSounds();
+            startMove(key, true);
+            assertEquals(mode + ": entering Move Mode adds no navigation sound", sounds, navSounds());
+            int slot = dock.getChildAt(1).getLeft() - dock.getChildAt(0).getLeft();
+            java.util.Map<String, Float> last = drawnPositions(dock, dockAdapter);
+            int start = dockAdapter.positionOf(key);
+            for (int step = 1; step <= 2; step++) {
+                // Nine frames is shorter than the slide: each step interrupts the one before.
+                home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT));
+                for (int f = 0; f < 9; f++) {
+                    frames(1);
+                    java.util.Map<String, Float> now = drawnPositions(dock, dockAdapter);
+                    for (String app : now.keySet()) if (last.containsKey(app)) {
+                        assertEquals(mode + ": step " + step + " frame " + f + " " + app + " jumped",
+                                last.get(app), now.get(app), slot * 0.45f);
+                    }
+                    last = now;
+                }
+                assertEquals(mode + ": ", start + step, dockAdapter.positionOf(key));
+                assertEquals(mode + ": one sound per moved step", sounds + step, navSounds());
+            }
+            home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT));
+            frames(30);
+            home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER));
+            home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER));
+            frames(40);
+            assertEquals(mode + ": putting it down adds no navigation sound", sounds + 2, navSounds());
+        }
+    }
+
+    private static int navSounds() throws Exception {
+        Field pool = SoundEffects.class.getDeclaredField("soundPool");
+        pool.setAccessible(true);
+        return Shadows.shadowOf((android.media.SoundPool) pool.get(null)).getResourcePlaybacks(R.raw.ps5_nav).size();
+    }
+
+    private java.util.Map<String, Float> drawnPositions(RecyclerView list, DockAdapter adapter) {
+        java.util.Map<String, Float> result = new java.util.HashMap<>();
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View item = list.getChildAt(i), card = item.findViewById(R.id.card);
+            String key = adapter.keyAt(list.getChildAdapterPosition(item));
+            if (key != null) result.put(key, item.getLeft() + card.getLeft() + card.getTranslationX());
+        }
+        return result;
+    }
+
     private void assertLayoutIsAtRest(String at) throws Exception {
         View host = field("gridWrap");
         int[] passes = {0};
