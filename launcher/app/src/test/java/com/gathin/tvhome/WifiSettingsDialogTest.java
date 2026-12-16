@@ -171,7 +171,8 @@ public class WifiSettingsDialogTest {
         // Permission state hides rescan; no DPAD edge may target that hidden control.
         assertEquals(settings.getId(), settings.getNextFocusLeftId());
         assertEquals(settings.getId(), settings.getNextFocusRightId());
-        assertEquals(settings.getId(), settings.getNextFocusUpId());
+        // UP must lead back: pointing at itself left the remote stuck on this control.
+        assertEquals(permission.getId(), settings.getNextFocusUpId());
         assertEquals(settings.getId(), settings.getNextFocusDownId());
         dialog.cancel();
         Shadows.shadowOf(Looper.getMainLooper()).idle();

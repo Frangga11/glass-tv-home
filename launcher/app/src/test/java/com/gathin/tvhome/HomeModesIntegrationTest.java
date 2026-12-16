@@ -530,6 +530,60 @@ public class HomeModesIntegrationTest {
         }
     }
 
+    @Test public void settingsButtonOpensItsPopupAtEveryCapacity() throws Exception {
+        StringBuilder closed = new StringBuilder();
+        for (DockPreferences.Orientation mode : DockPreferences.Orientation.values()) {
+            for (int capacity : new int[] {4, 5, 6}) {
+                choose(mode, capacity);
+                focusHeader("");
+                View button = home.findViewById(R.id.btnSettings);
+                button.requestFocus();
+                button.performClick();
+                frames(20);
+                android.app.AlertDialog dialog = field("quickSettingsDialog");
+                if (dialog == null || !dialog.isShowing()) {
+                    closed.append(mode).append(' ').append(capacity).append("; ");
+                    continue;
+                }
+                View panel = dialog.getWindow().getDecorView().findViewWithTag("quick_settings_root");
+                int bottom = dialog.getWindow().getAttributes().y + panel.getLayoutParams().height;
+                assertTrue(mode + " " + capacity + ": below the header", dialog.getWindow().getAttributes().y
+                        >= inRoot(button).bottom);
+                assertTrue(mode + " " + capacity + ": inside the screen", bottom <= home.findViewById(R.id.root).getHeight());
+                dialog.dismiss();
+                frames(20);
+            }
+        }
+        assertEquals("Settings did not open at: ", "", closed.toString());
+    }
+
+    @Test public void prayerPopupWaitsForTheRemoteBeforeShowingACursor() throws Exception {
+        choose(DockPreferences.Orientation.VERTICAL, 5);
+        for (int key : new int[] {KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT}) {
+            focusHeader("");
+            int sounds = navSounds();
+            home.findViewById(R.id.prayerHeader).performClick();
+            frames(40);
+            android.view.ViewGroup panel = field("openMenu");
+            assertEquals("no control is picked yet", panel, home.getCurrentFocus());
+            assertEquals("and nothing sounds", sounds, navSounds());
+            press(KeyEvent.KEYCODE_DPAD_CENTER, 5);
+            assertEquals("OK has nothing to act on yet", panel, home.getCurrentFocus());
+            press(key, 5);
+            View azan = home.getCurrentFocus();
+            assertTrue("first stop is the azan switch", azan != null
+                    && String.valueOf(azan.getContentDescription()).startsWith("Azan, "));
+            // Up from there would be the timetable, which only shows times.
+            press(KeyEvent.KEYCODE_DPAD_UP, 5);
+            assertEquals(azan, home.getCurrentFocus());
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 5);
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 5);
+            assertTrue(home.getCurrentFocus() != azan && home.getCurrentFocus().isClickable());
+            press(KeyEvent.KEYCODE_BACK, 40);
+            assertEquals("Back returns to where it was opened", home.findViewById(R.id.btnHome), home.getCurrentFocus());
+        }
+    }
+
     /** One line per view. Clock times and which prayer comes next depend on the hour, so they are masked. */
     private static void describe(View view, int depth, StringBuilder out, java.util.List<View> views) {
         out.append(" ".repeat(depth)).append(views.size()).append(' ').append(view.getClass().getSimpleName()).append(' ')
