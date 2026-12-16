@@ -31,6 +31,10 @@ class HomeUiProportionGlassFocusContractTest(unittest.TestCase):
         self.assertIn("AppUpdateManager.checkForUpdates(activity, true)", SETTINGS)
         self.assertIn("activity.showManualUpdateDialog()", SETTINGS)
 
+    def test_update_channel_is_off_and_never_points_at_upstream(self):
+        self.assertIn("UPDATE_CHANNEL_ENABLED = false;", UPDATE)
+        self.assertNotIn("aqmangge", UPDATE)
+
     def test_manual_update_installation_pipeline_is_preserved(self):
         self.assertIn("downloadAndInstallApk(activity, apkUrl, newVersionName)", UPDATE)
         self.assertIn("private static void downloadAndInstallApk", UPDATE)

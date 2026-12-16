@@ -157,6 +157,7 @@
     <string name="incorrect_pin">❌ Incorrect PIN. Please try again.</string>
     <string name="pin_four_digits">Please enter your 4-digit PIN</string>
 
+    <string name="update_channel_disabled">In-app updates are currently turned off.</string>
     <string name="update_checking">🔄 Checking for updates...</string>
     <string name="update_http_failure">❌ Could not check the update server (HTTP %1$d)</string>
     <string name="update_latest_version">✅ Glass TV Home is up to date (v%1$s)!</string>

@@ -2355,6 +2355,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     /** Move or hard-sync the shared Glider without changing the focused card's own presentation. */
     private void moveFocusedDockGlider(boolean immediate) {
         if (!glassShown || glider == null || root == null || dockRecycler == null) return;
+        // A layout pass during the Classic blend must not snap the shape to its destination.
+        if (classicGliderBlendActive) return;
         View card = focusedCardFromCurrentFocus();
         if (card == null || !isDescendantOf(card, dockRecycler)) return;
         Rect bounds = new Rect(0, 0, card.getWidth(), card.getHeight());
@@ -2378,7 +2380,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     /** Build the Glider target from the card's current root-space rectangle. */
     private float[] classicGliderTarget(View card, boolean inDock) {
-        if (card == null || root == null || card.getWidth() <= 0 || card.getHeight() <= 0) return null;
+        if (card == null || root == null || card.getWidth() <= 0 || card.getHeight() <= 0
+                || !isDescendantOf(card, root)) return null;
         Rect bounds = new Rect(0, 0, card.getWidth(), card.getHeight());
         root.offsetDescendantRectToMyCoords(card, bounds);
         offsetByAncestorTranslation(card, bounds);
@@ -2392,81 +2395,71 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         return new float[] { left + pad, top + pad, left + width - pad, top + height - pad, radius };
     }
 
-    /** Start a Classic-only blend. Both endpoints are remeasured on every ScrollView frame. */
-    private void beginClassicGliderBlend(View source, View target, int targetScrollY) {
-        if (!glassShown || glider == null || root == null || source == null || target == null
-                || classicHomeScroll == null) return;
-        if (source == target) return;
+    /**
+     * Start a Classic-only blend from where the Glider is drawn now, not from the source card.
+     * A key pressed mid-flight therefore continues the motion instead of snapping back. The gap
+     * between Glider and source card is kept, so both endpoints still follow the scrolled cards.
+     */
+    private void beginClassicGliderBlend(View source, View target) {
+        if (source != null && source == target && target == classicGliderBlendTarget) return;
+        clearClassicGliderBlend();
+        if (!glassShown || glider == null || classicHomeScroll == null
+                || source == null || target == null || source == target) return;
+        float[] from = classicGliderTarget(source, isDescendantOf(source, dockRecycler));
+        if (from == null || !glider.copyVisualBounds(classicGliderBlendOffset)) return;
+        for (int i = 0; i < from.length; i++) classicGliderBlendOffset[i] -= from[i];
         classicGliderBlendSource = source;
         classicGliderBlendTarget = target;
-        classicGliderBlendStartY = classicHomeScroll.getScrollY();
-        classicGliderBlendTargetY = targetScrollY;
+        classicGliderBlend.reset(classicHomeScroll.glideProgress());
         classicGliderBlendActive = true;
-        syncClassicGliderBlend();
     }
 
-    private void syncClassicGliderBlend() {
-        if (!classicGliderBlendActive || glider == null || classicHomeScroll == null) return;
+    /** Draw one blend frame; called by the scroll host after it has moved for this frame. */
+    private void syncClassicGliderBlend(float glideProgress) {
+        if (!classicGliderBlendActive || glider == null) return;
         View source = classicGliderBlendSource;
         View target = classicGliderBlendTarget;
-        if (source == null || target == null || source.getWidth() <= 0 || target.getWidth() <= 0) return;
-        float[] from = classicGliderTarget(source, dockRecycler != null && isDescendantOf(source, dockRecycler));
-        float[] to = classicGliderTarget(target, dockRecycler != null && isDescendantOf(target, dockRecycler));
-        if (from == null || to == null) return;
-        float progress = ClassicGliderBlend.progress(classicHomeScroll.getScrollY(),
-                classicGliderBlendStartY, classicGliderBlendTargetY);
-        glider.setStyle(isGlassEffectsEnabled() ? Glider.GLASS : Glider.DARK);
-        glider.moveToVisualImmediately(
-                ClassicGliderBlend.interpolate(from[0], to[0], progress),
-                ClassicGliderBlend.interpolate(from[1], to[1], progress),
-                ClassicGliderBlend.interpolate(from[2], to[2], progress),
-                ClassicGliderBlend.interpolate(from[3], to[3], progress),
-                ClassicGliderBlend.interpolate(from[4], to[4], progress));
-    }
-
-    private void finishClassicGliderBlend() {
-        if (!classicGliderBlendActive) return;
-        View target = classicGliderBlendTarget;
-        classicGliderBlendActive = false;
-        classicGliderBlendSource = null;
-        classicGliderBlendTarget = null;
-        if (target != null && target.isFocused() && target.isShown()) {
-            float[] bounds = classicGliderTarget(target,
-                    dockRecycler != null && isDescendantOf(target, dockRecycler));
-            if (bounds != null && glider != null) {
-                glider.moveToVisualImmediately(bounds[0], bounds[1], bounds[2], bounds[3], bounds[4]);
-            }
-        } else {
-            syncFocusedAppGlider();
+        // Focus went elsewhere (for example to a header capsule): that destination owns the Glider.
+        if (target == null || !target.isFocused()) {
+            clearClassicGliderBlend();
+            return;
         }
-    }
-
-    private void cancelClassicGliderBlend() {
-        if (!classicGliderBlendActive) return;
-        classicGliderBlendActive = false;
-        classicGliderBlendSource = null;
-        classicGliderBlendTarget = null;
-        syncFocusedAppGlider();
-    }
-
-    private void settleClassicDockGliderAfterScroll(int requestGeneration, int attemptsRemaining) {
-        if (!classicHomeHostActive || !classicGliderBlendActive || classicHomeScroll == null) return;
-        if (Math.abs(classicHomeScroll.getScrollY()) <= 1) {
+        float[] from = classicGliderTarget(source, isDescendantOf(source, dockRecycler));
+        float[] to = classicGliderTarget(target, isDescendantOf(target, dockRecycler));
+        if (from == null || to == null) {
             finishClassicGliderBlend();
             return;
         }
-        if (attemptsRemaining > 0) {
-            classicHomeScroll.postOnAnimation(
-                    () -> settleClassicDockGliderAfterScroll(requestGeneration, attemptsRemaining - 1));
-        } else {
-            classicHomeScroll.scrollTo(0, 0);
-            finishClassicGliderBlend();
+        float progress = classicGliderBlend.advance(glideProgress);
+        for (int i = 0; i < to.length; i++) {
+            to[i] = ClassicGliderBlend.interpolate(from[i] + classicGliderBlendOffset[i], to[i], progress);
         }
+        glider.setStyle(isGlassEffectsEnabled() ? Glider.GLASS : Glider.DARK);
+        glider.moveToVisualImmediately(to[0], to[1], to[2], to[3], to[4]);
+    }
+
+    /** The scroll host came to rest: lock the Glider onto the focused card. */
+    private void finishClassicGliderBlend() {
+        if (!classicGliderBlendActive) return;
+        View target = classicGliderBlendTarget;
+        clearClassicGliderBlend();
+        if (glider == null || target == null || !target.isFocused() || !target.isShown()) return;
+        float[] bounds = classicGliderTarget(target, isDescendantOf(target, dockRecycler));
+        if (bounds != null) {
+            glider.moveToVisualImmediately(bounds[0], bounds[1], bounds[2], bounds[3], bounds[4]);
+        }
+    }
+
+    private void clearClassicGliderBlend() {
+        classicGliderBlendActive = false;
+        classicGliderBlendSource = null;
+        classicGliderBlendTarget = null;
     }
 
     /** Synchronize normal Grid focus with a spring; Dock cards remain pixel-locked. */
     private void syncFocusedAppGlider() {
         if (!glassShown || glider == null || root == null || classicMoveReflowPending) return;
+        if (classicGliderBlendActive) return;
         View card = focusedCardFromCurrentFocus();
         if (card == null) return;
         boolean inDock = dockRecycler != null && isDescendantOf(card, dockRecycler);
@@ -2615,6 +2608,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         float y = r.exactCenterY() - h / 2f;
 
         float cardRadius = AppAdapter.cornerRadius(card.getWidth(), density) * focusScale;
+        // A blend towards another card is out of date the moment this one takes focus.
+        if (classicGliderBlendActive && classicGliderBlendTarget != card) clearClassicGliderBlend();
         if (classicGliderBlendActive) {
             // Classic vertical ScrollView owns the shape until its interpolated handoff completes.
             glider.setStyle(isGlassEffectsEnabled() ? Glider.GLASS : Glider.DARK);
@@ -2644,7 +2639,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (inDock) {
             showAmbient(dockAdapter.ambientColorAt(position));
             if (classicHomeHostActive && classicHomeScroll != null) {
-                classicHomeScroll.smoothScrollTo(0, 0);
+                classicHomeScroll.glideTo(0, reducedMotion);
             }
         } else {
             showAmbient(adapter.ambientColorAt(position));
@@ -3199,8 +3194,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private boolean classicGliderBlendActive;
     private View classicGliderBlendSource;
     private View classicGliderBlendTarget;
-    private int classicGliderBlendStartY;
-    private int classicGliderBlendTargetY;
+    /** Left, top, right, bottom and radius gap between the Glider and the source card at the start. */
+    private final float[] classicGliderBlendOffset = new float[5];
+    private final ClassicGliderBlend classicGliderBlend = new ClassicGliderBlend();
     /** Logical Grid destination while repeated DPAD events arrive before Android focus settles. */
     private int classicPendingGridPosition = RecyclerView.NO_POSITION;
     /** True while visible cards are being reflowed for one Classic Move Mode step. */
@@ -3276,14 +3272,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                     new android.widget.ScrollView.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             Backdrop.watch(classicHomeScroll);
+            classicHomeScroll.setGlideListener(new ClassicHomeScrollView.GlideListener() {
+                @Override public void onGlideFrame(float progress) {
+                    syncClassicGliderBlend(progress);
+                }
+
+                @Override public void onGlideEnd() {
+                    finishClassicGliderBlend();
+                }
+            });
             classicHomeScroll.setOnScrollChangeListener((View v, int x, int y, int oldX, int oldY) -> {
                 updateTopFade();
                 updateHomeShelfAnchor();
                 if (!glassShown || glider == null) return;
-                if (classicGliderBlendActive) {
-                    syncClassicGliderBlend();
-                    return;
-                }
+                if (classicGliderBlendActive) return; // onGlideFrame draws this frame.
                 View focused = getCurrentFocus();
                 if (focused != null && isDescendantOf(focused, dockRecycler)) syncFocusedDockGlider();
                 else syncFocusedAppGlider();
@@ -3368,7 +3370,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         horizontalGridScrollPixels = 0;
         horizontalGridScrollBaselinePixels = 0;
         dockRecycler.setVisibility(dockCount > 0 ? View.VISIBLE : View.GONE);
-        classicHomeScroll.scrollTo(0, 0);
+        classicHomeScroll.jumpTo(0);
         grid.requestLayout();
         dockRecycler.requestLayout();
     }
@@ -3395,6 +3397,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                     : Math.min(classicAppsOriginalIndex, classicAppsOriginalParent.getChildCount());
             classicAppsOriginalParent.addView(appsLabel, index, classicAppsOriginalParams);
         }
+        clearClassicGliderBlend();
         classicHomeHostActive = false;
     }
 
@@ -3471,7 +3474,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 || card == null) return;
         int target = classicHomeScrollTarget(position, card);
         if (Math.abs(classicHomeScroll.getScrollY() - target) > Math.round(8 * density)) {
-            classicHomeScroll.smoothScrollTo(0, target);
+            classicHomeScroll.glideTo(target, reducedMotion);
         }
     }
 
@@ -3567,7 +3570,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             if (appsLabel != null) appsLabel.setVisibility(adapter.getItemCount() > 0 ? View.VISIBLE : View.GONE);
             classicHomeScroll.post(() -> {
                 if (classicHomeHostActive) {
-                    classicHomeScroll.scrollTo(0, 0);
+                    classicHomeScroll.jumpTo(0);
                     updateTopFade();
                     updateHomeShelfAnchor();
                     alignAppsLabelWithFirstGridCard();
@@ -4009,6 +4012,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             runAfterClassicHomeLayout(() -> {
                 if (!classicHomeHostActive || stableAnchor == null || !stableAnchor.isShown()
                         || root == null || classicHomeScroll == null) return;
+                // The card is travelling on purpose; "correcting" that motion would undo it.
+                if (classicHomeScroll.isGliding()) return;
                 Rect after = new Rect(0, 0, stableAnchor.getWidth(), stableAnchor.getHeight());
                 root.offsetDescendantRectToMyCoords(stableAnchor, after);
                 offsetByAncestorTranslation(stableAnchor, after);
@@ -5093,14 +5098,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             View sourceCard = focusedCardFromCurrentFocus();
             if (targetCard != null && targetCard.isShown() && targetCard.isFocusable()
                     && sourceCard != null && isDescendantOf(sourceCard, grid)) {
-                beginClassicGliderBlend(sourceCard, targetCard, 0);
-                classicHomeScroll.smoothScrollTo(0, 0);
+                if (!ClassicAppMovePolicy.isScrollSettled(classicHomeScroll.getScrollY(), 0)) {
+                    beginClassicGliderBlend(sourceCard, targetCard);
+                }
                 targetCard.requestFocus();
-                classicHomeScroll.postOnAnimation(
-                        () -> settleClassicDockGliderAfterScroll(requestGeneration, 48));
-            } else {
-                classicHomeScroll.smoothScrollTo(0, 0);
             }
+            classicHomeScroll.glideTo(0, reducedMotion);
             dockRecycler.postOnAnimation(() -> focusDockTileWhenLaidOut(targetPosition, 10, requestGeneration));
             return;
         }
@@ -6097,11 +6100,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 // Commit the destination immediately, then let the Classic ScrollView and Glider
                 // travel together. The logical focus no longer waits for a polling loop at rest.
                 View sourceCard = focusedCardFromCurrentFocus();
-                beginClassicGliderBlend(sourceCard, card, targetScrollY);
-                classicHomeScroll.smoothScrollTo(0, targetScrollY);
+                beginClassicGliderBlend(sourceCard, card);
                 card.requestFocus();
+                classicHomeScroll.glideTo(targetScrollY, reducedMotion);
                 classicHomeScroll.postOnAnimation(() -> settleClassicGridFocusAfterScroll(
-                        position, requestGeneration, targetScrollY, 48));
+                        position, requestGeneration, 48));
                 return;
             }
             commitClassicGridFocus(position, card);
@@ -6115,7 +6118,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         } else {
             classicDockGridHandoffPending = false;
             classicPendingGridPosition = RecyclerView.NO_POSITION;
-            cancelClassicGliderBlend();
+            clearClassicGliderBlend();
             android.util.Log.w("TvHome.Classic", "Unable to resolve Classic Grid focus at " + position);
         }
     }
@@ -6140,19 +6143,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     private int classicHomeScrollTarget(int position, View card) {
+        int max = Math.max(0, classicHomeContent.getHeight() - classicHomeScroll.getHeight());
         if (position < COLUMNS) {
-            return Math.max(0, dockRecycler.getTop() - Math.round(22 * density));
+            // With only a few app rows the content ends before this offset. An unreachable target
+            // never settles, which left the Glider short of its card and polled on every frame.
+            return Math.max(0, Math.min(dockRecycler.getTop() - Math.round(22 * density), max));
         }
         View item = card.getParent() instanceof View ? (View) card.getParent() : card;
         int y = grid.getTop() + item.getTop();
         int screenHeight = getResources().getDisplayMetrics().heightPixels;
         int target = y - (int) (screenHeight * 0.42f);
-        int max = Math.max(0, classicHomeContent.getHeight() - classicHomeScroll.getHeight());
         return Math.max(0, Math.min(target, max));
     }
 
     private void settleClassicGridFocusAfterScroll(int position, int requestGeneration,
-                                                    int targetScrollY, int attemptsRemaining) {
+                                                    int attemptsRemaining) {
         if (!classicHomeHostActive || requestGeneration != gridFocusRequestGeneration
                 || adapter == null || grid == null || classicHomeScroll == null
                 || position < 0 || position >= adapter.getItemCount()) return;
@@ -6163,19 +6168,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             return;
         }
         int resolvedTarget = classicHomeScrollTarget(position, card);
-        if (classicGliderBlendActive) classicGliderBlendTargetY = resolvedTarget;
-        if (!ClassicAppMovePolicy.isScrollSettled(classicHomeScroll.getScrollY(), resolvedTarget)) {
-            if (attemptsRemaining > 0) {
-                if (resolvedTarget != targetScrollY) classicHomeScroll.smoothScrollTo(0, resolvedTarget);
-                classicHomeScroll.postOnAnimation(() -> settleClassicGridFocusAfterScroll(
-                        position, requestGeneration, resolvedTarget, attemptsRemaining - 1));
-            } else {
-                // Bounded recovery: finish the exact measured scroll, then transfer focus on the
-                // next frame. Never focus a card while the ScrollView is still travelling.
-                classicHomeScroll.scrollTo(0, resolvedTarget);
-                classicHomeScroll.postOnAnimation(() -> settleClassicGridFocusAfterScroll(
-                        position, requestGeneration, resolvedTarget, 0));
-            }
+        if (attemptsRemaining >= 0
+                && !ClassicAppMovePolicy.isScrollSettled(classicHomeScroll.getScrollY(), resolvedTarget)) {
+            // Bounded recovery: on the last attempt jump to the exact measured position.
+            if (attemptsRemaining == 0) classicHomeScroll.jumpTo(resolvedTarget);
+            else classicHomeScroll.glideTo(resolvedTarget, reducedMotion);
+            classicHomeScroll.postOnAnimation(() -> settleClassicGridFocusAfterScroll(
+                    position, requestGeneration, attemptsRemaining - 1));
+            return;
+        }
+        if (card.isFocused()) {
+            // Focus was already handled (and its sound played) when the glide started.
+            finishClassicGliderBlend();
+            syncFocusedAppGlider();
             return;
         }
         commitClassicGridFocus(position, card);
@@ -6186,7 +6191,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             onTileFocused(position, card);
         } else if (!card.requestFocus() || !card.isFocused()) {
             android.util.Log.w("TvHome.Classic", "Grid focus request rejected at " + position);
-            cancelClassicGliderBlend();
+            clearClassicGliderBlend();
             return;
         }
         finishClassicGliderBlend();

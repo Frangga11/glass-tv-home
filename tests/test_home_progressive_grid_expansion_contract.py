@@ -408,12 +408,26 @@ class FocusShapeAndMoveModeSyncContractTest(unittest.TestCase):
         method = MAIN[start:end]
         self.assertLess(method.index("setClassicGridChromeHidden(true)"),
                         method.index("runAfterClassicHomeLayout("))
-        self.assertIn("classicHomeScroll.smoothScrollTo(0, targetScrollY)", method)
+        self.assertIn("classicHomeScroll.glideTo(targetScrollY, reducedMotion)", method)
         self.assertIn("settleClassicGridFocusAfterScroll(", method)
         self.assertLess(method.index("isScrollSettled("),
                         method.index("commitClassicGridFocus(position, card)"))
         self.assertIn("card.requestFocus()", MAIN[MAIN.index("private void commitClassicGridFocus"):MAIN.index("private void focusTileWhenLaidOut")])
         self.assertIn("private void runAfterClassicHomeLayout", MAIN)
+
+    def test_classic_scroll_never_uses_framework_smooth_scroll(self):
+        # ScrollView.smoothScrollTo() jumps when called twice within 250 ms.
+        self.assertNotIn("classicHomeScroll.smoothScrollTo", MAIN)
+
+    def test_classic_glider_blend_starts_from_its_drawn_position(self):
+        begin = MAIN[MAIN.index("private void beginClassicGliderBlend"):
+                     MAIN.index("private void syncClassicGliderBlend")]
+        self.assertIn("glider.copyVisualBounds(classicGliderBlendOffset)", begin)
+
+    def test_classic_row_target_is_always_reachable(self):
+        target = MAIN[MAIN.index("private int classicHomeScrollTarget"):
+                      MAIN.index("private void settleClassicGridFocusAfterScroll")]
+        self.assertLess(target.index("int max ="), target.index("if (position < COLUMNS)"))
 
     def test_classic_move_reflow_hard_syncs_glider_to_translated_focused_card(self):
         sync = MAIN[MAIN.index("private void syncFocusedAppGliderImmediately"):

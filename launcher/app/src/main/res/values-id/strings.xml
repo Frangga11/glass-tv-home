@@ -157,6 +157,7 @@
     <string name="incorrect_pin">❌ PIN salah. Silakan coba lagi.</string>
     <string name="pin_four_digits">Silakan masukkan PIN 4 digit</string>
 
+    <string name="update_channel_disabled">Pembaruan dari dalam aplikasi sedang dinonaktifkan.</string>
     <string name="update_checking">🔄 Memeriksa pembaruan terbaru...</string>
     <string name="update_http_failure">❌ Gagal memeriksa server pembaruan (HTTP %1$d)</string>
     <string name="update_latest_version">✅ Glass TV Home sudah menggunakan versi terbaru (v%1$s)!</string>

@@ -243,6 +243,17 @@ final class Glider extends View {
         changed();
     }
 
+    /** Copies left, top, right, bottom and radius as drawn now, mid-glide included; false if unseen. */
+    boolean copyVisualBounds(float[] out) {
+        if (!isShowing()) return false;
+        out[LEFT] = edges[LEFT];
+        out[TOP] = edges[TOP] + yShift;
+        out[RIGHT] = edges[RIGHT];
+        out[BOTTOM] = edges[BOTTOM] + yShift;
+        out[RADIUS] = edges[RADIUS];
+        return true;
+    }
+
     /**
      * Allows a caller to suppress the glass fill while retaining the focus perimeter.
      * Move Mode does not use this path; its one Glider body and Rim remain visible.
