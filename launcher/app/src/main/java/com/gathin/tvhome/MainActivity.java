@@ -3247,7 +3247,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // applyDockLayout() rebinds the Dock, which requests another layout pass and lands here
         // again. Without this check Horizontal mode re-laid out for ever: its cards never had a
         // settled position, so the tray was not drawn and DPAD could not find a tile to focus.
-        // TEMPORARY: guard removed to prove the integration test catches the original fault.
+        if (horizontalCarouselMode && carouselGeometryIsCurrent()) return true;
         applyDockLayout();
         return true;
     }

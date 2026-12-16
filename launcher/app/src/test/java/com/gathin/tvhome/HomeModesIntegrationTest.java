@@ -46,6 +46,11 @@ public class HomeModesIntegrationTest {
         @Override public View getCurrentFocus() {
             return getWindow() == null ? null : getWindow().getDecorView().findFocus();
         }
+
+        /** The simulated window never reports focus, which mutes sounds and the carousel's fixed cursor. */
+        @Override public boolean hasWindowFocus() {
+            return true;
+        }
     }
 
     private ActivityController<FocusReportingHome> controller;
