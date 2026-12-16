@@ -42,7 +42,10 @@ public class ClassicHomeScrollViewTest {
     }
 
     private void advance(long ms) {
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms));
+        // A single long idleFor() is one clock jump, hence one frame; step frame by frame instead.
+        for (long t = 0; t < ms; t += 16) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+        }
     }
 
     @Test public void repeatedRequestsForOneTargetDoNotJump() {
