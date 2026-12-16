@@ -354,6 +354,80 @@ public class HomeModesIntegrationTest {
         assertFalse("the parking place must be closed again", home.findViewById(R.id.gridWrap).isFocused());
     }
 
+    /**
+     * Replays the same long run of remote presses in both modes and at every capacity, and compares
+     * every step with the recorded one: where focus went, how far Home had scrolled and the app order.
+     * The recording was made before the retired raised-Dock code was taken out of MainActivity, so it
+     * shows that removing it changed nothing a person can see. Record again only for a wanted change.
+     */
+    @Test public void remotePressesLeadExactlyWhereTheyWereRecorded() throws Exception {
+        StringBuilder trace = new StringBuilder();
+        java.util.Random random = new java.util.Random(20261217L);
+        int[] keys = {KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN};
+        int[] waits = {0, 1, 3, 12, 50};
+        for (DockPreferences.Orientation mode : DockPreferences.Orientation.values()) {
+            for (int capacity : new int[] {4, 5, 6}) {
+                trace.append(mode).append(' ').append(capacity).append('\n');
+                choose(mode, capacity);
+                focusHeader("");
+                press(KeyEvent.KEYCODE_DPAD_DOWN, 50);
+                for (int i = 0; i < 70; i++) {
+                    press(keys[random.nextInt(keys.length)], waits[random.nextInt(waits.length)]);
+                    step(trace);
+                }
+                for (int round = 0; round < 2; round++) {
+                    frames(50);
+                    DockAdapter dockAdapter = field("dockAdapter");
+                    boolean inDock = round == 0 || mode == DockPreferences.Orientation.HORIZONTAL;
+                    String app = inDock ? dockAdapter.keyAt(1) : this.<AppAdapter>field("adapter").keyAt(1);
+                    trace.append("\nmove ").append(app.charAt("com.example.app".length())).append('\n');
+                    startMove(app, inDock);
+                    for (int i = 0; i < 25; i++) {
+                        press(keys[random.nextInt(keys.length)], 9 + random.nextInt(12));
+                        step(trace);
+                    }
+                    // Put it down the first time, take it back the second.
+                    press(round == 0 ? KeyEvent.KEYCODE_DPAD_CENTER : KeyEvent.KEYCODE_BACK, 50);
+                    step(trace);
+                    trace.append("\norder ");
+                    for (AppAdapter.Entry entry : this.<AppAdapter>field("adapter").allEntriesSnapshot()) {
+                        trace.append(entry.pkg.charAt(entry.pkg.length() - 1));
+                    }
+                }
+                trace.append('\n');
+            }
+        }
+        String recorded;
+        try (java.io.InputStream in = getClass().getResourceAsStream("/home-navigation-trace.txt")) {
+            recorded = in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        assertEquals(recorded.trim(), trace.toString().trim());
+    }
+
+    private void step(StringBuilder trace) throws Exception {
+        assertRetiredStateIsNeverEntered();
+        RecyclerView dock = field("dockRecycler"), grid = field("grid");
+        int inDock = focusedIn(dock), inGrid = focusedIn(grid);
+        View focus = home.getCurrentFocus(), scroll = field("classicHomeScroll");
+        trace.append(inDock >= 0 ? "d" + inDock : inGrid >= 0 ? "g" + inGrid : focus == null ? "none"
+                : focus.getId() == View.NO_ID ? "?" : home.getResources().getResourceEntryName(focus.getId()));
+        if (scroll != null && scroll.getScrollY() != 0) trace.append('+').append(scroll.getScrollY());
+        trace.append(' ');
+    }
+
+    /** The raised-Dock frame, its row transitions and the Dock/Grid hand-off: unreachable in both modes. */
+    private void assertRetiredStateIsNeverEntered() throws Exception {
+        for (String name : new String[] {"dockVertical", "horizontalThreeRowFrameActive", "moveHandoffPending",
+                "horizontalGridTransitionRunning", "horizontalDockExpansionInProgress", "horizontalDockCollapseInProgress"}) {
+            assertFalse(name, this.<Boolean>field(name));
+        }
+        boolean classic = field("classicHomeHostActive");
+        assertEquals(!this.<Boolean>field("horizontalCarouselMode"), classic);
+        assertEquals(classic, this.<Boolean>field("horizontalGridExpanded"));
+        assertEquals(1, this.<Integer>field("horizontalGridViewportRows").intValue());
+    }
+
     private static int navSounds() throws Exception {
         Field pool = SoundEffects.class.getDeclaredField("soundPool");
         pool.setAccessible(true);
