@@ -1,5 +1,5 @@
 capacity 4
-0 FrameLayout 1340,146 520x620
+0 FrameLayout 1340,146 520x620 focusable
  1 LinearLayout 24,8 472x604
   2 LinearLayout 0,0 472x51
    3 TextView 8,0 400x51 25.504763 'WAKTU SHOLAT'
@@ -20,24 +20,24 @@ capacity 4
   18 LinearLayout 0,169 472x31
    19 TextView 8,0 15x31 20.6 'JADWAL HARI INI'
   20 LinearLayout 0,204 472x61
-   21 LinearLayout 0,2 230x57 focusable
+   21 LinearLayout 0,2 230x57
     22 TextView 12,0 208x35 19.619047 '<prayer>'
     23 TextView 12,35 208x22 23.542858 '##:##'
-   24 LinearLayout 242,2 230x57 focusable
+   24 LinearLayout 242,2 230x57
     25 TextView 12,0 208x35 19.619047 '<prayer>'
     26 TextView 12,35 208x22 23.542858 '##:##'
   27 LinearLayout 0,269 472x61
-   28 LinearLayout 0,2 230x57 focusable
+   28 LinearLayout 0,2 230x57
     29 TextView 12,0 208x35 19.619047 '<prayer>'
     30 TextView 12,35 208x22 23.542858 '##:##'
-   31 LinearLayout 242,2 230x57 focusable
+   31 LinearLayout 242,2 230x57
     32 TextView 12,0 208x35 19.619047 '<prayer>'
     33 TextView 12,35 208x22 23.542858 '##:##'
   34 LinearLayout 0,334 472x61
-   35 LinearLayout 0,2 230x57 focusable
+   35 LinearLayout 0,2 230x57
     36 TextView 12,0 208x35 19.619047 '<prayer>'
     37 TextView 12,35 208x22 23.542858 '##:##'
-   38 LinearLayout 242,2 230x57 focusable
+   38 LinearLayout 242,2 230x57
     39 TextView 12,0 208x35 19.619047 '<prayer>'
     40 TextView 12,35 208x22 23.542858 '##:##'
   41 View 14,395 444x2
@@ -64,10 +64,10 @@ capacity 4
   62 View 14,576 444x2
   63 LinearLayout 0,580 472x24
    64 TextView 224,0 24x24 16.0 'OK Pilih . BACK Kembali.'
-keys 24+ma 24+ma 31+ma 28+ma 35+ma 42+ma 42-ma 42+ma 51+ma 51+ma 57+ma 57+ma 51+ma 42+ma 35+ma
-closed true ayahOpenHint
+keys 42+ma 42+ma 51+ma 51+ma 42+ma 42-ma 42+ma 51+ma 51+ma 57+ma 57+ma 51+ma 42+ma 42+ma
+closed true btnHome
 capacity 6
-0 FrameLayout 1340,146 520x630
+0 FrameLayout 1340,146 520x630 focusable
  1 LinearLayout 24,8 472x614
   2 LinearLayout 0,0 472x52
    3 TextView 8,0 400x52 26.0 'WAKTU SHOLAT'
@@ -88,24 +88,24 @@ capacity 6
   18 LinearLayout 0,172 472x32
    19 TextView 8,0 15x32 21.0 'JADWAL HARI INI'
   20 LinearLayout 0,208 472x62
-   21 LinearLayout 0,2 230x58 focusable
+   21 LinearLayout 0,2 230x58
     22 TextView 12,0 208x35 20.0 '<prayer>'
     23 TextView 12,35 208x23 24.0 '##:##'
-   24 LinearLayout 242,2 230x58 focusable
+   24 LinearLayout 242,2 230x58
     25 TextView 12,0 208x35 20.0 '<prayer>'
     26 TextView 12,35 208x23 24.0 '##:##'
   27 LinearLayout 0,274 472x62
-   28 LinearLayout 0,2 230x58 focusable
+   28 LinearLayout 0,2 230x58
     29 TextView 12,0 208x35 20.0 '<prayer>'
     30 TextView 12,35 208x23 24.0 '##:##'
-   31 LinearLayout 242,2 230x58 focusable
+   31 LinearLayout 242,2 230x58
     32 TextView 12,0 208x35 20.0 '<prayer>'
     33 TextView 12,35 208x23 24.0 '##:##'
   34 LinearLayout 0,340 472x62
-   35 LinearLayout 0,2 230x58 focusable
+   35 LinearLayout 0,2 230x58
     36 TextView 12,0 208x35 20.0 '<prayer>'
     37 TextView 12,35 208x23 24.0 '##:##'
-   38 LinearLayout 242,2 230x58 focusable
+   38 LinearLayout 242,2 230x58
     39 TextView 12,0 208x35 20.0 '<prayer>'
     40 TextView 12,35 208x23 24.0 '##:##'
   41 View 14,402 444x2
@@ -132,5 +132,5 @@ capacity 6
   62 View 14,586 444x2
   63 LinearLayout 0,590 472x24
    64 TextView 224,0 24x24 16.0 'OK Pilih . BACK Kembali.'
-keys 24+ma 24+ma 31+ma 28+ma 35+ma 42+ma 42-ma 42+ma 51+ma 51+kl 57+kl 57+kl 51+kl 42+kl 35+kl
-closed true ayahOpenHint
+keys 42+ma 42+ma 51+ma 51+ma 42+ma 42-ma 42+ma 51+ma 51+kl 57+kl 57+kl 51+kl 42+kl 42+kl
+closed true btnHome

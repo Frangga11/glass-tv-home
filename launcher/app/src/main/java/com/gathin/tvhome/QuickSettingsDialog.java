@@ -87,13 +87,9 @@ final class QuickSettingsDialog {
                 ? dockAt[1] - hostAt[1]
                 : hostHeight - DockGeometry.safeBottomInsetPx(density);
         int availableHeight = availablePanelHeight(dockTop, top, bottomClearancePx);
-        if (availableHeight <= 0) {
-            android.util.Log.e("TvHome.QuickSettings", "No vertical space remains between navigation and dock");
-            return null;
-        }
         // Keep every action row the same height. Do not squeeze rows dynamically from screen
         // height: that made the panel's vertical rhythm change with device/window measurements.
-        // The panel must end 5dp above the dock; never overlap the dock or silently clip content.
+        // The panel ends 5dp above the dock wherever it fits there; content is never clipped.
         int tileHeightDp = TILE_HEIGHT_DP;
 
         // The 245dp panel is positioned from the Settings-tab gear, so the popup header gear
@@ -277,20 +273,21 @@ final class QuickSettingsDialog {
         // Keep every capsule, row, inset and section gap at its approved size. The 330dp
         // panel includes optional vertical breathing room; never scale or compress the
         // actual content to make the dialog fit. Any surplus is assigned above the panel.
-        int panelHeight = Math.min(fixedPanelHeight, availableHeight);
+        int heightAboveDock = Math.min(fixedPanelHeight, availableHeight);
         // Anchor the panel to the Dock with an exact 5dp lower clearance. Any unused
         // space left by the 330dp design height moves the whole panel down, increasing
         // the distance from the Settings capsule to the popup's lower edge.
-        int positionedTop = panelTopForBottomClearance(dockTop, panelHeight, bottomClearancePx);
-        if (positionedTop < top) {
-            android.util.Log.e("TvHome.QuickSettings",
-                    "Computed popup top would overlap the Settings navigation clearance");
-            return null;
-        }
-        if (naturalHeight > panelHeight) {
+        boolean fitsAboveDock = naturalHeight <= heightAboveDock;
+        // Four apps per row make the Dock too tall to leave this much room above it. The popup is modal,
+        // so it then hangs from the header at its full size and covers the top of the Dock instead:
+        // refusing to open left the Settings button dead.
+        final int panelHeight = fitsAboveDock ? heightAboveDock : naturalHeight;
+        int positionedTop = fitsAboveDock
+                ? panelTopForBottomClearance(dockTop, panelHeight, bottomClearancePx) : top;
+        if (positionedTop + panelHeight > hostHeight - dp(density, 5)) {
             android.util.Log.e("TvHome.QuickSettings", "Quick Settings content cannot fit without compression: "
                     + Math.round(naturalHeight / density) + "dp content, "
-                    + Math.round(panelHeight / density) + "dp panel, "
+                    + Math.round(hostHeight / density) + "dp screen, "
                     + Math.round(availableHeight / density) + "dp available");
             return null;
         }
@@ -302,7 +299,7 @@ final class QuickSettingsDialog {
                 + PANEL_SIDE_INSET_DP + "dp; capsule width " + WIDE_TILE_WIDTH_DP
                 + "dp; capsule height " + tileHeightDp + "dp; all section gaps "
                 + CAPSULE_GAP_DP + "dp; vertical inset " + PANEL_VERTICAL_INSET_DP
-                + "dp; Dock clearance " + Math.round(bottomClearancePx / density)
+                + "dp; Dock clearance " + Math.round((dockTop - positionedTop - panelHeight) / density)
                 + "dp; Settings-to-popup clearance "
                 + Math.round((positionedTop - top) / density) + "dp surplus.");
         final int panelWidth = width;

@@ -550,7 +550,7 @@ scanState.setVisibility(View.VISIBLE);
     private void showCachedResults() {
         if (!dialog.isShowing()) return;
         String focusedSsid = null;
-        View focused = activity.getCurrentFocus();
+        View focused = dialog.getCurrentFocus(); // The popup has a window, and a focus, of its own.
         if (focused != null && focused.getParent() == networkRows
                 && focused.getTag() instanceof String) {
             String tag = (String) focused.getTag();
@@ -827,13 +827,12 @@ scanState.setVisibility(View.VISIBLE);
         if (rescan.getVisibility() == View.VISIBLE) {
             rescan.setNextFocusRightId(androidSettings.getId());
             androidSettings.setNextFocusLeftId(rescan.getId());
-            androidSettings.setNextFocusUpId(rescan.getId());
             androidSettings.setNextFocusDownId(androidSettings.getId());
         } else {
             // Do not route DPAD toward a GONE rescan control in permission/location states.
+            // UP keeps the edge set above, to whichever control is shown before this one.
             androidSettings.setNextFocusLeftId(androidSettings.getId());
             androidSettings.setNextFocusRightId(androidSettings.getId());
-            androidSettings.setNextFocusUpId(androidSettings.getId());
             androidSettings.setNextFocusDownId(androidSettings.getId());
         }
     }

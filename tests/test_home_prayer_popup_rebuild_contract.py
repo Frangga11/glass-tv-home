@@ -27,7 +27,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         cls.overlay = method_body(
             cls.popup,
             "private void showPrayerPopupOverlay(",
-            "private void requestPrayerPopupInitialFocus("
+            "private void waitForFirstMove("
         )
 
     def test_popup_is_dedicated_and_does_not_rewire_shared_inputs_or_menu(self):
@@ -49,8 +49,8 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertNotIn("±800", self.popup)
         self.assertIn("item.isNext", self.popup)
         self.assertIn("for (int pair = 0; pair < schedule.size(); pair += 2)", self.popup)
-        self.assertIn("scheduleFocus.add(card)", self.popup)
-        self.assertIn("focusOrder.addAll(scheduleFocus)", self.popup)
+        self.assertIn("card.setFocusable(false);", self.popup)
+        self.assertNotIn("scheduleFocus", self.popup)
         self.assertNotIn("focusOrder.add(header)", self.popup)
         self.assertIn("focusOrder.get(0)", self.popup)
         self.assertIn("prayerPopup24Hour(item.timeFormatted)", self.popup)
@@ -200,7 +200,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("new GlassDrawable(panel, 20 * density, density, null, 0.5f)", MAIN)
         self.assertIn("shape.setColor(selected ? 0x25FFFFFF : 0x13FFFFFF)", self.popup)
 
-    def test_focus_is_owned_by_popup_and_initial_focus_is_bounded(self):
+    def test_focus_is_owned_by_popup_and_waits_for_the_first_move(self):
         for token in (
             "KEYCODE_DPAD_UP", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT",
             "KEYCODE_DPAD_CENTER", "KEYCODE_ENTER", "KEYCODE_BACK", "KEYCODE_ESCAPE",
@@ -208,8 +208,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
             "double crossLimit = horizontal",
             "if (cross > crossLimit) continue;",
             "closeMenu(true)",
-            "requestPrayerPopupInitialFocus(panel, focusOrder, 8)",
-            "Initial focus could not be committed; refusing Home-header fallback",
+            "waitForFirstMove(panel, focusOrder.get(0))",
         ):
             self.assertIn(token, self.popup)
         self.assertNotIn("focusTopBarFallback()", self.popup)

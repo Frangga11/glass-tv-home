@@ -73,6 +73,9 @@ final class PrayerPopup {
             anchor = home.prayerTimesView != null ? home.prayerTimesView : home.findViewById(R.id.leftBlock);
         }
         if (anchor == null || !anchor.isShown()) anchor = home.root;
+        // Closing gives the focus back to the control that was pressed.
+        View opener = home.getCurrentFocus();
+        if (opener != null && opener.isShown()) anchor = opener;
 
         // Width contract: two 115dp timetable capsules + one 6dp center gap
         // define the 236dp inner content width. The 12dp panel insets on both sides
@@ -202,7 +205,6 @@ final class PrayerPopup {
         headingLp.bottomMargin = (int) (2 * density);
         rows.addView(scheduleHeading, headingLp);
 
-        ArrayList<View> scheduleFocus = new ArrayList<>();
         for (int pair = 0; pair < schedule.size(); pair += 2) {
             LinearLayout gridRow = new LinearLayout(home);
             gridRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -219,10 +221,7 @@ final class PrayerPopup {
                         item.isNext ? TvUiTokens.ISLAMIC_GOLD : TvUiTokens.TEXT_PRIMARY, true));
                 card.addView(createPrayerPopupText(prayerPopup24Hour(item.timeFormatted), 12f,
                         item.isNext ? TvUiTokens.ISLAMIC_GOLD : TvUiTokens.TEXT_PRIMARY, true));
-                card.setFocusable(true);
-                card.setClickable(true);
-                card.setOnClickListener(v -> SoundEffects.playSelect());
-                scheduleFocus.add(card);
+                card.setFocusable(false); // A timetable to read; only the azan rows below can be picked.
                 // Each timetable capsule is fixed at 115dp. Two 3dp inner-side
                 // margins create the exact 6dp center gap without changing capsule width.
                 LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
@@ -236,7 +235,6 @@ final class PrayerPopup {
             if (pair > 0) rowLp.topMargin = Math.round(2 * density);
             rows.addView(gridRow, rowLp);
         }
-        focusOrder.addAll(scheduleFocus);
         addPrayerPopupSpacing(rows);
         String[] soundKeys = {Azan.SOUND_MAKKAH, Azan.SOUND_MADINAH,
                 Azan.SOUND_KLCC, Azan.SOUND_CHIME, Azan.SOUND_SILENT};
@@ -686,21 +684,35 @@ final class PrayerPopup {
                 .start();
 
         if (!focusOrder.isEmpty()) {
-            panel.post(() -> requestPrayerPopupInitialFocus(panel, focusOrder, 8));
+            waitForFirstMove(panel, focusOrder.get(0));
         }
     }
 
-    private void requestPrayerPopupInitialFocus(
-            FrameLayout panel, ArrayList<View> focusOrder, int attemptsRemaining) {
-        if (home.openMenu != panel || panel.getParent() != home.root || focusOrder.isEmpty()) return;
-        View target = focusOrder.get(0);
-        if (target.isShown() && target.requestFocus() && target.isFocused()) return;
-        if (attemptsRemaining > 0) {
-            panel.postOnAnimation(() ->
-                    requestPrayerPopupInitialFocus(panel, focusOrder, attemptsRemaining - 1));
-        } else {
-            android.util.Log.e("TvHome.PrayerPopup",
-                    "Initial focus could not be committed; refusing Home-header fallback");
-        }
+    /**
+     * Opens without a cursor: the popup is there to be read. It holds the focus itself, so the remote
+     * stays inside it, and the first move down or sideways brings the cursor to the azan switch.
+     */
+    private void waitForFirstMove(FrameLayout panel, View first) {
+        panel.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+        panel.setDefaultFocusHighlightEnabled(false);
+        panel.setFocusable(true);
+        panel.setFocusableInTouchMode(true);
+        panel.setOnKeyListener((v, keyCode, event) -> {
+            switch (keyCode) {
+                case KeyEvent.KEYCODE_DPAD_DOWN:
+                case KeyEvent.KEYCODE_DPAD_LEFT:
+                case KeyEvent.KEYCODE_DPAD_RIGHT:
+                    if (event.getAction() == KeyEvent.ACTION_DOWN) first.requestFocus();
+                    return true;
+                case KeyEvent.KEYCODE_DPAD_UP:
+                case KeyEvent.KEYCODE_DPAD_CENTER:
+                case KeyEvent.KEYCODE_ENTER:
+                case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        panel.requestFocus();
     }
 }

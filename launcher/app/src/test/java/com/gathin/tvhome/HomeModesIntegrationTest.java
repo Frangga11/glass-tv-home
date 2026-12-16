@@ -499,10 +499,10 @@ public class HomeModesIntegrationTest {
             describe(panel, 0, trace, views);
             trace.append("keys ");
             for (int key : new int[] {KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN,
-                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN,
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN,
-                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN,
-                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP}) {
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_CENTER,
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP,
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP}) {
                 press(key, 5);
                 trace.append(views.indexOf(home.getCurrentFocus())).append(Azan.isMasterEnabled(home) ? "+" : "-")
                         .append(Azan.getSoundChoice(home).substring(0, 2)).append(' ');
@@ -536,6 +536,8 @@ public class HomeModesIntegrationTest {
             for (int capacity : new int[] {4, 5, 6}) {
                 choose(mode, capacity);
                 focusHeader("");
+                // Real fonts make the header a few dp taller than the simulated ones do.
+                home.findViewById(R.id.homeHeaderRow).setTranslationY(8 * home.getResources().getDisplayMetrics().density);
                 View button = home.findViewById(R.id.btnSettings);
                 button.requestFocus();
                 button.performClick();
