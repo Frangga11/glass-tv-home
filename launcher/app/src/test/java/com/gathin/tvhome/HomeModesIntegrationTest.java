@@ -62,6 +62,7 @@ public class HomeModesIntegrationTest {
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
         controller = Robolectric.buildActivity(MainActivity.class).setup();
         home = controller.get();
+        frames(4); // The window attaches on its first frame.
         // A TV remote: leave touch mode, in which the tiles refuse focus.
         Object attach = org.robolectric.util.ReflectionHelpers.getField(
                 home.getWindow().getDecorView(), "mAttachInfo");
