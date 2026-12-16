@@ -4572,8 +4572,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (vh != null) {
             View card = vh.itemView.findViewById(R.id.card);
             if (card != null && card.isShown() && card.isFocusable()) {
-                if (card.isFocused()) onDockTileFocused(dockAdapter.keyAt(targetPosition), card);
-                else if (card.requestFocus()) return;
+                // Already there: falling through from here sent the focus to the header.
+                if (card.isFocused()) {
+                    onDockTileFocused(dockAdapter.keyAt(targetPosition), card);
+                    return;
+                }
+                if (card.requestFocus()) return;
             }
             focusTopBarFallback();
             return;

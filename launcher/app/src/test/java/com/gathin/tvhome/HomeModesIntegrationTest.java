@@ -435,6 +435,19 @@ public class HomeModesIntegrationTest {
         }
     }
 
+    @Test public void homeKeyKeepsTheAppThatAlreadyHasFocus() throws Exception {
+        for (DockPreferences.Orientation mode : DockPreferences.Orientation.values()) {
+            choose(mode, 5);
+            focusHeader("");
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 50);
+            press(KeyEvent.KEYCODE_DPAD_RIGHT, 50);
+            View card = focusedCard();
+            assertNotNull(mode + state(), card);
+            press(KeyEvent.KEYCODE_HOME, 50);
+            assertEquals(mode + state(), card, focusedCard());
+        }
+    }
+
     @Test public void returningHomeShowsWhatChangedMeanwhile() throws Exception {
         AppAdapter adapter = field("adapter");
         android.content.pm.PackageManager pm = home.getPackageManager();
