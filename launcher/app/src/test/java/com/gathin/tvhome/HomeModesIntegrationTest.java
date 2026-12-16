@@ -38,7 +38,7 @@ import java.time.Duration;
  * single-class test could see them.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 30, qualifiers = "w960dp-h540dp-land-notouch-dpad-xhdpi")
+@Config(sdk = 30, qualifiers = "w960dp-h540dp-land-xhdpi")
 public class HomeModesIntegrationTest {
     private static final int APPS = 14;
     private ActivityController<MainActivity> controller;
