@@ -398,11 +398,66 @@ public class HomeModesIntegrationTest {
                 trace.append('\n');
             }
         }
+        assertMatchesRecording("/home-navigation-trace.txt", trace.toString());
+    }
+
+    /** The prayer popup's layout, texts and DPAD path, compared with a recording of how they were. */
+    @Test public void prayerPopupLooksAndStepsAsRecorded() throws Exception {
+        StringBuilder trace = new StringBuilder();
+        for (int capacity : new int[] {4, 6}) {
+            trace.append("capacity ").append(capacity).append('\n');
+            choose(DockPreferences.Orientation.VERTICAL, capacity);
+            focusHeader("");
+            home.findViewById(R.id.prayerHeader).performClick();
+            frames(40);
+            android.view.ViewGroup panel = field("openMenu");
+            assertNotNull("the popup must open", panel);
+            java.util.List<View> views = new java.util.ArrayList<>();
+            describe(panel, 0, trace, views);
+            trace.append("keys ");
+            for (int key : new int[] {KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN,
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN,
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN,
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN,
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP}) {
+                press(key, 5);
+                trace.append(views.indexOf(home.getCurrentFocus())).append(Azan.isMasterEnabled(home) ? "+" : "-")
+                        .append(Azan.getSoundChoice(home).substring(0, 2)).append(' ');
+            }
+            press(KeyEvent.KEYCODE_BACK, 40);
+            View focus = home.getCurrentFocus();
+            trace.append("\nclosed ").append(this.<Object>field("openMenu") == null).append(' ').append(focus == null
+                    || focus.getId() == View.NO_ID ? "none" : home.getResources().getResourceEntryName(focus.getId())).append('\n');
+        }
+        assertMatchesRecording("/prayer-popup-trace.txt", trace.toString());
+    }
+
+    /** One line per view. Clock times and which prayer comes next depend on the hour, so they are masked. */
+    private static void describe(View view, int depth, StringBuilder out, java.util.List<View> views) {
+        out.append(" ".repeat(depth)).append(views.size()).append(' ').append(view.getClass().getSimpleName()).append(' ')
+                .append(view.getLeft()).append(',').append(view.getTop()).append(' ')
+                .append(view.getWidth()).append('x').append(view.getHeight());
+        if (view.isFocusable()) out.append(" focusable");
+        if (view.getContentDescription() != null) out.append(" \"").append(view.getContentDescription()).append('"');
+        if (view instanceof android.widget.TextView) {
+            android.widget.TextView text = (android.widget.TextView) view;
+            out.append(' ').append(text.getTextSize()).append(" '").append(text.getText().toString()
+                    .replaceAll("[0-9]", "#").replaceAll("Subuh|Terbit|Syuruq|Syuruk|Dzuhur|Zuhur|Ashar|Asar|Maghrib|Isya", "<prayer>"))
+                    .append('\'');
+        }
+        out.append('\n');
+        views.add(view);
+        if (!(view instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup group = (android.view.ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) describe(group.getChildAt(i), depth + 1, out, views);
+    }
+
+    private void assertMatchesRecording(String resource, String actual) throws Exception {
         String recorded;
-        try (java.io.InputStream in = getClass().getResourceAsStream("/home-navigation-trace.txt")) {
+        try (java.io.InputStream in = getClass().getResourceAsStream(resource)) {
             recorded = in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
-        assertEquals(recorded.replaceAll("\\s*\n", "\n").trim(), trace.toString().replaceAll("\\s*\n", "\n").trim());
+        assertEquals(recorded.replaceAll("\\s*\n", "\n").trim(), actual.replaceAll("\\s*\n", "\n").trim());
     }
 
     private void step(StringBuilder trace) throws Exception {
