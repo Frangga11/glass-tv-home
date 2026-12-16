@@ -279,6 +279,32 @@ public class HomeModesIntegrationTest {
         }
     }
 
+    @Test public void carryingAnAppBetweenDockAndGridSoundsOncePerStep() throws Exception {
+        choose(DockPreferences.Orientation.VERTICAL, 5);
+        RecyclerView grid = field("grid");
+        CarouselRecyclerView dock = field("dockRecycler");
+        AppAdapter gridAdapter = field("adapter");
+        focusHeader("");
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 60);
+        press(KeyEvent.KEYCODE_DPAD_RIGHT, 30);
+        assertEquals(1, focusedIn(grid));
+        StringBuilder strays = new StringBuilder();
+        home.getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((o, n) -> {
+            if (n != null && n.getId() != R.id.card) strays.append(n.getId() == View.NO_ID ? n.getClass().getSimpleName()
+                    : home.getResources().getResourceEntryName(n.getId())).append(' ');
+        });
+        startMove(gridAdapter.keyAt(1), false);
+        int sounds = navSounds();
+        int step = 0;
+        for (int key : new int[] {KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP}) {
+            press(key, 20);
+            assertEquals("step " + ++step + ", focus strayed to: " + strays, sounds + step, navSounds());
+        }
+        assertTrue(focusedIn(dock) >= 0);
+    }
+
     private static int navSounds() throws Exception {
         Field pool = SoundEffects.class.getDeclaredField("soundPool");
         pool.setAccessible(true);
