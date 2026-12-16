@@ -260,11 +260,19 @@ public class HomeModesIntegrationTest {
         frames(12);
     }
 
-    /** A TV remote: in touch mode, which the simulated window keeps returning to, tiles refuse focus. */
+    /**
+     * The simulated window keeps returning to touch mode, where TV controls give up their focus.
+     * Letting every focusable view keep it there gives the focus rules of a remote.
+     */
     private void leaveTouchMode() {
-        Object attach = home == null ? null : org.robolectric.util.ReflectionHelpers.getField(
-                home.getWindow().getDecorView(), "mAttachInfo");
-        if (attach != null) org.robolectric.util.ReflectionHelpers.setField(attach, "mInTouchMode", false);
+        if (home != null) allowFocus(home.getWindow().getDecorView());
+    }
+
+    private static void allowFocus(View view) {
+        if (view.isFocusable() && !view.isFocusableInTouchMode()) view.setFocusableInTouchMode(true);
+        if (!(view instanceof android.view.ViewGroup)) return;
+        android.view.ViewGroup group = (android.view.ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) allowFocus(group.getChildAt(i));
     }
 
     private void focusHeader(String at) throws Exception {
