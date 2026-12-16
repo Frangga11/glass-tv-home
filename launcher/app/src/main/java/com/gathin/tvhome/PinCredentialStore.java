@@ -14,8 +14,8 @@ import javax.crypto.spec.PBEKeySpec;
 /**
  * Device-wide parent PIN credential storage.
  *
- * The default remains 0000 until the owner changes it. Verification is deliberately
- * stateless: failed attempts never increment counters, sleep, lock, or disable access.
+ * The default is 0000 until the owner changes it, which turning on Child Mode asks for.
+ * Verification itself keeps no state; {@link PinAttemptLimiter} slows down repeated guesses.
  */
 final class PinCredentialStore {
     private static final String PREFS_NAME = "child_mode_prefs";

@@ -31,6 +31,8 @@ public final class ChildModeManager {
     private static final String KEY_ENABLED = "child_mode_enabled";
     private static final String KEY_LOCKED_APPS = "locked_apps";
     private static final String KEY_HIDDEN_APPS = "hidden_apps";
+    /** Apps that were there when Child Mode came on or that a parent has since gone through. */
+    private static final String KEY_KNOWN_APPS = "known_apps";
 
     public interface PinCallback {
         void onSuccess();
@@ -126,7 +128,11 @@ public final class ChildModeManager {
     public static boolean setChildModeEnabled(Context ctx, String profileId, boolean enabled) {
         if (ctx == null || profileId == null) return false;
         synchronized (ChildModeManager.class) {
-            return profilePrefs(ctx).edit().putBoolean(profileKey(profileId, KEY_ENABLED), enabled).commit();
+            SharedPreferences.Editor edit = profilePrefs(ctx).edit()
+                    .putBoolean(profileKey(profileId, KEY_ENABLED), enabled);
+            // Turned on again later, Child Mode starts from the apps installed at that time.
+            if (!enabled) edit.remove(profileKey(profileId, KEY_KNOWN_APPS));
+            return edit.commit();
         }
     }
 
@@ -139,6 +145,7 @@ public final class ChildModeManager {
                     .remove(profileKey(profileId, KEY_ENABLED))
                     .remove(profileKey(profileId, KEY_LOCKED_APPS))
                     .remove(profileKey(profileId, KEY_HIDDEN_APPS))
+                    .remove(profileKey(profileId, KEY_KNOWN_APPS))
                     .commit();
         }
     }
@@ -159,7 +166,7 @@ public final class ChildModeManager {
         new Handler(Looper.getMainLooper()).post(action);
     }
 
-    /** Performs PIN derivation away from the UI thread; no failed-attempt state is kept. */
+    /** Performs PIN derivation away from the UI thread, counting wrong entries in a row. */
     public static void verifyPinAsync(Context ctx, String entered, PinVerificationCallback callback) {
         if (ctx == null) {
             if (callback != null) callback.onResult(false);
@@ -167,7 +174,12 @@ public final class ChildModeManager {
         }
         Context appContext = ctx.getApplicationContext();
         PIN_EXECUTOR.execute(() -> {
-            boolean valid = PinCredentialStore.verifyPin(appContext, entered);
+            boolean valid = PinAttemptLimiter.remainingMs(appContext, System.currentTimeMillis()) == 0L
+                    && PinCredentialStore.verifyPin(appContext, entered);
+            if (valid) PinAttemptLimiter.reset(appContext);
+            else if (PinAttemptLimiter.remainingMs(appContext, System.currentTimeMillis()) == 0L) {
+                PinAttemptLimiter.recordFailure(appContext, System.currentTimeMillis());
+            }
             postPinResult(() -> {
                 if (callback != null) callback.onResult(valid);
             });
@@ -202,7 +214,41 @@ public final class ChildModeManager {
     public static boolean isAppLocked(Context ctx, String pkg) {
         if (ctx == null || pkg == null) return false;
         String profileId = activeProfileId(ctx);
-        return isChildModeEnabled(ctx, profileId) && getLockedApps(ctx, profileId).contains(pkg);
+        return isChildModeEnabled(ctx, profileId)
+                && (getLockedApps(ctx, profileId).contains(pkg) || isAwaitingApproval(ctx, profileId, pkg));
+    }
+
+    /** Installed after Child Mode came on and not yet gone through by a parent: locked until it is. */
+    static boolean isAwaitingApproval(Context ctx, String profileId, String pkg) {
+        if (ctx == null || profileId == null || pkg == null) return false;
+        Set<String> known = profilePrefs(ctx).getStringSet(profileKey(profileId, KEY_KNOWN_APPS), null);
+        return known != null && !known.contains(pkg);
+    }
+
+    /** Takes the apps now installed as the starting point, once, so nothing in use is locked by surprise. */
+    static void rememberInstalledApps(Context ctx, Set<String> installed) {
+        if (ctx == null || installed == null || installed.isEmpty()) return;
+        synchronized (ChildModeManager.class) {
+            String profileId = activeProfileId(ctx);
+            SharedPreferences sp = profilePrefs(ctx);
+            String key = profileKey(profileId, KEY_KNOWN_APPS);
+            if (sp.contains(key) || !isChildModeEnabled(ctx, profileId)) return;
+            sp.edit().putStringSet(key, new HashSet<>(installed)).commit();
+        }
+    }
+
+    /** A parent has gone through these apps and chosen which stay locked. */
+    static void markAppsReviewed(Context ctx, String profileId, Set<String> reviewed) {
+        if (ctx == null || profileId == null || reviewed == null) return;
+        synchronized (ChildModeManager.class) {
+            SharedPreferences sp = profilePrefs(ctx);
+            String key = profileKey(profileId, KEY_KNOWN_APPS);
+            Set<String> known = sp.getStringSet(key, null);
+            if (known == null) return;
+            Set<String> updated = new HashSet<>(known);
+            updated.addAll(reviewed);
+            sp.edit().putStringSet(key, updated).commit();
+        }
     }
 
     public static void setAppLocked(Context ctx, String pkg, boolean locked) {
@@ -292,6 +338,11 @@ public final class ChildModeManager {
             StringBuilder pinBuilder, Runnable updateDots, boolean[] verificationPending,
             PinCallback callback) {
         if (verificationPending[0] || pinBuilder.length() != 4) return;
+        if (showPinWait(ctx)) {
+            pinBuilder.setLength(0);
+            updateDots.run();
+            return;
+        }
         verificationPending[0] = true;
         String candidate = pinBuilder.toString();
         verifyPinAsync(ctx, candidate, valid -> {
@@ -301,11 +352,19 @@ public final class ChildModeManager {
                 dialogHolder[0].dismiss();
                 if (callback != null) callback.onSuccess();
             } else {
-                TvFeedback.show(ctx, R.string.incorrect_pin, Toast.LENGTH_SHORT);
+                if (!showPinWait(ctx)) TvFeedback.show(ctx, R.string.incorrect_pin, Toast.LENGTH_SHORT);
                 pinBuilder.setLength(0);
                 updateDots.run();
             }
         });
+    }
+
+    /** Says how long to wait after too many wrong entries; false when another try is allowed now. */
+    private static boolean showPinWait(Context ctx) {
+        long left = PinAttemptLimiter.remainingMs(ctx, System.currentTimeMillis());
+        if (left <= 0L) return false;
+        TvFeedback.show(ctx, ctx.getString(R.string.pin_wait, (int) ((left + 999L) / 1000L)), Toast.LENGTH_LONG);
+        return true;
     }
 
     /**
@@ -425,7 +484,7 @@ public final class ChildModeManager {
             btn.setOnClickListener(v -> {
                 SoundEffects.playSelect();
                 // Only prevent overlapping crypto work while this PIN is being checked.
-                // This is not a retry limit or cooldown; every completed failure can retry.
+                // PinAttemptLimiter decides separately when another try is allowed.
                 if (verificationPending[0]) return;
                 if (k.equals("⌫")) {
                     if (pinBuilder.length() > 0) {

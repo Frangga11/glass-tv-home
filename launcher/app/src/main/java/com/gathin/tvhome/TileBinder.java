@@ -43,6 +43,22 @@ final class TileBinder {
 
     void launch(AppAdapter.Entry entry) {
         SoundEffects.playSelect();
+        boolean leavesHome = entry.kind == AppAdapter.Entry.HOME_SETTINGS
+                || entry.kind == AppAdapter.Entry.SYSTEM_HOME;
+        // Both lead to the TV's own Home screen, where no app is locked.
+        if (leavesHome && ChildModeManager.isChildModeEnabled(context)) {
+            Context localized = LocaleContext.wrap(context);
+            ChildModeManager.promptPin(localized, localized.getString(R.string.verify_parent_pin_title),
+                    localized.getString(R.string.android_settings_summary), new ChildModeManager.PinCallback() {
+                        @Override public void onSuccess() { open(entry); }
+                        @Override public void onCancelled() { }
+                    });
+            return;
+        }
+        open(entry);
+    }
+
+    private void open(AppAdapter.Entry entry) {
         if (entry.kind == AppAdapter.Entry.HOME_SETTINGS) {
             context.startActivity(new Intent(context, HomeSettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -82,11 +98,9 @@ final class TileBinder {
     }
 
     private void openSystemHomeAppDetails(AppAdapter.Entry entry) {
-        try {
-            context.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    android.net.Uri.parse("package:" + entry.pkg))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (Exception ignored) {
+        if (!SystemSettingsAccess.open(context, new Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + entry.pkg)))) {
             TvFeedback.show(context, context.getString(R.string.cant_open, entry.label), Toast.LENGTH_SHORT);
         }
     }

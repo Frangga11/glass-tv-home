@@ -15,6 +15,7 @@ public class SystemSettingsAccessPolicyTest {
         assertTrue(SystemSettingsAccess.requiresParentPin(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         assertTrue(SystemSettingsAccess.requiresParentPin(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         assertTrue(SystemSettingsAccess.requiresParentPin(Settings.ACTION_HOME_SETTINGS));
+        assertTrue(SystemSettingsAccess.requiresParentPin(Settings.ACTION_APPLICATION_DETAILS_SETTINGS));
         assertTrue(SystemSettingsAccess.requiresParentPin(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
     }
 

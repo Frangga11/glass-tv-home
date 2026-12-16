@@ -1082,6 +1082,16 @@ public final class ModernSettingsDialog {
                             ChildModeManager.promptPin(activity, activity.getString(R.string.child_mode_pin_confirm_title), activity.getString(R.string.child_mode_pin_confirm_message), new ChildModeManager.PinCallback() {
                                 @Override
                                 public void onSuccess() {
+                                    // Everyone knows the default; a lock that opens with it protects nothing.
+                                    if (isChecked && ChildModeManager.isDefaultPin(activity)) {
+                                        showNewPinDialog(activity, density, R.string.new_pin_required_message,
+                                                this::apply, this::onCancelled);
+                                    } else {
+                                        apply();
+                                    }
+                                }
+
+                                private void apply() {
                                     if (!ChildModeManager.setChildModeEnabled(activity, isChecked)) {
                                         TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
                                         if (renderRightPane[0] != null) renderRightPane[0].run();
@@ -2360,65 +2370,82 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.verify_current_pin_message), new ChildModeManager.PinCallback() {
             @Override
             public void onSuccess() {
-                EditText newPin = new EditText(activity);
-                newPin.setHint(R.string.new_pin_hint);
-                newPin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-                newPin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
-                newPin.setSingleLine(true);
-
-                EditText confirmPin = new EditText(activity);
-                confirmPin.setHint(R.string.confirm_pin_hint);
-                confirmPin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-                confirmPin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
-                confirmPin.setSingleLine(true);
-
-                LinearLayout fields = new LinearLayout(activity);
-                fields.setOrientation(LinearLayout.VERTICAL);
-                int pad = (int) (22 * density);
-                fields.setPadding(pad, (int) (8 * density), pad, 0);
-                fields.addView(newPin);
-                fields.addView(confirmPin);
-
-                AlertDialog dialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
-                        .setTitle(R.string.new_pin_title)
-                        .setMessage(R.string.new_pin_message)
-                        .setView(fields)
-                        .setNegativeButton(R.string.cancel_action, (d, w) -> d.dismiss())
-                        .setPositiveButton(R.string.save_action, null)
-                        .create();
-                dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                    String first = newPin.getText().toString();
-                    String second = confirmPin.getText().toString();
-                    if (!first.matches("[0-9]{4}")) {
-                        newPin.setError(activity.getString(R.string.pin_exactly_four_digits));
-                        newPin.requestFocus();
-                        return;
-                    }
-                    if (!first.equals(second)) {
-                        confirmPin.setError(activity.getString(R.string.pin_mismatch));
-                        confirmPin.requestFocus();
-                        return;
-                    }
-                    Button saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-                    saveButton.setEnabled(false);
-                    ChildModeManager.setPinAsync(activity, first, saved -> {
-                        if (!dialog.isShowing()) return;
-                        saveButton.setEnabled(true);
-                        if (saved) {
-                            dialog.dismiss();
-                            TvFeedback.show(activity, R.string.pin_updated, Toast.LENGTH_SHORT);
-                        } else {
-                            TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
-                        }
-                    });
-                }));
-                dialog.show();
-                TvDialogStyle.apply(dialog, activity, 520, 0);
-                newPin.requestFocus();
+                showNewPinDialog(activity, density, R.string.new_pin_message, null, null);
             }
             @Override
             public void onCancelled() {}
         });
+    }
+
+    /** Asks for a new PIN twice. Exactly one of the two actions runs when the dialog has gone. */
+    static void showNewPinDialog(MainActivity activity, float density, int message,
+                                         Runnable onSaved, Runnable onAbandoned) {
+        EditText newPin = new EditText(activity);
+        newPin.setHint(R.string.new_pin_hint);
+        newPin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        newPin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        newPin.setSingleLine(true);
+
+        EditText confirmPin = new EditText(activity);
+        confirmPin.setHint(R.string.confirm_pin_hint);
+        confirmPin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        confirmPin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        confirmPin.setSingleLine(true);
+
+        LinearLayout fields = new LinearLayout(activity);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (22 * density);
+        fields.setPadding(pad, (int) (8 * density), pad, 0);
+        fields.addView(newPin);
+        fields.addView(confirmPin);
+
+        AlertDialog dialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
+                .setTitle(R.string.new_pin_title)
+                .setMessage(message)
+                .setView(fields)
+                .setNegativeButton(R.string.cancel_action, (d, w) -> d.dismiss())
+                .setPositiveButton(R.string.save_action, null)
+                .create();
+        final boolean[] done = {false};
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String first = newPin.getText().toString();
+            String second = confirmPin.getText().toString();
+            if (!first.matches("[0-9]{4}")) {
+                newPin.setError(activity.getString(R.string.pin_exactly_four_digits));
+                newPin.requestFocus();
+                return;
+            }
+            if (first.equals("0000")) {
+                newPin.setError(activity.getString(R.string.pin_default_not_allowed));
+                newPin.requestFocus();
+                return;
+            }
+            if (!first.equals(second)) {
+                confirmPin.setError(activity.getString(R.string.pin_mismatch));
+                confirmPin.requestFocus();
+                return;
+            }
+            Button saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            saveButton.setEnabled(false);
+            ChildModeManager.setPinAsync(activity, first, saved -> {
+                if (!dialog.isShowing()) return;
+                saveButton.setEnabled(true);
+                if (saved) {
+                    done[0] = true;
+                    dialog.dismiss();
+                    TvFeedback.show(activity, R.string.pin_updated, Toast.LENGTH_SHORT);
+                } else {
+                    TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
+                }
+            });
+        }));
+        dialog.setOnDismissListener(d -> {
+            Runnable next = done[0] ? onSaved : onAbandoned;
+            if (next != null && !activity.isFinishing() && !activity.isDestroyed()) next.run();
+        });
+        dialog.show();
+        TvDialogStyle.apply(dialog, activity, 520, 0);
+        newPin.requestFocus();
     }
 
     /** Require parent PIN before changing either the locked-app or hidden-app policy. */
@@ -2484,6 +2511,10 @@ public final class ModernSettingsDialog {
                 ? ChildModeManager.getHiddenApps(activity, targetProfileId)
                 : ChildModeManager.getLockedApps(activity, targetProfileId);
         final Set<String> selectedPackages = new HashSet<>(targetSet);
+        // New apps are locked until a parent has been here: show them as they are, ready to be unticked.
+        if (!isHideMode) for (AppEntry app : entryList) {
+            if (ChildModeManager.isAwaitingApproval(activity, targetProfileId, app.pkg)) selectedPackages.add(app.pkg);
+        }
 
         LinearLayout pickerLayout = new LinearLayout(activity);
         pickerLayout.setOrientation(LinearLayout.VERTICAL);
@@ -2611,6 +2642,7 @@ public final class ModernSettingsDialog {
                 TvFeedback.show(activity, R.string.app_policy_save_failed, Toast.LENGTH_LONG);
                 return;
             }
+            if (!isHideMode) ChildModeManager.markAppsReviewed(activity, targetProfileId, seenPackages);
             savedSelection[0] = true;
             if (pickerHolder[0] != null) pickerHolder[0].dismiss();
         });

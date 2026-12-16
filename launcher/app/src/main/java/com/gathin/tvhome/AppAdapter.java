@@ -1,6 +1,5 @@
 package com.gathin.tvhome;
 
-import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -251,6 +250,9 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
         // is authoritative in both the Classic Grid and the Horizontal all-app Carousel.
         found.addAll(pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_LAUNCHER), 0));
+        Set<String> installed = new HashSet<>();
+        for (ResolveInfo ri : found) if (ri.activityInfo != null) installed.add(ri.activityInfo.packageName);
+        ChildModeManager.rememberInstalledApps(ctx, installed);
         // The install path moves when an app is updated, so it stands in for the version: an update
         // that brought a new banner still gets a rebuild.
         List<String> parts = new ArrayList<>();
@@ -502,12 +504,8 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
     }
 
     private void openAppInfo(Entry e) {
-        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + e.pkg));
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            ctx.startActivity(i);
-        } catch (ActivityNotFoundException ignored) {
-        }
+        SystemSettingsAccess.open(ctx, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + e.pkg)));
     }
 
     /** Whether the tile at {@code position} can be moved: every app can, the Default home tile cannot. */
