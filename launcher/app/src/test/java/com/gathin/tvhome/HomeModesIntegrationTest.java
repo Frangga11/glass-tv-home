@@ -223,7 +223,7 @@ public class HomeModesIntegrationTest {
         s.append(" gridChildren=").append(grid.getChildCount()).append(" movingPos=")
                 .append(this.<Integer>field("movingPos")).append(" pendingLayout=")
                 .append(dock.isLayoutRequested()).append("] ");
-        return s.toString();
+        return s.append(trace).toString();
     }
 
     private void assertLayoutIsAtRest(String at) throws Exception {
@@ -275,8 +275,20 @@ public class HomeModesIntegrationTest {
         for (int i = 0; i < group.getChildCount(); i++) allowFocus(group.getChildAt(i));
     }
 
+    private final StringBuilder trace = new StringBuilder();
+    private boolean tracing;
     private void focusHeader(String at) throws Exception {
         leaveTouchMode();
+        if (!tracing) {
+            tracing = true;
+            home.getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((o, n) -> {
+                if (trace.length() > 6000) return;
+                trace.append("\nTRACE ").append(n == null ? "null" : n.getId() == View.NO_ID ? n.toString() : home.getResources().getResourceEntryName(n.getId()));
+                if (n == null) { int k = 0; for (StackTraceElement e : new Throwable().getStackTrace()) {
+                    if (k++ > 34) break;
+                    trace.append("\nTRACE    ").append(e.getClassName()).append('.').append(e.getMethodName()).append(':').append(e.getLineNumber()); } }
+            });
+        }
         View button = home.findViewById(R.id.btnHome);
         assertTrue(at + state() + "header must take focus, shown=" + button.isShown() + " size="
                 + button.getWidth() + "x" + button.getHeight(), button.requestFocus());
