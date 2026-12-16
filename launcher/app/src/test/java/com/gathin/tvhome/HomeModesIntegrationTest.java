@@ -406,7 +406,6 @@ public class HomeModesIntegrationTest {
     }
 
     private void step(StringBuilder trace) throws Exception {
-        assertRetiredStateIsNeverEntered();
         RecyclerView dock = field("dockRecycler"), grid = field("grid");
         int inDock = focusedIn(dock), inGrid = focusedIn(grid);
         View focus = home.getCurrentFocus(), scroll = field("classicHomeScroll");
@@ -414,18 +413,6 @@ public class HomeModesIntegrationTest {
                 : focus.getId() == View.NO_ID ? "?" : home.getResources().getResourceEntryName(focus.getId()));
         if (scroll != null && scroll.getScrollY() != 0) trace.append('+').append(scroll.getScrollY());
         trace.append(' ');
-    }
-
-    /** The raised-Dock frame, its row transitions and the Dock/Grid hand-off: unreachable in both modes. */
-    private void assertRetiredStateIsNeverEntered() throws Exception {
-        for (String name : new String[] {"dockVertical", "horizontalThreeRowFrameActive", "moveHandoffPending",
-                "horizontalGridTransitionRunning", "horizontalDockExpansionInProgress", "horizontalDockCollapseInProgress"}) {
-            assertFalse(name, this.<Boolean>field(name));
-        }
-        boolean classic = field("classicHomeHostActive");
-        assertEquals(!this.<Boolean>field("horizontalCarouselMode"), classic);
-        assertEquals(classic, this.<Boolean>field("horizontalGridExpanded"));
-        assertEquals(1, this.<Integer>field("horizontalGridViewportRows").intValue());
     }
 
     private static int navSounds() throws Exception {

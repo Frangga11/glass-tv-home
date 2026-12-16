@@ -137,56 +137,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private CarouselRecyclerView dockRecycler;
     private DockAdapter dockAdapter;
     private DockDecoration tray;
-    /** Physical orientation is locked to horizontal/bottom; legacy checks remain for Classic layout paths. */
-    private boolean dockVertical;
     /** True when the Home app inventory is rendered as one horizontal carousel row. */
     private boolean horizontalCarouselMode;
     /** Pixel animator matching TV Home Universal's 240ms horizontal carousel pan. */
     private android.animation.ValueAnimator horizontalCarouselAnimator;
     /** How far the carousel's cards are still drawn from where they already are laid out. */
     private float carouselShift;
-    /** Classic-mode Grid stays parked out of sight until the user presses Down from the Dock. */
-    private boolean horizontalGridExpanded;
-    /** Serializes the first Dock-to-overflow reveal against repeated vertical DPAD input. */
-    private boolean horizontalDockExpansionInProgress;
-    /** Pending target for serialized horizontal Grid row transitions (supports rapid DPAD repeats). */
-    private int pendingHorizontalGridPosition = RecyclerView.NO_POSITION;
-    /** Stable component identity for a pending row target while the app inventory changes. */
-    private String pendingHorizontalGridKey;
-    private int horizontalGridTransitionGeneration;
-    private boolean horizontalGridTransitionRunning;
-    private int horizontalGridTransitionRetries;
-    private android.animation.ValueAnimator horizontalGridScrollAnimator;
-    /** Coordinated Dock/overflow-row slide; focus is committed only after the geometry settles. */
-    private android.animation.ValueAnimator horizontalDockTransitionAnimator;
-    private int horizontalDockTransitionGeneration;
-    private boolean horizontalDockCollapseInProgress;
-    /** Deferred Quick Settings launch after the expanded Dock frame has collapsed safely. */
-    private Runnable pendingQuickSettingsOpen;
     /** Activity-owned Quick Settings window; keeps one modal instance and closes it with its host. */
     private AlertDialog quickSettingsDialog;
-    /** Grid rows inside the expanded viewport: one initially, then two beneath the raised Dock. */
-    private int horizontalGridViewportRows = 1;
-    private int cachedGridRowPitchPx;
-    /** True while Move Mode hands an app from the Dock to the Grid and re-picks it after expansion. */
-    private boolean moveHandoffPending;
-    private android.animation.ValueAnimator horizontalGridViewportAnimator;
-    /** Accumulated physical Grid scroll delta; Dock follows the exact consumed pixels. */
-    private int horizontalGridScrollPixels;
-    /** Absolute RecyclerView offset at the current rolling-window origin. */
-    private int horizontalGridScrollBaselinePixels;
-    /** Home chrome is hidden only while the progressive viewport contains three or more app rows. */
-    private boolean horizontalThreeRowFrameActive;
-    private final ArrayList<View> threeRowHiddenViews = new ArrayList<>();
-    private final ArrayList<Integer> threeRowOriginalVisibility = new ArrayList<>();
-    private final ArrayList<Float> threeRowOriginalAlphas = new ArrayList<>();
-    /** One semantic DPAD intent captured during collapse; never replay synthetic Android key events. */
-    private int pendingDockCollapseDirection = -1;
     /** Monotonic token prevents delayed layout callbacks from stealing focus from a newer DPAD target. */
     private int gridFocusRequestGeneration;
     private boolean lastFocusedDock;
     private int lastDockDecorationCount = -1;
-    private boolean lastDockDecorationVertical;
     private static final String HOME_FOCUS_REGION = "home_focus_region";
     private static final String HOME_DOCK_FOCUS_KEY = "home_dock_focus_key";
     private static String lastDockFocusedKey;
@@ -197,8 +159,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     /** Whether the glider is on the top menu, so a move down travels dark. */
     private boolean gliderOnPill;
     private final int[] pillAt = new int[2], rootAt = new int[2];
-    /** Reused for positioning the Home information shelf relative to the Dock. */
-    private final Rect shelfAnchorRect = new Rect();
     /** How much of the space between the side paddings the top shelf may use. */
     private static final float HERO_WIDTH_SHARE = 0.40f;
     /** The name is one line, and may run wider than the description, up to this share (capped to avoid overlapping Islamic shelf). */
@@ -206,12 +166,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private static final float HERO_TITLE_MAX_SP = 40f;
     /** The breathing room between the shelf's last line and the top of the app container (50dp gives airy, balanced spacing). */
     private static final float HERO_TITLE_MIN_SP = 26f;
-    /** Small measured offset keeps the wallpaper shelf 32dp clear of the Dock tray. */
-    private static final float HOME_SHELF_BASELINE_OFFSET_DP = 3.5f;
-    /** Minimum visual clearance between the information shelf and Dock tray. */
-    private static final float MIN_HOME_SHELF_TRAY_GAP_DP = 32f;
-    /** Vertical Dock fallback retains its established inter-shelf spacing. */
-    private static final float ISLAMIC_SHELF_BOTTOM_OFFSET_DP = 10f;
     /** The shelf's width in pixels, worked out once from the screen. */
     private int heroMaxWidth, heroNameMaxWidth;
     private View heroShelf;
@@ -475,7 +429,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (weatherAirQualityView != null) {
             weatherAirQualityView.setVisibility(enabled ? View.VISIBLE : View.GONE);
         }
-        reassertThreeRowChrome();
     }
 
     @Override
@@ -1051,26 +1004,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             @Override
             public void onScrolled(@NonNull RecyclerView rv, int dx, int dy) {
                 updateTopFade();
-                if (!classicHomeHostActive && !dockVertical && horizontalGridExpanded
-                        && !horizontalDockCollapseInProgress && dockRecycler != null) {
-                    // Derive the offset from laid-out rows; accumulated callbacks can drift during relayouts.
-                    horizontalGridScrollPixels = measuredGridScrollPixels(horizontalGridScrollPixels + dy);
-                    // Never let a layout pass override a running frame animation.
-                    if (horizontalGridViewportAnimator == null) {
-                        dockRecycler.setTranslationY(dockRaisedTranslationY());
-                        syncDockFrameAlpha();
-                        syncFocusedDockGlider();
-                    }
-                }
                 if (!glassShown) return;
                 if (isCurrentFocusInside(dockRecycler)) {
-                    // The raised Dock is translated independently of Grid content. Keep its
-                    // focus shape attached to the Dock's visual bounds; never apply Grid scroll
-                    // to a Dock-owned focus shape.
+                    // Keep the Dock's focus shape on the Dock: Grid content moving under it is not its own.
                     syncFocusedDockGlider();
-                } else if (!horizontalGridTransitionRunning) {
-                    // Hold the cursor in its destination screen slot while coordinator-driven
-                    // row scrolling moves the old and new rows underneath it.
+                } else {
                     glider.scrolled(dy);
                 }
             }
@@ -1205,9 +1143,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((oldF, newF) -> {
             if (newF != null && newF == gridWrap) return; // Move Mode is holding focus between two tiles.
             boolean onTile = newF != null && newF.getId() == R.id.card;
-            if (horizontalThreeRowFrameActive) root.post(this::reassertThreeRowChrome);
             // Any non-Grid focus destination supersedes queued Grid/resume restoration work.
-            if (newF != null && !onTile && !moveHandoffPending) gridFocusRequestGeneration++;
+            if (newF != null && !onTile) gridFocusRequestGeneration++;
             if (newF != null && isTopPill(newF)) {
                 String pillKey = topPillKeyForView(newF);
                 if (pillKey != null) {
@@ -1651,19 +1588,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         standbyPhotoUriShown = "";        updateNightstandScreensaver();
         TvFeedback.show(this, enabled ? R.string.standby_photo_mode_enabled : R.string.standby_clock_mode_enabled, Toast.LENGTH_SHORT);
         return true;
-    }
-
-    void pickStandbyPhotos() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("image/*");
-        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        try {
-            startActivityForResult(intent, REQUEST_STANDBY_PHOTOS);
-        } catch (Exception e) {
-            TvFeedback.show(this, R.string.standby_picker_unavailable, Toast.LENGTH_LONG);
-        }
     }
 
     void clearStandbyPhotos() {
@@ -2111,7 +2035,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         super.onPause();
         // Invalidate focus work queued before Home yielded the window to another Activity.
         gridFocusRequestGeneration++;
-        cancelHorizontalGridRowTransition();
+        stopGridScroll();
         stopCarouselPan();
         activityResumed = false;
         updateHomeTabIndicator();
@@ -2287,7 +2211,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     // ---- Glider focus highlight -----------------------------------------------------------------
 
     /** Reused by every focus move. */
-    private final Rect tileRect = new Rect(), showRect = new Rect();
+    private final Rect tileRect = new Rect();
 
     private boolean isCurrentFocusInside(ViewGroup ancestor) {
         return isDescendantOf(getCurrentFocus(), ancestor);
@@ -2481,7 +2405,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (position < 0) return;
         // Dock is a newer, authoritative focus destination; cancel every queued Grid request.
         gridFocusRequestGeneration++;
-        if (!dockVertical) cancelHorizontalGridRowTransition();
+        stopGridScroll();
         // Lay the row out at its destination first; the cursor then heads straight for the place
         // where this card comes to rest instead of chasing a moving one.
         if (horizontalCarouselMode) alignHorizontalCarousel(position, true);
@@ -2527,7 +2451,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // Mode plays its own step sound.
         boolean newTile = !key.equals(lastNavSoundKey);
         lastNavSoundKey = key;
-        if (newTile && !resuming && hasWindowFocus() && movingPos < 0 && !moveHandoffPending) {
+        if (newTile && !resuming && hasWindowFocus() && movingPos < 0) {
             SoundEffects.playNav();
         }
         lastFocused = position;
@@ -2589,8 +2513,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         gliderOnPill = false;
         glassShown = true;
 
-        boolean suppressHomeChrome = horizontalThreeRowFrameActive || movingPos >= 0 || moveHandoffPending;
-        if (inDock && !suppressHomeChrome) showHero(position);
+        if (inDock && movingPos < 0) showHero(position);
         else hideShelf();
 
         if (inDock) {
@@ -2616,16 +2539,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                     scrollClassicHomeToRow(position, card);
                 }
             }
-            // Horizontal Dock mode owns a fixed one-row viewport. Revealing the enlarged
-            // focus rectangle can scroll the active row away from the glass baseline.
-            // Row placement is controlled explicitly by focusTile() in this mode.
-            if (dockVertical) {
-                View item = (View) card.getParent();
-                showRect.set(0, -(int) pad * 2, item.getWidth(), item.getHeight() + (int) pad);
-                grid.requestChildRectangleOnScreen(item, showRect, reducedMotion);
-            }
         }
-        if (horizontalThreeRowFrameActive) reassertThreeRowChrome();
     }
 
     @Override
@@ -2668,75 +2582,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 focusTopBarFallback();
                 return true;
             }
-            // The carousel is one-dimensional; DOWN never opens the progressive Grid.
+            // The carousel is one-dimensional: there is no Grid below it.
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) return true;
-        }
-        if (dockVertical) {
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                if (position > 0) focusDockTile(position - 1);
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                if (position < count - 1) focusDockTile(position + 1);
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                int target = DockLayoutModel.gridPositionForDock(
-                        position, true, COLUMNS, adapter == null ? 0 : adapter.getItemCount());
-                focusTile(target);
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                focusTopBarFallback();
-                return true;
-            }
-        } else {
-            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                if (position > 0) {
-                    int target = position - 1;
-                    if (horizontalGridExpanded && horizontalGridViewportRows >= 2) {
-                        focusRaisedDockTile(target);
-                    } else {
-                        focusDockTile(target);
-                    }
-                }
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                if (position < count - 1) {
-                    int target = position + 1;
-                    if (horizontalGridExpanded && horizontalGridViewportRows >= 2) {
-                        focusRaisedDockTile(target);
-                    } else {
-                        focusDockTile(target);
-                    }
-                }
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                // The first Dock-to-overflow reveal owns the vertical axis until its handoff settles.
-                if (horizontalDockExpansionInProgress) return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
-                // Raised Dock inside an open frame: UP lowers the whole frame and keeps focus on Dock row one.
-                if (horizontalGridExpanded) {
-                    collapseHorizontalOverflowToDock(position);
-                    return true;
-                }
-                // Idle Dock is the first Home row: Up returns to the top shelf.
-                focusTopBarFallback();
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                // Reveal the overflow inventory only on demand. It remains part of the
-                // same source inventory and is reachable without cluttering the idle Home.
-                // The first overflow row sits directly below the Dock. Later rows replace it
-                // through the one-row RecyclerView viewport as the user presses DPAD Down.
-                int target = DockLayoutModel.gridPositionForDock(
-                        position, false, COLUMNS, adapter == null ? 0 : adapter.getItemCount());
-                if (target >= 0) focusTile(target);
-                return true;
-            }
         }
         return false;
     }
@@ -2770,49 +2617,28 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private void updateHomeShelfAnchor() {
         if (root == null || gridWrap == null || gridWrap.getHeight() <= 0) return;
 
-        if (dockVertical) {
-            // Vertical Dock has no horizontal tray edge below the information package.
-            // Preserve its established virtual baseline; the 27.5dp contract is for the
-            // horizontal Glass Dock used by the Mi TV Stick Home profile.
-            root.offsetDescendantRectToMyCoords(gridWrap, shelfAnchorRect);
-            DockPreferences preferences = DockPreferences.load(this);
-            int innerWidth = Math.max(0, gridWrap.getWidth()
-                    - gridWrap.getPaddingLeft() - gridWrap.getPaddingRight());
-            int tileWidth = DockGeometry.horizontalTileWidthPx(innerWidth, preferences.capacity, density);
-            int tileHeight = DockGeometry.tileHeightPx(tileWidth);
-            int shelfAnchorHeight = DockGeometry.horizontalShelfAnchorHeightPx(tileHeight, density);
-            float shelfDockTop = shelfAnchorRect.bottom - shelfAnchorHeight
-                    + DockGeometry.dockItemTopOffsetPx(density);
-            int shelfGapPx = DockGeometry.shelfBottomOffsetFromTileTopPx(density);
-            int baselineOffsetPx = Math.round(HOME_SHELF_BASELINE_OFFSET_DP * density);
-            int minimumGapPx = Math.round(MIN_HOME_SHELF_TRAY_GAP_DP * density);
-            int safeOffsetPx = Math.min(baselineOffsetPx, Math.max(0, shelfGapPx - minimumGapPx));
-            heroBottom = shelfDockTop - shelfGapPx + safeOffsetPx;
-            islamicShelfBottomAnchor = heroBottom
-                    + Math.round(ISLAMIC_SHELF_BOTTOM_OFFSET_DP * density);
-        } else {
-            // Use the DockDecoration's real visual tray edge, derived from the laid-out card
-            // bounds (not a focused tile, guessed host height, or an independent margin).
-            int trayTop = horizontalDockTrayTopInRoot();
-            if (trayTop == Integer.MIN_VALUE) {
-                homeShelfAnchorReady = false;
-                // Decoration geometry can become available on the next draw after the
-                // RecyclerView's first measure. Retry a bounded number of frames even when
-                // the user has not focused a Dock tile yet.
-                if (dockRecycler != null && homeShelfAnchorRetryCount < 8) {
-                    homeShelfAnchorRetryCount++;
-                    dockRecycler.postOnAnimation(() -> {
-                        if (!homeShelfAnchorReady) updateHomeShelfAnchor();
-                    });
-                }
-                return;
+        // Use the DockDecoration's real visual tray edge, derived from the laid-out card
+        // bounds (not a focused tile, guessed host height, or an independent margin).
+        int trayTop = horizontalDockTrayTopInRoot();
+        if (trayTop == Integer.MIN_VALUE) {
+            homeShelfAnchorReady = false;
+            // Decoration geometry can become available on the next draw after the
+            // RecyclerView's first measure. Retry a bounded number of frames even when
+            // the user has not focused a Dock tile yet.
+            if (dockRecycler != null && homeShelfAnchorRetryCount < 8) {
+                homeShelfAnchorRetryCount++;
+                dockRecycler.postOnAnimation(() -> {
+                    if (!homeShelfAnchorReady) updateHomeShelfAnchor();
+                });
             }
-            // Anchor both visible information bottoms to the measured Glass tray edge.
-            // prayerTable is translated upward in XML; compensate that runtime translation
-            // so its visible bottom, not the container bottom, receives the exact 30dp gap.
-            int shelfGapPx = DockGeometry.islamicShelfDockGapPx(density);
-            heroBottom = trayTop - shelfGapPx;
-            islamicShelfBottomAnchor = heroBottom + islamicShelfVisualBottomOffsetPx();        }
+            return;
+        }
+        // Anchor both visible information bottoms to the measured Glass tray edge.
+        // prayerTable is translated upward in XML; compensate that runtime translation
+        // so its visible bottom, not the container bottom, receives the exact 30dp gap.
+        int shelfGapPx = DockGeometry.islamicShelfDockGapPx(density);
+        heroBottom = trayTop - shelfGapPx;
+        islamicShelfBottomAnchor = heroBottom + islamicShelfVisualBottomOffsetPx();
 
         homeShelfAnchorRetryCount = 0;
         homeShelfAnchorReady = true;
@@ -2826,7 +2652,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
      * 14dp inset, so this measures the same visual boundary instead of a layout margin.
      */
     private int horizontalDockTrayTopInRoot() {
-        if (root == null || dockRecycler == null || dockVertical || dockRecycler.getWidth() <= 0) {
+        if (root == null || dockRecycler == null || dockRecycler.getWidth() <= 0) {
             return Integer.MIN_VALUE;
         }
         int firstCardTop = Integer.MAX_VALUE;
@@ -2860,9 +2686,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     private void showHero(int position) {
-        if (horizontalThreeRowFrameActive || movingPos >= 0 || moveHandoffPending) {
+        if (movingPos >= 0) {
             hideShelfImmediately();
-            if (horizontalThreeRowFrameActive) reassertThreeRowChrome();
             return;
         }
         final String ambientKey = dockAdapter.keyAt(position);
@@ -3344,10 +3169,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         gridWrap.addView(classicHomeScroll, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         classicHomeHostActive = true;
-        horizontalGridExpanded = true;
-        horizontalGridViewportRows = 1;
-        horizontalGridScrollPixels = 0;
-        horizontalGridScrollBaselinePixels = 0;
         dockRecycler.setVisibility(dockCount > 0 ? View.VISIBLE : View.GONE);
         classicHomeScroll.jumpTo(0);
         grid.requestLayout();
@@ -3468,10 +3289,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // Both adapters have already been refreshed by the transaction caller. Only reconcile
         // decoration visibility here; never detach/rebuild the host or reset its ScrollView offset.
         int count = dockAdapter.getItemCount();
-        if (tray != null && (lastDockDecorationCount != count || lastDockDecorationVertical)) {
+        if (tray != null && lastDockDecorationCount != count) {
             tray.update(count, false);
             lastDockDecorationCount = count;
-            lastDockDecorationVertical = false;
             dockRecycler.invalidateItemDecorations();
         }
         dockRecycler.setVisibility(count > 0 ? View.VISIBLE : View.GONE);
@@ -3482,7 +3302,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         adapter.setGridColumns(columns);
         if (COLUMNS == columns) return;
         COLUMNS = columns;
-        cachedGridRowPitchPx = 0;
         classicPendingGridPosition = RecyclerView.NO_POSITION;
         classicReturnColumn = RecyclerView.NO_POSITION;
         ((GridLayoutManager) grid.getLayoutManager()).setSpanCount(columns);
@@ -3492,9 +3311,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (gridWrap == null || grid == null || dockRecycler == null || dockAdapter == null) return;
         DockPreferences preferences = DockPreferences.load(this);
         applyGridColumns(preferences.capacity);
-        // Home Universal app modes are distinct presentation and navigation contracts:
-        // VERTICAL = ordered Classic Dock + progressive Grid; HORIZONTAL = all-app Carousel Dock.
-        dockVertical = false;
+        // Two distinct presentation and navigation contracts:
+        // VERTICAL = one scrolling page, Dock then Grid; HORIZONTAL = every app in the Dock carousel.
         boolean classicOrderedMode = preferences.orientation == DockPreferences.Orientation.VERTICAL;
         horizontalCarouselMode = preferences.orientation == DockPreferences.Orientation.HORIZONTAL;
         boolean appModeChanged = adapter.isClassicVerticalMode() != classicOrderedMode;
@@ -3510,19 +3328,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         dockRecycler.setClipChildren(horizontalCarouselMode);
         if (!horizontalCarouselMode) {
             stopCarouselPan();
-            dockVertical = false;
-            horizontalGridExpanded = true;
-            horizontalGridViewportRows = 1;
-            cancelHorizontalGridRowTransition();
-            if (horizontalDockExpansionInProgress || horizontalDockCollapseInProgress) {
-                horizontalDockTransitionGeneration++;
-            }
-            horizontalDockExpansionInProgress = false;
-            horizontalDockCollapseInProgress = false;
-            if (horizontalGridViewportAnimator != null) horizontalGridViewportAnimator.cancel();
-            horizontalGridViewportAnimator = null;
-            if (horizontalDockTransitionAnimator != null) horizontalDockTransitionAnimator.cancel();
-            horizontalDockTransitionAnimator = null;
+            stopGridScroll();
             grid.setTranslationY(0f);
             dockRecycler.setTranslationY(0f);
             dockRecycler.setClipChildren(false);
@@ -3540,11 +3346,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 tray.setGlider(glider);
                 dockRecycler.addItemDecoration(tray);
                 lastDockDecorationCount = dockCount;
-                lastDockDecorationVertical = false;
-            } else if (lastDockDecorationCount != dockCount || lastDockDecorationVertical) {
+            } else if (lastDockDecorationCount != dockCount) {
                 tray.update(dockCount, false);
                 lastDockDecorationCount = dockCount;
-                lastDockDecorationVertical = false;
                 dockRecycler.invalidateItemDecorations();
             }
             tray.setHorizontalTailInsetPx(0);
@@ -3577,30 +3381,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // Use RecyclerView's full padded content area and apply a symmetric visual clip below.
         // The extra scroll extent is a final-item decoration, not host padding.
         dockRecycler.setClipToPadding(false);
-        if (horizontalCarouselMode) {
-            horizontalGridExpanded = false;
-            horizontalGridViewportRows = 1;
-            cancelHorizontalGridRowTransition();
-            grid.setTranslationY(0f);
-            dockRecycler.setTranslationY(0f);
-        }
-        // GridLayoutManager does not support stackFromEnd (it throws during onResume).
-        // Keep the Grid's natural adapter order; horizontal overflow is positioned by the
-        // surrounding FrameLayout geometry and is expanded only on DPAD Down.
-        // In Vertikal/Classic mode the Grid is an on-demand progressive surface.
-        // Horizontal mode instead displays the full inventory in the Dock carousel and keeps Grid hidden.
-        int wantedGridVisibility = !horizontalCarouselMode && horizontalGridExpanded ? View.VISIBLE : View.GONE;
-        if (appsLabel != null) {
-            boolean showAppsLabel = !horizontalCarouselMode && horizontalGridExpanded
-                    && adapter != null && adapter.getItemCount() > 0;
-            appsLabel.setVisibility(showAppsLabel ? View.VISIBLE : View.GONE);
-            if (showAppsLabel) alignAppsLabelWithFirstGridCard();
-        }
-        boolean gridVisibilityChanged = grid.getVisibility() != wantedGridVisibility;
-        grid.setVisibility(wantedGridVisibility);
-        grid.setClipToPadding(!horizontalCarouselMode && horizontalGridExpanded);
-        int orientation = dockVertical
-                ? android.widget.LinearLayout.VERTICAL : android.widget.LinearLayout.HORIZONTAL;
+        stopGridScroll();
+        grid.setTranslationY(0f);
+        dockRecycler.setTranslationY(0f);
+        // Every app is in the Dock carousel here, so the Grid and its label stay out of sight.
+        if (appsLabel != null) appsLabel.setVisibility(View.GONE);
+        boolean gridVisibilityChanged = grid.getVisibility() != View.GONE;
+        grid.setVisibility(View.GONE);
+        grid.setClipToPadding(false);
+        int orientation = android.widget.LinearLayout.HORIZONTAL;
         RecyclerView.LayoutManager current = dockRecycler.getLayoutManager();
         if (!(current instanceof CarouselLinearLayoutManager)
                 || ((CarouselLinearLayoutManager) current).getOrientation() != orientation) {
@@ -3610,21 +3399,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         int dockCount = dockAdapter.getItemCount();
         CarouselLinearLayoutManager carouselLayout =
                 (CarouselLinearLayoutManager) dockRecycler.getLayoutManager();
-        int carouselPrelayoutExtent = horizontalCarouselMode
-                ? Math.max(1, getResources().getDisplayMetrics().widthPixels) * Math.max(1, dockCount)
-                : 0;
-        carouselLayout.setKeepAllCarouselItems(horizontalCarouselMode, carouselPrelayoutExtent);
-        dockRecycler.setManualHorizontalFocus(horizontalCarouselMode);
+        int carouselPrelayoutExtent =
+                Math.max(1, getResources().getDisplayMetrics().widthPixels) * Math.max(1, dockCount);
+        carouselLayout.setKeepAllCarouselItems(true, carouselPrelayoutExtent);
+        dockRecycler.setManualHorizontalFocus(true);
         if (tray == null) {
-            tray = new DockDecoration(dockCount, density, dockVertical);
+            tray = new DockDecoration(dockCount, density, false);
             tray.setGlider(glider);
             dockRecycler.addItemDecoration(tray);
             lastDockDecorationCount = dockCount;
-            lastDockDecorationVertical = dockVertical;
-        } else if (lastDockDecorationCount != dockCount || lastDockDecorationVertical != dockVertical) {
-            tray.update(dockCount, dockVertical);
+        } else if (lastDockDecorationCount != dockCount) {
+            tray.update(dockCount, false);
             lastDockDecorationCount = dockCount;
-            lastDockDecorationVertical = dockVertical;
             dockRecycler.invalidateItemDecorations();
         }
 
@@ -3632,118 +3418,81 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         FrameLayout.LayoutParams dockParams = new FrameLayout.LayoutParams((FrameLayout.LayoutParams) dockRecycler.getLayoutParams());
         gridParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
         gridParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
-        dockParams.gravity = dockVertical ? Gravity.START : Gravity.BOTTOM;
+        dockParams.gravity = Gravity.BOTTOM;
         boolean hasDock = dockCount > 0;
-        if (dockVertical || !hasDock) dockRecycler.setHorizontalViewportClip(false, 0);
+        if (!hasDock) dockRecycler.setHorizontalViewportClip(false, 0);
         int wantedDockVisibility = hasDock ? View.VISIBLE : View.GONE;
         boolean dockVisibilityChanged = dockRecycler.getVisibility() != wantedDockVisibility;
         dockRecycler.setVisibility(wantedDockVisibility);
 
         dockRecycler.setTranslationX(0f);
-        if (dockVertical || !hasDock) {
+        if (!hasDock) {
             dockRecycler.setPadding(0, 0, 0, 0);
         }
-        if (dockVertical) {
+        gridParams.leftMargin = 0;
+        gridParams.topMargin = 0;
+        gridParams.rightMargin = 0;
+        gridParams.bottomMargin = 0;
+        if (hasDock) {
+            // The Dock host, clock/header and both Home shelves share the 30dp horizontal safe frame.
+            // Do not extend the host or apply a second inset: its left and right edges must match.
+            int dockViewportWidth = gridWrap.getWidth();
+            int inner = DockGeometry.horizontalContentWidthPx(dockViewportWidth, density);
+            gridParams.width = DockGeometry.horizontalGridWidthPx(inner, preferences.capacity);
+            // The approved bottom-anchored Dock baseline.
+            gridParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            dockParams.gravity = Gravity.BOTTOM | Gravity.START;
+            dockParams.width = dockViewportWidth;
+            dockAdapter.setHorizontalViewportWidth(dockViewportWidth);
+            dockParams.rightMargin = 0;
+            // Keep the approved Dock geometry. Horizontal renders the full inventory
+            // in this Carousel; Classic keeps its Dock partition and separate Grid.
+            int dockTileWidth = DockGeometry.horizontalDockTileWidthPx(inner, preferences.capacity, density);
+            int dockTileHeight = DockGeometry.tileHeightPx(dockTileWidth);
+            int dockHeight = DockGeometry.horizontalDockHeightPx(dockTileHeight, density);
+            int dockSlotWidth = DockGeometry.horizontalDockSlotWidthPx(inner, preferences.capacity, density);
+            int dockCenterOffset = DockGeometry.horizontalCenterOffsetPx(
+                    inner, dockSlotWidth, Math.min(dockCount, preferences.capacity));
+            dockRecycler.setPadding(dockCenterOffset, dockRecycler.getPaddingTop(),
+                    dockCenterOffset, dockRecycler.getPaddingBottom());
+            dockRecycler.setHorizontalViewportClip(true, dockCenterOffset);
+
+            // Keep the content viewport and its clipping symmetric. Extra horizontal travel
+            // lives after the final item's decoration, so no card is resized or edge-clipped.
+            int carouselTailInset = DockGeometry.horizontalCarouselTailInsetPx(dockViewportWidth,
+                    dockSlotWidth, dockCount, preferences.capacity, dockCenterOffset);
+            if (tray.setHorizontalTailInsetPx(carouselTailInset)) {
+                dockRecycler.invalidateItemDecorations();
+            }
+            dockRecycler.setTranslationX(0f);
+
+            int dockBottomMargin = DockGeometry.horizontalDockBottomMarginPx(dockTileHeight, density);
+            dockParams.height = dockHeight;
+            dockParams.leftMargin = 0;
+            dockParams.topMargin = 0;
+            dockParams.bottomMargin = dockBottomMargin;
+
+            if (grid.getPaddingTop() != gridBasePaddingTop || grid.getPaddingBottom() != 0) {
+                grid.setPadding(grid.getPaddingLeft(), gridBasePaddingTop,
+                        grid.getPaddingRight(), 0);
+            }
+        } else {
             gridParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            gridParams.gravity = Gravity.TOP | Gravity.START;
-            int dockWidth = hasDock ? Math.round(202 * density) : 0;
-            gridParams.leftMargin = hasDock ? dockWidth + Math.round(12 * density) : 0;
-            gridParams.topMargin = 0;
-            gridParams.rightMargin = 0;
-            gridParams.bottomMargin = 0;
-            dockParams.width = dockWidth;
-            dockParams.height = ViewGroup.LayoutParams.MATCH_PARENT;
+            gridParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            dockParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            dockParams.height = 0;
             dockParams.leftMargin = 0;
             dockParams.topMargin = 0;
             dockParams.rightMargin = 0;
-            dockParams.bottomMargin = DockGeometry.safeBottomInsetPx(density);
-            if (grid.getPaddingTop() != 0 || grid.getPaddingBottom() != gridBasePaddingBottom) {
-                grid.setPadding(grid.getPaddingLeft(), 0, grid.getPaddingRight(), gridBasePaddingBottom);
-            }
-        } else {
-            gridParams.leftMargin = 0;
-            gridParams.topMargin = 0;
-            gridParams.rightMargin = 0;
+            dockParams.bottomMargin = 0;
             gridParams.bottomMargin = 0;
-            if (hasDock) {
-                // The Dock host, clock/header and both Home shelves share the 30dp horizontal safe frame.
-                // Do not extend the host or apply a second inset: its left and right edges must match.
-                int dockViewportWidth = gridWrap.getWidth();
-                int inner = DockGeometry.horizontalContentWidthPx(dockViewportWidth, density);
-                gridParams.width = DockGeometry.horizontalGridWidthPx(inner, preferences.capacity);
-                // Preserve the approved bottom-anchored Dock baseline at rest. When overflow
-                // is active, both RecyclerViews share the same bottom coordinate system so the
-                // Dock can slide upward while the first overflow row enters from below.
-                gridParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-                dockParams.gravity = Gravity.BOTTOM | Gravity.START;
-                dockParams.width = dockViewportWidth;
-                dockAdapter.setHorizontalViewportWidth(dockViewportWidth);
-                dockParams.rightMargin = 0;
-                // Keep the approved Dock geometry. Horizontal renders the full inventory
-                // in this Carousel; Classic keeps its Dock partition and separate Grid.
-                int gridTileWidth = DockGeometry.horizontalTileWidthPx(inner, preferences.capacity, density);
-                int dockTileWidth = DockGeometry.horizontalDockTileWidthPx(inner, preferences.capacity, density);
-                int dockTileHeight = DockGeometry.tileHeightPx(dockTileWidth);
-                int dockHeight = DockGeometry.horizontalDockHeightPx(dockTileHeight, density);
-                int dockSlotWidth = DockGeometry.horizontalDockSlotWidthPx(inner, preferences.capacity, density);
-                int dockCenterOffset = DockGeometry.horizontalCenterOffsetPx(
-                        inner, dockSlotWidth, Math.min(dockCount, preferences.capacity));
-                dockRecycler.setPadding(dockCenterOffset, dockRecycler.getPaddingTop(),
-                        dockCenterOffset, dockRecycler.getPaddingBottom());
-                dockRecycler.setHorizontalViewportClip(horizontalCarouselMode, dockCenterOffset);
-
-                // Keep the content viewport and its clipping symmetric. Extra horizontal travel
-                // lives after the final item's decoration, so no card is resized or edge-clipped.
-                int carouselTailInset = horizontalCarouselMode
-                        ? DockGeometry.horizontalCarouselTailInsetPx(dockViewportWidth, dockSlotWidth,
-                                dockCount, preferences.capacity, dockCenterOffset)
-                        : 0;
-                if (tray.setHorizontalTailInsetPx(carouselTailInset)) {
-                    dockRecycler.invalidateItemDecorations();
-                }
-                dockRecycler.setTranslationX(0f);
-
-                // The Dock's idle geometry is the pre-#115 approved bottom anchor. On expansion,
-                // reserve one measured Grid row below it and move the Dock upward by that exact
-                // pitch. The Grid's bottom edge lands at the original Dock host bottom.
-                int dockBottomMargin = DockGeometry.horizontalDockBottomMarginPx(dockTileHeight, density);
-                int gridViewportHeight = DockGeometry.horizontalGridViewportHeightPx(gridTileWidth,
-                        density, gridBasePaddingTop);
-                int rowGap = Math.round(8f * density);
-                dockParams.height = dockHeight;
-                dockParams.leftMargin = 0;
-                dockParams.topMargin = 0;
-                // Permanent idle anchor: the Dock's LayoutParams never change between states.
-                // The two-row transition is represented only by translationY.
-                dockParams.bottomMargin = dockBottomMargin;
-
-                gridParams.height = horizontalGridExpanded
-                        ? gridViewportHeight + (horizontalGridViewportRows - 1) * gridRowPitchPx()
-                        : ViewGroup.LayoutParams.MATCH_PARENT;
-                gridParams.topMargin = 0;
-                gridParams.bottomMargin = horizontalGridExpanded ? dockBottomMargin : 0;
-                if (grid.getPaddingTop() != gridBasePaddingTop || grid.getPaddingBottom() != 0) {
-                    grid.setPadding(grid.getPaddingLeft(), gridBasePaddingTop,
-                            grid.getPaddingRight(), 0);
-                }
-            } else {
-                gridParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
-                gridParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-                dockParams.width = ViewGroup.LayoutParams.MATCH_PARENT;
-                dockParams.height = 0;
-                dockParams.leftMargin = 0;
-                dockParams.topMargin = 0;
-                dockParams.rightMargin = 0;
-                dockParams.bottomMargin = 0;
-                gridParams.bottomMargin = 0;
-                if (grid.getPaddingTop() != gridBasePaddingTop || grid.getPaddingBottom() != gridBasePaddingBottom) {
-                    grid.setPadding(grid.getPaddingLeft(), gridBasePaddingTop,
-                            grid.getPaddingRight(), gridBasePaddingBottom);
-                }
+            if (grid.getPaddingTop() != gridBasePaddingTop || grid.getPaddingBottom() != gridBasePaddingBottom) {
+                grid.setPadding(grid.getPaddingLeft(), gridBasePaddingTop,
+                        grid.getPaddingRight(), gridBasePaddingBottom);
             }
         }
 
-        carouselGeometryWidth = horizontalCarouselMode ? gridWrap.getWidth() : 0;
+        carouselGeometryWidth = gridWrap.getWidth();
         carouselGeometryHeight = gridWrap.getHeight();
         carouselGeometryCapacity = preferences.capacity;
         carouselGeometryCount = dockCount;
@@ -4043,66 +3792,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         }
     }
 
-    /** Preserve original state while all Home header chrome is hidden during an expanded Grid frame. */
-    private void setThreeRowFrameChromeHidden(boolean hidden) {
-        if (hidden == horizontalThreeRowFrameActive) return;
-        horizontalThreeRowFrameActive = hidden;
-        if (hidden) {
-            threeRowHiddenViews.clear();
-            threeRowOriginalVisibility.clear();
-            threeRowOriginalAlphas.clear();
-            // Hide clock/date together with every header capsule from the first Grid reveal.
-            int[] ids = { R.id.heroShelf, R.id.islamicShelf, R.id.leftBlock, R.id.locationPill,
-                    R.id.weatherAirQuality, R.id.navPill, R.id.topButtons,
-                    R.id.nowPlayingCard, R.id.prayerTimes };
-            for (int id : ids) {
-                View view = findViewById(id);
-                if (view == null || view.getVisibility() != View.VISIBLE) continue;
-                threeRowHiddenViews.add(view);
-                threeRowOriginalVisibility.add(view.getVisibility());
-                threeRowOriginalAlphas.add(view.getAlpha());
-                view.animate().cancel();
-                view.setAlpha(0f);
-                view.setVisibility(View.INVISIBLE);
-            }
-        } else {
-            for (int i = 0; i < threeRowHiddenViews.size(); i++) {
-                View view = threeRowHiddenViews.get(i);
-                if (view == null) continue;
-                float alpha = threeRowOriginalAlphas.get(i);
-                view.animate().cancel();
-                view.setAlpha(0f);
-                view.setVisibility(threeRowOriginalVisibility.get(i));
-                view.animate().alpha(alpha)
-                        .setDuration(reducedMotion ? 100 : 180)
-                        .setInterpolator(new android.view.animation.DecelerateInterpolator())
-                        .start();
-            }
-            threeRowHiddenViews.clear();
-            threeRowOriginalVisibility.clear();
-            threeRowOriginalAlphas.clear();
-        }
-    }
-
-    /** Reassert hidden Home chrome after focus callbacks or other UI refreshes. */
-    private void reassertThreeRowChrome() {
-        if (!horizontalThreeRowFrameActive) return;
-        for (int i = 0; i < threeRowHiddenViews.size(); i++) {
-            View view = threeRowHiddenViews.get(i);
-            if (view == null) continue;
-            // Preserve dynamic GONE decisions (e.g. disabled weather or unavailable location)
-            // so restoring the expanded frame does not resurrect a control that was removed.
-            if (view.getVisibility() == View.GONE) {
-                threeRowOriginalVisibility.set(i, View.GONE);
-                threeRowOriginalAlphas.set(i, view.getAlpha());
-                continue;
-            }
-            view.animate().cancel();
-            view.setAlpha(0f);
-            if (view.getVisibility() != View.INVISIBLE) view.setVisibility(View.INVISIBLE);
-        }
-    }
-
     private void hideGlass() {
         glassShown = false;
     }
@@ -4195,9 +3884,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (recycler == null || pos < 0 || !canMove) return;
         RecyclerView.ViewHolder vh = recycler.findViewHolderForAdapterPosition(pos);
         if (vh == null) {
-            if (!inDock && classicHomeHostActive) recycler.scrollToPosition(pos);
-            else if (!inDock && !dockVertical && horizontalGridExpanded) alignHorizontalGridRowToGlass(pos);
-            else recycler.scrollToPosition(pos);
+            recycler.scrollToPosition(pos);
             startMoveWhenLaidOut(key, inDock, pos, 3);
             return;
         }
@@ -4217,7 +3904,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         }
         movingPos = pos;
         movingKey = key;
-        moveHandoffPending = false;
         movingDock = inDock;
         movingRecycler = recycler;
         hideShelfImmediately();
@@ -4268,11 +3954,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             if (classicHomeHostActive) refreshClassicMoveAdapters();
             else applyDockLayout();
         }
-        finishMoveState(false);
-        moveHandoffPending = false;
+        finishMoveState();
         if (classicSession) {
             restoreMoveFocus(key, restoreDockShelf);
-        } else if (restoreDockShelf && !horizontalThreeRowFrameActive && dockAdapter != null) {
+        } else if (restoreDockShelf && dockAdapter != null) {
             int position = dockAdapter.positionOf(key);
             if (position >= 0) showHero(position);
         }
@@ -4295,8 +3980,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             if (classicHomeHostActive) refreshClassicMoveAdapters();
             else applyDockLayout();
         }
-        finishMoveState(false);
-        moveHandoffPending = false;
+        finishMoveState();
         if (classicSession) restoreMoveFocus(key, restoreDockShelf);
     }
 
@@ -4304,7 +3988,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (key == null) return;
         int dockPosition = dockAdapter == null ? RecyclerView.NO_POSITION : dockAdapter.positionOf(key);
         if (dockPosition >= 0) {
-            if (!horizontalThreeRowFrameActive) showHero(dockPosition);
+            showHero(dockPosition);
             if (dockRecycler != null) dockRecycler.post(() -> focusDockTile(dockPosition));
             return;
         }
@@ -4312,19 +3996,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (gridPosition >= 0 && grid != null) grid.post(() -> focusTile(gridPosition));
     }
 
-    /** End the picked-up ViewHolder but retain the same Move Mode Glider through Dock/Grid handoff. */
-    private void finishMoveForHandoff() {
-        finishMoveState(true);
-    }
-
-    private void finishMoveState(boolean preserveMoveGlider) {
-        if (!preserveMoveGlider) cancelClassicMoveReflowAnimations();
-        if (movingPos < 0 && movingCard == null && movingRecycler == null && !moveHandoffPending) {
-            if (!preserveMoveGlider) {
-                moveSessionKey = null;
-                moveWaitRelease = false;
-                if (glider != null) glider.setMoveModeActive(false, isGlassEffectsEnabled());
-            }
+    private void finishMoveState() {
+        cancelClassicMoveReflowAnimations();
+        if (movingPos < 0 && movingCard == null && movingRecycler == null) {
+            moveSessionKey = null;
+            moveWaitRelease = false;
+            if (glider != null) glider.setMoveModeActive(false, isGlassEffectsEnabled());
             return;
         }
         if (wiggle != null) wiggle.cancel();
@@ -4338,54 +4015,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         movingCard = null;
         movingKey = null;
         movingPos = -1;
-        if (!preserveMoveGlider) {
-            glider.setMoveModeActive(false, isGlassEffectsEnabled());
-            moveSessionKey = null;
-            moveWaitRelease = false;
-        }
+        glider.setMoveModeActive(false, isGlassEffectsEnabled());
+        moveSessionKey = null;
+        moveWaitRelease = false;
         RecyclerView recycler = movingRecycler;
         movingRecycler = null;
         movingDock = false;
         if (recycler != null) recycler.setItemAnimator(null);
         releaseMoveFocus();
-    }
-
-    private void moveTileAcrossRegion(String key, boolean toDock, int dockPosition) {
-        if (key == null) return;
-        // Stop the source wiggle but keep the same Glider and Rim alive through the hand-off.
-        finishMoveForHandoff();
-        moveHandoffPending = true;
-        int liveDockPosition = !toDock && !dockVertical && dockAdapter != null
-                ? dockAdapter.positionOf(key) : dockPosition;
-        int liveGridPosition = !toDock && !dockVertical && adapter != null
-                ? DockLayoutModel.gridPositionForDock(liveDockPosition, false, COLUMNS,
-                        adapter.getItemCount() + 1)
-                : dockPosition;
-        boolean changed = toDock ? adapter.pinToDock(key, dockPosition)
-                : (!dockVertical
-                    ? adapter.unpinFromDockAtGridPosition(key, Math.max(0, liveGridPosition))
-                    : adapter.unpinFromDock(key));
-        if (!changed) {
-            // Dock full or nothing to change: Move Mode must survive, so pick the app up again where it was.
-            RecyclerView origin = toDock ? grid : dockRecycler;
-            if (origin != null) origin.post(() -> startMove(key, !toDock));
-            return;
-        }
-        dockAdapter.refresh();
-        applyDockLayout();
-        if (!toDock && !dockVertical && !horizontalGridExpanded) {
-            // The Grid is hidden at rest: open it through the normal transition, then pick the app up again.
-            final int generation = ++gridFocusRequestGeneration;
-            handler.postDelayed(() -> {
-                if (!moveHandoffPending || movingPos >= 0) return;
-                // A failed hand-off must roll back the preview instead of leaving a partial order saved.
-                finishMove();
-            }, 2500);
-            expandHorizontalDockForOverflow(Math.max(0, adapter.positionOf(key)), generation, key);
-            return;
-        }
-        RecyclerView target = toDock ? dockRecycler : grid;
-        target.post(() -> startMove(key, toDock));
     }
 
     private void restoreMovingTile(boolean inDock, String key, int position, View previousCard, int attemptsRemaining) {
@@ -4394,20 +4031,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (inDock && horizontalCarouselMode) alignHorizontalCarousel(position, false);
         RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(position);
         if (holder == null) {
-            if (!inDock && !classicHomeHostActive && !dockVertical && horizontalGridExpanded) {
-                // A moved app may have crossed the visible viewport. Bring its stable identity
-                // into layout; the Grid scroll listener moves the Dock by the exact same pixels.
-                alignHorizontalGridRowToGlass(position);
-            }
             if (attemptsRemaining > 0) {
                 recycler.postOnAnimation(() -> restoreMovingTile(inDock, key, position, previousCard, attemptsRemaining - 1));
-            } else if (!inDock && !classicHomeHostActive && !dockVertical && adapter != null && adapter.positionOf(key) >= 0) {
-                // Keep Move Mode alive while RecyclerView completes a delayed layout. Resolve
-                // the selected app again by stable identity; never drop the mode on a scroll miss.
-                int resolved = adapter.positionOf(key);
-                movingPos = resolved;
-                alignHorizontalGridRowToGlass(resolved);
-                recycler.postOnAnimation(() -> restoreMovingTile(false, key, resolved, previousCard, 8));
             } else {
                 finishMove();
             }
@@ -4648,9 +4273,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             View previousCard = movingCard;
             dockAdapter.refreshAfterMove();
             boolean nowInDock = dockAdapter.positionOf(movingKey) >= 0;
-            // The current Glass UI reveals its Grid on demand. When Classic Move Mode
-            // transfers a Dock app into the Grid, reveal that destination before restoring focus.
-            if (!nowInDock) horizontalGridExpanded = true;
             if (classicHomeHostActive) refreshClassicMoveAdapters();
             else applyDockLayout();
             int resolved = nowInDock ? dockAdapter.positionOf(movingKey) : adapter.positionOf(movingKey);
@@ -4667,128 +4289,32 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             return;
         }
 
-        if (movingDock) {
-            if (dockAdapter == null) {
-                finishMove();
-                return;
-            }
-            int currentPosition = dockAdapter.positionOf(movingKey);
-            if (currentPosition < 0) {
-                finishMove();
-                return;
-            }
-            movingPos = currentPosition;
-
-            if (horizontalCarouselMode) {
-                if (keyCode != KeyEvent.KEYCODE_DPAD_LEFT && keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return;
-                int target = keyCode == KeyEvent.KEYCODE_DPAD_LEFT
-                        ? currentPosition - 1 : currentPosition + 1;
-                if (target < 0 || target > dockAdapter.lastMovable()) {
-                    SoundEffects.playNav();
-                    return;
-                }
-                Map<String, Rect> previousRects = captureClassicMoveCardRects();
-                if (!dockAdapter.move(currentPosition, target)) return;
-                SoundEffects.playNav();
-                int resolved = dockAdapter.positionOf(movingKey);
-                if (resolved < 0) { finishMove(); return; }
-                movingPos = resolved;
-                final String key = movingKey;
-                final View previousCard = movingCard;
-                animateClassicMoveReflow(previousRects,
-                        () -> restoreMovingTile(true, key, resolved, previousCard, 3));
-                return;
-            }
-
-            if (dockVertical && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                moveTileAcrossRegion(movingKey, false, 0);
-                return;
-            }
-            if (!dockVertical && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                // Pass the live Dock slot, not a precomputed Grid index. The transfer resolves
-                // the stable key again immediately before insertion so lateral Dock moves
-                // always determine the destination column.
-                moveTileAcrossRegion(movingKey, false, currentPosition);
-                return;
-            }
-            if (!dockVertical && keyCode == KeyEvent.KEYCODE_DPAD_UP) return; // row one is the top edge
-
-            int last = dockAdapter.lastMovable();
-            int targetPosition = currentPosition;
-            if (dockVertical) {
-                if (keyCode == KeyEvent.KEYCODE_DPAD_UP && currentPosition > 0) targetPosition = currentPosition - 1;
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && currentPosition < last) targetPosition = currentPosition + 1;
-            } else {
-                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && currentPosition > 0) targetPosition = currentPosition - 1;
-                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && currentPosition < last) targetPosition = currentPosition + 1;
-            }
-            if (targetPosition == currentPosition || !dockAdapter.move(currentPosition, targetPosition)) return;
-
-            int resolvedPosition = dockAdapter.positionOf(movingKey);
-            if (resolvedPosition < 0) {
-                finishMove();
-                return;
-            }
-            movingPos = resolvedPosition;
-            View previousCard = movingCard;
-            restoreMovingTile(true, movingKey, resolvedPosition, previousCard, 3);
-            return;
-        }
-
-        if (adapter == null) {
-            finishMove();
-            return;
-        }
-        int currentPosition = adapter.positionOf(movingKey);
+        // The carousel holds every app in one row: only LEFT and RIGHT can move one.
+        int currentPosition = !movingDock || dockAdapter == null ? -1 : dockAdapter.positionOf(movingKey);
         if (currentPosition < 0) {
             finishMove();
             return;
         }
         movingPos = currentPosition;
-
-        if (!dockVertical && keyCode == KeyEvent.KEYCODE_DPAD_UP && movingPos < COLUMNS) {
-            // UP from the first Grid row hands the app to Dock row one (mirror of Dock DOWN);
-            // when the Dock is full or nothing would remain in the Grid, it stays a hard boundary.
-            // It never ends Move Mode and never moves focus to the Home header.
-            if (adapter.getItemCount() > 1 && dockAdapter != null) {
-                moveTileAcrossRegion(movingKey, true,
-                        Math.min(dockAdapter.getItemCount(), currentPosition % COLUMNS));
-            }
+        if (keyCode != KeyEvent.KEYCODE_DPAD_LEFT && keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return;
+        int target = keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? currentPosition - 1 : currentPosition + 1;
+        if (target < 0 || target > dockAdapter.lastMovable()) {
+            SoundEffects.playNav();
             return;
         }
-        if (dockVertical && keyCode == KeyEvent.KEYCODE_DPAD_LEFT && currentPosition % COLUMNS == 0) {
-            int targetDockPosition = Math.min(dockAdapter.getItemCount(), currentPosition / COLUMNS);
-            moveTileAcrossRegion(movingKey, true, targetDockPosition);
-            return;
-        }
-
-        // Resolve every direction from the selected app's CURRENT position. Vertical neighbors
-        // preserve the column reached by the latest LEFT/RIGHT move instead of returning to
-        // the column where Move Mode originally started.
-        int direction;
-        switch (keyCode) {
-            case KeyEvent.KEYCODE_DPAD_LEFT: direction = -1; break;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: direction = 1; break;
-            case KeyEvent.KEYCODE_DPAD_UP: direction = -2; break;
-            case KeyEvent.KEYCODE_DPAD_DOWN: direction = 2; break;
-            default: return;
-        }
-        int last = adapter.lastMovable();
-        int targetPosition = DockLayoutModel.gridNeighborPosition(
-                currentPosition, direction, COLUMNS, last + 1);
-        if (targetPosition < 0 || targetPosition == currentPosition
-                || !adapter.move(currentPosition, targetPosition)) return;
-
-        // Re-resolve by stable key after the inventory order is committed. Never assume
-        // the old adapter slot still belongs to the picked-up app after the rebind.
-        int resolvedPosition = adapter.positionOf(movingKey);
-        if (resolvedPosition < 0) {
+        Map<String, Rect> previousRects = captureClassicMoveCardRects();
+        if (!dockAdapter.move(currentPosition, target)) return;
+        SoundEffects.playNav();
+        int resolved = dockAdapter.positionOf(movingKey);
+        if (resolved < 0) {
             finishMove();
             return;
         }
-        movingPos = resolvedPosition;
-        View previousCard = movingCard;
-        restoreMovingTile(false, movingKey, resolvedPosition, previousCard, 8);
+        movingPos = resolved;
+        final String key = movingKey;
+        final View previousCard = movingCard;
+        animateClassicMoveReflow(previousRects,
+                () -> restoreMovingTile(true, key, resolved, previousCard, 3));
     }
 
     @Override
@@ -4822,15 +4348,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                     if (openPopup != null) openPopup.dismiss();
                     showInputs();
                 }
-            }
-            return true;
-        }
-        // Capture one semantic intent during collapse. Never replay synthetic KeyEvents through
-        // Android focus search: one physical press must produce at most one navigation action.
-        if (horizontalDockCollapseInProgress
-                && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN)) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-                pendingDockCollapseDirection = code;
             }
             return true;
         }
@@ -4898,22 +4415,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             }
             return true;
         }
-        if (moveHandoffPending && movingPos < 0 && (code == KeyEvent.KEYCODE_DPAD_UP
-                || code == KeyEvent.KEYCODE_DPAD_DOWN || code == KeyEvent.KEYCODE_DPAD_LEFT
-                || code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_CENTER
-                || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
-                || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE)) {
-            if (adapter != null && adapter.isMoveTransactionActive()
-                    && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
-                    || code == KeyEvent.KEYCODE_NUMPAD_ENTER) && event.getAction() == KeyEvent.ACTION_UP) {
-                finishMoveFromUser(true);
-            } else if (adapter != null && adapter.isMoveTransactionActive()
-                    && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE)
-                    && event.getAction() == KeyEvent.ACTION_UP) {
-                finishMoveFromUser(false);
-            }
-            return true; // Keep DPAD inside the hand-off; OK saves and BACK cancels the preview.
-        }
         if (movingPos < 0) {
             if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) {
                 if (event.getAction() == KeyEvent.ACTION_UP) {
@@ -4977,9 +4478,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     @Override
     public boolean onTileVerticalKey(int position, int keyCode) {
-        // Activity dispatch owns input capture while collapse is active. Adapter callbacks
-        // are consumed defensively and must not enqueue a duplicate intent.
-        if (horizontalDockCollapseInProgress) return true;
         int count = adapter == null ? 0 : adapter.getItemCount();
         if (count <= 0) return true;
 
@@ -5004,90 +4502,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             }
             return true;
         }
-        // During a measured row transition, the pending destination is the logical cursor.
-        // Every direction is resolved from it so a quick LEFT/RIGHT cannot be answered by
-        // Android's geometric focus search against a RecyclerView that is still scrolling.
-        int basePosition = !dockVertical && horizontalGridTransitionRunning
-                && pendingHorizontalGridPosition >= 0
-                ? pendingHorizontalGridPosition : position;
-
-        if (!dockVertical && dockAdapter != null && dockAdapter.getItemCount() > 0
-                && keyCode == KeyEvent.KEYCODE_DPAD_UP && basePosition < COLUMNS) {
-            // The overflow Grid sits directly below the horizontal Dock.
-            cancelHorizontalGridRowTransition();
-            int dockTarget = Math.min(basePosition % COLUMNS, dockAdapter.getItemCount() - 1);
-            if (horizontalGridViewportRows >= 2 && !movingActive()) {
-                // In the latched three-row frame, UP from Grid row two returns to the raised Dock.
-                focusRaisedDockTile(dockTarget);
-                return true;
-            }
-            // Collapse the expanded frame to its initial anchor and retain focus on Dock row one.
-            // Do not send focus to Beranda or another Home header control.
-            collapseHorizontalOverflowToDock(dockTarget);
-            return true;
-        }
-
-        int direction;
-        switch (keyCode) {
-            case KeyEvent.KEYCODE_DPAD_LEFT: direction = -1; break;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: direction = 1; break;
-            case KeyEvent.KEYCODE_DPAD_UP: direction = -2; break;
-            case KeyEvent.KEYCODE_DPAD_DOWN: direction = 2; break;
-            default: return false;
-        }
-
-        int target = DockLayoutModel.gridNeighborPosition(basePosition, direction, COLUMNS, count);
-        if (target < 0) {
-            if (dockVertical && direction == -2 && position < COLUMNS) {
-                if (btnHome != null && btnHome.isShown() && btnHome.requestFocus()) return true;
-                return focusTopBarFallback();
-            }
-            // Grid edges are hard boundaries: never let Android's focus search wrap into
-            // another row or an unrelated header control.
-            return true;
-        }
-
-        if (!dockVertical && dockAdapter != null && dockAdapter.getItemCount() > 0) {
-            // Queue every direction through the same transition coordinator. If an animation
-            // is active, this replaces its logical destination; the settle pass commits only
-            // the latest target and resolves it again by stable app identity.
-            requestHorizontalGridRow(target);
-        } else {
-            focusTile(target);
-        }
-        return true;
+        return false; // The Grid is out of sight in the carousel.
     }
-
-    /** The tile {@link #focusWhenSettled} focuses once the grid stops scrolling to it. */
-    private int pendingFocus;
-    private final RecyclerView.OnScrollListener focusWhenSettled = new RecyclerView.OnScrollListener() {
-        @Override
-        public void onScrollStateChanged(@NonNull RecyclerView rv, int newState) {
-            if (newState != RecyclerView.SCROLL_STATE_IDLE) return;
-            rv.removeOnScrollListener(this);
-            if (adapter == null) return;
-            if (adapter.getItemCount() == 0) {
-                focusTile(0);
-                return;
-            }
-            int targetPosition = NavigationState.resolveHomePosition(-1, pendingFocus, adapter.getItemCount());
-            RecyclerView.ViewHolder h = rv.findViewHolderForAdapterPosition(targetPosition);
-            View target = h != null ? h.itemView.findViewById(R.id.card) : null;
-            if (target != null && target.isShown() && target.isFocusable() && target.requestFocus()) return;
-            rv.post(() -> focusTile(targetPosition));
-        }
-    };
 
     private boolean focusTopBarFallback() {
         // A started Move Mode or an open app frame must never lose focus to the Home header.
         if (movingPos >= 0 && movingCard != null && movingCard.isShown()) {
             movingCard.requestFocus();
-            return true;
-        }
-        if (horizontalDockCollapseInProgress) return true;
-        if (!classicHomeHostActive && !dockVertical && horizontalGridExpanded) {
-            collapseHorizontalOverflowToDock(Math.max(0, dockAdapter == null ? 0
-                    : dockAdapter.positionOf(lastDockFocusedKey)));
             return true;
         }
         if (btnHome != null && btnHome.isShown() && btnHome.isFocusable() && btnHome.requestFocus()) {
@@ -5115,9 +4536,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             focusTile(gridPosition);
             return;
         }
-        if (!dockVertical && dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
+        if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
         else if (adapter != null && adapter.getItemCount() > 0) focusTile(0);
-        else if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
         else focusTopBarFallback();
     }
 
@@ -5137,59 +4557,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         focusDockTile(position >= 0 ? position : 0);
     }
 
-    private boolean movingActive() {
-        return movingPos >= 0;
-    }
-
-    /** Focus a raised Dock card without collapsing the latched frame. */
-    private void focusRaisedDockTile(int position) {
-        if (dockAdapter == null || dockRecycler == null || dockAdapter.getItemCount() == 0) return;
-        int target = NavigationState.resolveHomePosition(-1, position, dockAdapter.getItemCount());
-        String key = dockAdapter.keyAt(target);
-        if (key == null) return;
-        final int requestGeneration = ++gridFocusRequestGeneration;
-        focusRaisedDockTileWhenLaidOut(key, target, requestGeneration, 8);
-    }
-
-    /** Resolve the Dock destination by stable identity and retry until it truly owns focus. */
-    private void focusRaisedDockTileWhenLaidOut(String key, int fallbackPosition,
-                                                 int requestGeneration, int attemptsRemaining) {
-        if (requestGeneration != gridFocusRequestGeneration || !horizontalGridExpanded
-                || horizontalGridViewportRows < 2 || dockAdapter == null || dockRecycler == null) return;
-        int target = dockAdapter.positionOf(key);
-        if (target < 0) {
-            target = NavigationState.resolveHomePosition(-1, fallbackPosition, dockAdapter.getItemCount());
-        }
-        if (target < 0 || target >= dockAdapter.getItemCount()) return;
-        RecyclerView.ViewHolder holder = dockRecycler.findViewHolderForAdapterPosition(target);
-        View card = holder == null ? null : holder.itemView.findViewById(R.id.card);
-        if (card != null && card.isShown() && card.isFocusable()) {
-            if (card.isFocused()) {
-                onDockTileFocused(dockAdapter.keyAt(target), card);
-                return;
-            }
-            if (card.requestFocus() && card.isFocused()) return;
-        }
-        if (attemptsRemaining > 0) {
-            final int retryTarget = target;
-            dockRecycler.scrollToPosition(retryTarget);
-            dockRecycler.postOnAnimation(() -> focusRaisedDockTileWhenLaidOut(
-                    key, retryTarget, requestGeneration, attemptsRemaining - 1));
-        }
-        // On exhaustion, deliberately keep the frame open. Do not route focus to the header
-        // or invoke focusDockTile(), which would collapse the frame as a side effect.
-    }
-
     private void focusDockTile(int position) {
-        // The collapse animator owns the focus hand-off until its end callback commits idle geometry.
-        // Do not let a repeated UP (or a stale focus request) steal focus and invalidate that callback.
-        if (horizontalDockCollapseInProgress) return;
         if (dockAdapter == null || dockRecycler == null || dockAdapter.getItemCount() == 0) {
             focusTile(0);
-            return;
-        }
-        if (!classicHomeHostActive && !dockVertical && horizontalGridExpanded && !horizontalDockCollapseInProgress) {
-            collapseHorizontalOverflowToDock(position);
             return;
         }
         final int requestGeneration = ++gridFocusRequestGeneration;
@@ -5225,13 +4595,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             focusTopBarFallback();
             return;
         }
-        if (horizontalCarouselMode) {
-            alignHorizontalCarousel(targetPosition, true);
-            focusDockTileWhenLaidOut(targetPosition, 20, requestGeneration);
-        } else {
-            dockRecycler.scrollToPosition(targetPosition);
-            focusDockTileWhenLaidOut(targetPosition, 3, requestGeneration);
-        }
+        alignHorizontalCarousel(targetPosition, true);
+        focusDockTileWhenLaidOut(targetPosition, 20, requestGeneration);
     }
 
     /** Current pixel offset from the first carousel slot, including a partially visible child. */
@@ -5347,816 +4712,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         }
     }
 
-    /** Expand as one physical vertical transition: Dock rises, overflow row enters from below. */
-    private void expandHorizontalDockForOverflow(int targetPosition, int requestGeneration) {
-        expandHorizontalDockForOverflow(targetPosition, requestGeneration, null);
-    }
-
-    /** Re-pick the app in Move Mode after the hidden Grid has been expanded and laid out. */
-    private void expandHorizontalDockForOverflow(int targetPosition, int requestGeneration, String moveKey) {
-        if (grid == null || dockRecycler == null || horizontalGridExpanded
-                || horizontalDockExpansionInProgress) return;
-        horizontalDockExpansionInProgress = true;
-        cancelHorizontalGridRowTransition();
-        int gridTileWidth = DockGeometry.horizontalTileWidthPx(
-                DockGeometry.horizontalContentWidthPx(gridWrap.getWidth(), density),
-                DockPreferences.load(this).capacity, density);
-        int pitch = DockGeometry.horizontalGridViewportHeightPx(
-                gridTileWidth, density, gridBasePaddingTop) + Math.round(8f * density);
-        // Seed the offsets before applying expanded anchors, preventing a one-frame jump
-        // in which the Dock appears already raised and the overflow row flashes in place.
-        dockRecycler.setTranslationY(0f);
-        grid.setTranslationY(pitch);
-        // Keep the Grid fully opaque during the row transition; do not cross-fade the
-        // content plane or make the Dock glass appear to change material.
-        horizontalGridViewportRows = 1;
-        horizontalGridExpanded = true;
-        // The header must clear as soon as row two starts entering, not only when row three joins.
-        setThreeRowFrameChromeHidden(true);
-        applyDockLayout();
-        grid.setVisibility(View.VISIBLE);
-        grid.requestLayout();
-        grid.post(() -> {
-            if (requestGeneration != gridFocusRequestGeneration || !horizontalGridExpanded) return;
-            // Keep focus on the source Dock tile during the reveal. The destination Grid tile
-            // takes focus only after it reaches its final row, so the Glider travels DOWN from
-            // row one into row two instead of appearing at the entering row's off-screen origin.
-            animateHorizontalDockTransition(pitch, true, () -> {
-                if (requestGeneration != gridFocusRequestGeneration) return;
-                grid.setTranslationY(0f);
-                dockRecycler.setTranslationY(-pitch);
-                grid.setAlpha(1f);
-                horizontalDockExpansionInProgress = false;
-                horizontalGridScrollPixels = 0;
-                horizontalGridScrollBaselinePixels = 0;
-                dockRecycler.setAlpha(1f);
-                if (moveKey != null) {
-                    int resolvedMovePosition = adapter == null ? RecyclerView.NO_POSITION : adapter.positionOf(moveKey);
-                    if (resolvedMovePosition >= 0) startMoveWhenLaidOut(moveKey, false, resolvedMovePosition, 8);
-                    else moveHandoffPending = false;
-                } else {
-                    focusTile(targetPosition);
-                }
-            });
-        });
-    }
-
-    /** Return to the exact idle Dock anchor; focus moves only after both rows finish sliding. */
-    /**
-     * Collapse the overflow row only after the destination Dock card owns Android focus.
-     * The old order hid the focused Grid first and tried to recover Dock focus afterwards;
-     * on TV RecyclerView timing this could leave the Activity with no focused tile.
-     */
-    /** Collapse the expanded horizontal Grid and return normal navigation to the Home header. */
-    private void collapseHorizontalOverflowToHomeHeader(int dockPosition) {
-        collapseHorizontalOverflowToDock(dockPosition);
-        // Set after the collapse request because collapseHorizontalOverflowToDock initializes
-        // the pending direction before acquiring Dock focus and starting its animation.
-        pendingDockCollapseDirection = KeyEvent.KEYCODE_DPAD_UP;
-    }
-
-    private void collapseHorizontalOverflowToDock(int dockPosition) {
-        if (grid == null || dockRecycler == null || !horizontalGridExpanded
-                || horizontalDockCollapseInProgress) return;
-        horizontalDockCollapseInProgress = true;
-        pendingDockCollapseDirection = -1;
-        final int transition = ++horizontalDockTransitionGeneration;
-        prepareDockFocusBeforeCollapse(dockPosition, transition, 12);
-    }
-
-    /**
-     * Acquire focus while both rows are still attached and visible. A failed acquisition aborts
-     * the collapse and leaves the expanded Grid intact; it must never fall through to the header.
-     */
-    private void prepareDockFocusBeforeCollapse(int dockPosition, int transition, int attemptsRemaining) {
-        if (transition != horizontalDockTransitionGeneration || !horizontalDockCollapseInProgress
-                || !horizontalGridExpanded || dockRecycler == null || dockAdapter == null) return;
-        if (dockAdapter.getItemCount() <= 0) {
-            abortHorizontalDockCollapse("Dock adapter is empty");
-            return;
-        }
-        int target = NavigationState.resolveHomePosition(-1, dockPosition, dockAdapter.getItemCount());
-        RecyclerView.ViewHolder holder = dockRecycler.findViewHolderForAdapterPosition(target);
-        View card = holder != null ? holder.itemView.findViewById(R.id.card) : null;
-        if (card != null && card.isShown() && card.isFocusable()) {
-            boolean acquired = card.isFocused() || card.requestFocus();
-            if (acquired && card.isFocused()) {
-                // onDockTileFocused() is synchronous and increments gridFocusRequestGeneration.
-                // Capture the generation only after that authoritative callback has completed.
-                startHorizontalDockCollapse(target, transition, gridFocusRequestGeneration);
-                return;
-            }
-        } else {
-            dockRecycler.scrollToPosition(target);
-        }
-        if (attemptsRemaining > 0) {
-            dockRecycler.postOnAnimation(() -> prepareDockFocusBeforeCollapse(
-                    target, transition, attemptsRemaining - 1));
-            return;
-        }
-        abortHorizontalDockCollapse("Dock destination did not acquire focus; target=" + target);
-    }
-
-    private void startHorizontalDockCollapse(int dockPosition, int transition, int focusGeneration) {
-        if (transition != horizontalDockTransitionGeneration || !horizontalDockCollapseInProgress
-                || focusGeneration != gridFocusRequestGeneration || grid == null || dockRecycler == null) {
-            abortHorizontalDockCollapse("Focus/transition generation changed before collapse");
-            return;
-        }
-        int gridTileWidth = DockGeometry.horizontalTileWidthPx(
-                DockGeometry.horizontalContentWidthPx(gridWrap.getWidth(), density),
-                DockPreferences.load(this).capacity, density);
-        final int pitch = DockGeometry.horizontalGridViewportHeightPx(
-                gridTileWidth, density, gridBasePaddingTop) + Math.round(8f * density);
-        android.animation.ValueAnimator viewportRunning = horizontalGridViewportAnimator;
-        if (viewportRunning != null) viewportRunning.cancel();
-        android.animation.ValueAnimator previous = horizontalDockTransitionAnimator;
-        if (previous != null) previous.cancel();
-        // Collapse the WHOLE frame (Dock + every visible Grid row) from wherever it currently is.
-        final float dockStart = dockRaisedTranslationY();
-        final float dockStartAlpha = dockRecycler.getAlpha();
-        final float gridDrop = pitch + (horizontalGridViewportRows - 1) * gridRowPitchPx();
-        final android.animation.ValueAnimator animator =
-                android.animation.ValueAnimator.ofFloat(0f, 1f);
-        horizontalDockTransitionAnimator = animator;
-        animator.setDuration(reducedMotion ? 140 : 260);
-        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        animator.addUpdateListener(value -> {
-            if (transition != horizontalDockTransitionGeneration) return;
-            float progress = (Float) value.getAnimatedValue();
-            dockRecycler.setTranslationY(dockStart * (1f - progress));
-            dockRecycler.setAlpha(dockStartAlpha + (1f - dockStartAlpha) * progress);
-            grid.setTranslationY(gridDrop * progress);
-            syncFocusedDockGlider();
-        });
-        animator.addListener(new android.animation.AnimatorListenerAdapter() {
-            private boolean cancelled;
-
-            @Override public void onAnimationCancel(android.animation.Animator animation) {
-                cancelled = true;
-                if (transition == horizontalDockTransitionGeneration) {
-                    // Keep the expanded scene coherent. Dock already owns focus, so no focus
-                    // restoration or header fallback is necessary.
-                    dockRecycler.setTranslationY(dockRaisedTranslationY());
-                    syncDockFrameAlpha();
-                    grid.setTranslationY(0f);
-                    horizontalDockCollapseInProgress = false;
-                    pendingDockCollapseDirection = -1;
-                }
-            }
-
-            @Override public void onAnimationEnd(android.animation.Animator animation) {
-                if (horizontalDockTransitionAnimator == animator) horizontalDockTransitionAnimator = null;
-                if (cancelled || transition != horizontalDockTransitionGeneration) return;
-                if (focusGeneration != gridFocusRequestGeneration) {
-                    abortHorizontalDockCollapse("Focus generation changed during collapse");
-                    return;
-                }
-                // Dock already owns focus. Only now remove the overflow row from the view tree.
-                horizontalGridExpanded = false;
-                horizontalGridScrollPixels = 0;
-                horizontalGridScrollBaselinePixels = 0;
-                horizontalGridViewportRows = 1;
-                setThreeRowFrameChromeHidden(false);
-                grid.stopScroll();
-                grid.scrollToPosition(0);
-                grid.setAlpha(1f);
-                grid.setVisibility(View.GONE);
-                dockRecycler.setTranslationY(0f);
-                dockRecycler.setAlpha(1f);
-                grid.setTranslationY(0f);
-                applyDockLayout();
-                horizontalDockCollapseInProgress = false;
-                dispatchPendingDockCollapseDirection(dockPosition);
-                // Dock already owned focus, so no new focus callback is guaranteed here.
-                // Restore the Home shelves as part of this UP completion, not on a later key.
-                if (!horizontalGridExpanded) revealHomeChromeAfterDockCollapse(dockPosition);
-                Runnable deferredQuickSettings = pendingQuickSettingsOpen;
-                pendingQuickSettingsOpen = null;
-                if (deferredQuickSettings != null) {
-                    // Run after the idle Dock layout has been committed and the Home chrome restored.
-                    dockRecycler.post(deferredQuickSettings);
-                }
-            }
-        });
-        animator.start();
-    }
-
-    /** Rebuilds the Home shelves immediately after the raised Dock frame returns to idle. */
-    private void revealHomeChromeAfterDockCollapse(int dockPosition) {
-        if (dockAdapter == null || dockAdapter.getItemCount() == 0) return;
-        int position = Math.max(0, Math.min(dockPosition, dockAdapter.getItemCount() - 1));
-        showHero(position);
-        if (heroShelf != null && heroShelf.getVisibility() == View.VISIBLE) {
-            heroShelf.animate().cancel();
-            heroShelf.setTranslationX(0f);
-            heroShelf.setAlpha(1f);
-        }
-        if (islamicShelf != null && islamicShelf.getVisibility() == View.VISIBLE) {
-            islamicShelf.animate().cancel();
-            islamicShelf.setAlpha(1f);
-        }
-    }
-
-    private void abortHorizontalDockCollapse(String reason) {
-        android.util.Log.e("TvHome", "Horizontal Dock collapse aborted safely: " + reason);
-        horizontalDockCollapseInProgress = false;
-        pendingDockCollapseDirection = -1;
-        if (pendingQuickSettingsOpen != null) {
-            android.util.Log.e("TvHome.QuickSettings",
-                    "Deferred popup cancelled because the Dock could not complete its safe collapse");
-            pendingQuickSettingsOpen = null;
-        }
-        if (horizontalGridExpanded) {
-            if (dockRecycler != null) {
-                dockRecycler.setTranslationY(dockRaisedTranslationY());
-                syncDockFrameAlpha();
-            }
-            if (grid != null) {
-                grid.setTranslationY(0f);
-                grid.setVisibility(View.VISIBLE);
-            }
-        }
-    }
-
-    private int getHorizontalDockPitch() {
-        int gridTileWidth = DockGeometry.horizontalTileWidthPx(
-                DockGeometry.horizontalContentWidthPx(gridWrap.getWidth(), density),
-                DockPreferences.load(this).capacity, density);
-        return DockGeometry.horizontalGridViewportHeightPx(
-                gridTileWidth, density, gridBasePaddingTop) + Math.round(8f * density);
-    }
-
-    /** Apply one captured direction through the launcher's semantic navigation contract. */
-    private void dispatchPendingDockCollapseDirection(int dockPosition) {
-        int direction = pendingDockCollapseDirection;
-        pendingDockCollapseDirection = -1;
-        if (direction == KeyEvent.KEYCODE_DPAD_DOWN && adapter != null && adapter.getItemCount() > 0) {
-            int target = DockLayoutModel.gridPositionForDock(
-                    dockPosition, false, COLUMNS, adapter.getItemCount());
-            if (target >= 0) focusTile(target);
-        } else if (direction == KeyEvent.KEYCODE_DPAD_UP) {
-            focusTopBarFallback();
-        }
-    }
-
-    /** Rolling window: keep the focused row at the bottom of a three-row Grid frame. */
-    private static int gridWindowStartRow(int targetRow) {
-        return Math.max(0, targetRow - 1);
-    }
-
-    /** The third overall row is the second Grid row plus the Dock above it. */
-    private static int gridViewportRowsFor(int targetRow) {
-        // Grid row index 1 is the third overall app row (Dock + Grid rows 0 and 1).
-        return targetRow >= 1 ? 2 : 1;
-    }
-
-    /** Measured decorated pitch between two Grid rows; falls back to the computed item height. */
-    private int gridRowPitchPx() {
-        if (grid != null && grid.getLayoutManager() != null && grid.getChildCount() > 0) {
-            Rect bounds = new Rect();
-            grid.getLayoutManager().getDecoratedBoundsWithMargins(grid.getChildAt(0), bounds);
-            if (bounds.height() > 0) cachedGridRowPitchPx = bounds.height();
-        }
-        if (cachedGridRowPitchPx > 0) return cachedGridRowPitchPx;
-        int tileWidth = DockGeometry.horizontalTileWidthPx(
-                DockGeometry.horizontalContentWidthPx(gridWrap.getWidth(), density),
-                DockPreferences.load(this).capacity, density);
-        return DockGeometry.itemHeightPx(DockGeometry.tileHeightPx(tileWidth), density);
-    }
-
-    /** Real Grid scroll offset in pixels, measured from the laid-out first visible row. */
-    private int measuredGridScrollPixels(int fallback) {
-        return Math.max(0, measuredGridAbsoluteScrollPixels(fallback) - horizontalGridScrollBaselinePixels);
-    }
-
-    /** Absolute offset from Grid row one, independent of the current rolling-window baseline. */
-    private int measuredGridAbsoluteScrollPixels(int fallback) {
-        if (grid == null || !(grid.getLayoutManager() instanceof GridLayoutManager)
-                || grid.getChildCount() == 0) return Math.max(0, fallback);
-        GridLayoutManager manager = (GridLayoutManager) grid.getLayoutManager();
-        int first = manager.findFirstVisibleItemPosition();
-        if (first == RecyclerView.NO_POSITION) return Math.max(0, fallback);
-        View firstView = manager.findViewByPosition(first);
-        if (firstView == null) return Math.max(0, fallback);
-        Rect bounds = new Rect();
-        manager.getDecoratedBoundsWithMargins(firstView, bounds);
-        int rowPitch = gridRowPitchPx();
-        return Math.max(0, (first / COLUMNS) * rowPitch + (grid.getPaddingTop() - bounds.top));
-    }
-
-    /** Dock offset that keeps it directly above the first row of the current frame. */
-    private float dockRaisedTranslationY() {
-        return -(getHorizontalDockPitch()
-                + (horizontalGridViewportRows - 1) * gridRowPitchPx()
-                + horizontalGridScrollPixels);
-    }
-
-    /** The Dock leaves the frame once the rolling window moves past it: fade it with the scroll. */
-    private void syncDockFrameAlpha() {
-        if (dockRecycler == null) return;
-        int rp = Math.max(1, gridRowPitchPx());
-        float alpha = horizontalGridExpanded && horizontalGridScrollPixels > 0
-                ? Math.max(0f, 1f - horizontalGridScrollPixels / (float) rp) : 1f;
-        dockRecycler.setAlpha(alpha);
-    }
-
-    /** Instant frame resize used by focus restoration and Move Mode (no animation, no jump of the Dock). */
-    private void setGridViewportRowsImmediate(int rows) {
-        if (dockVertical || !horizontalGridExpanded || horizontalDockCollapseInProgress
-                || rows == horizontalGridViewportRows) return;
-        android.animation.ValueAnimator running = horizontalGridViewportAnimator;
-        if (running != null) running.cancel();
-        horizontalGridViewportRows = rows;
-        applyDockLayout();
-        grid.setTranslationY(0f);
-        dockRecycler.setTranslationY(dockRaisedTranslationY());
-        syncDockFrameAlpha();
-        setThreeRowFrameChromeHidden(horizontalGridExpanded);
-    }
-
-    /**
-     * Grow (row three joins) or shrink (back to row two) the frame as one motion: the Dock and row two
-     * rise/fall together while the new row enters from / leaves below. Final geometry is always committed,
-     * even if a newer key press cancels the animation; the continuation runs only when not cancelled.
-     */
-    private void animateGridViewportRows(boolean grow, Runnable onDone) {
-        if (grid == null || dockRecycler == null || !horizontalGridExpanded || dockVertical
-                || (grow && horizontalGridViewportRows >= 2) || (!grow && horizontalGridViewportRows < 2)) {
-            if (onDone != null) onDone.run();
-            return;
-        }
-        android.animation.ValueAnimator previous = horizontalGridViewportAnimator;
-        if (previous != null) previous.cancel();
-        final int rp = gridRowPitchPx();
-        final int pitch = getHorizontalDockPitch();
-        final int scroll = horizontalGridScrollPixels;
-        // Hide Home chrome before the taller frame starts growing. When shrinking, keep it
-        // hidden for the entire animation; restoring it here exposes the header behind a frame
-        // that is still visibly three rows tall.
-        if (grow) setThreeRowFrameChromeHidden(true);
-        if (grow) {
-            // Rebase the measured scroll at the first row of the new rolling two-row window.
-            horizontalGridScrollBaselinePixels = measuredGridAbsoluteScrollPixels(horizontalGridScrollPixels);
-            horizontalGridScrollPixels = 0;
-            dockRecycler.setAlpha(1f);
-            horizontalGridViewportRows = 2;
-            applyDockLayout();
-            // The taller viewport grows upward; keep the existing row in its old slot until motion starts.
-            grid.setTranslationY(rp);
-            dockRecycler.setTranslationY(-(pitch + scroll));
-        }
-        final android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
-        horizontalGridViewportAnimator = animator;
-        animator.setDuration(reducedMotion ? 140 : 240);
-        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        animator.addUpdateListener(value -> {
-            float p = (Float) value.getAnimatedValue();
-            if (grow) {
-                grid.setTranslationY(rp * (1f - p));
-                // Interpolate from the old measured scroll to the new one-row viewport anchor.
-                dockRecycler.setTranslationY(-(pitch + scroll) + (scroll - rp) * p);
-            } else {
-                grid.setTranslationY(rp * p);
-                dockRecycler.setTranslationY(-(pitch + rp + scroll) + rp * p);
-            }
-            // A cross-region Move Mode handoff keeps the Glider at its source until
-            // the destination card is laid out and can take over with one continuous spring.
-            if (!moveHandoffPending) syncFocusedAppGlider();
-        });
-        animator.addListener(new android.animation.AnimatorListenerAdapter() {
-            private boolean cancelled;
-            @Override public void onAnimationCancel(android.animation.Animator animation) { cancelled = true; }
-            @Override public void onAnimationEnd(android.animation.Animator animation) {
-                if (horizontalGridViewportAnimator == animator) horizontalGridViewportAnimator = null;
-                if (!grow) {
-                    horizontalGridViewportRows = 1;
-                    applyDockLayout();
-                }
-                grid.setTranslationY(0f);
-                dockRecycler.setTranslationY(dockRaisedTranslationY());
-                syncDockFrameAlpha();
-                // Header chrome stays hidden while any expanded Grid row remains on screen.
-                // It is restored only after the complete Dock/Grid frame collapses.
-                if (!cancelled && onDone != null) onDone.run();
-            }
-        });
-        animator.start();
-    }
-
-    private void animateHorizontalDockTransition(int pitch, boolean expanding, Runnable onSettled) {
-        android.animation.ValueAnimator previous = horizontalDockTransitionAnimator;
-        if (previous != null) previous.cancel();
-        final int generation = ++horizontalDockTransitionGeneration;
-        final float from = expanding ? pitch : -pitch;
-        final android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(from, 0f);
-        horizontalDockTransitionAnimator = animator;
-        animator.setDuration(reducedMotion ? 140 : 240);
-        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
-        animator.addUpdateListener(value -> {
-            if (generation != horizontalDockTransitionGeneration) return;
-            float offset = (Float) value.getAnimatedValue();
-            float progress = 1f - Math.abs(offset) / Math.max(1f, pitch);
-            if (dockRecycler != null) dockRecycler.setTranslationY(-pitch * progress);
-            if (grid != null) grid.setTranslationY(offset);
-            // A cross-region Move Mode handoff keeps the Glider at its source until
-            // the destination card is laid out and can take over with one continuous spring.
-            if (!moveHandoffPending) syncFocusedAppGlider();
-        });
-        animator.addListener(new android.animation.AnimatorListenerAdapter() {
-            private boolean cancelled;
-            @Override public void onAnimationCancel(android.animation.Animator animation) {
-                cancelled = true;
-                if (expanding) horizontalDockExpansionInProgress = false;
-            }
-            @Override public void onAnimationEnd(android.animation.Animator animation) {
-                if (horizontalDockTransitionAnimator == animator) horizontalDockTransitionAnimator = null;
-                if (!cancelled && generation == horizontalDockTransitionGeneration && onSettled != null) {
-                    onSettled.run();
-                }
-            }
-        });
-        animator.start();
-    }
-
     private void focusTile(int position) {
         if (adapter == null || grid == null) return;
         final int requestGeneration = ++gridFocusRequestGeneration;
-        if (classicHomeHostActive) {
-            if (adapter.getItemCount() <= 0) {
-                if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
-                else focusTopBarFallback();
-                return;
-            }
-            final int target = NavigationState.resolveHomePosition(-1, position, adapter.getItemCount());
-            if (classicGridChromeHidden && !grid.isComputingLayout()
-                    && grid.findViewHolderForAdapterPosition(target) != null) {
-                focusClassicGridTileWhenLaidOut(target, requestGeneration, 10);
-            } else {
-                grid.post(() -> focusClassicGridTileWhenLaidOut(target, requestGeneration, 10));
-            }
-            return;
-        }
-        if (!dockVertical && !horizontalGridExpanded) {
-            if (adapter.getItemCount() == 0) {
-                if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
-                else focusTopBarFallback();
-                return;
-            }
-            // A hidden RecyclerView cannot receive focus. Reveal it, wait for layout,
-            // then resolve the requested item by its current adapter position.
-            expandHorizontalDockForOverflow(position, requestGeneration);
-            return;
-        }
-        if (adapter.getItemCount() == 0) {
+        if (!classicHomeHostActive || adapter.getItemCount() <= 0) {
+            // No Grid to enter: the carousel keeps it out of sight, and a short app list fits the Dock.
             if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
             else focusTopBarFallback();
             return;
         }
-        final int pos = NavigationState.resolveHomePosition(-1, position, adapter.getItemCount());
-        if (!dockVertical && dockAdapter != null && dockAdapter.getItemCount() > 0) {
-            // Keep the active overflow row top-aligned immediately below the primary Dock row.
-            // Default scrollToPosition aligns to the top and breaks the intended row progression.
-            alignHorizontalGridRowToGlass(pos);
-            grid.postOnAnimation(() -> focusTileWhenLaidOut(pos, requestGeneration, 8));
-            return;
+        final int target = NavigationState.resolveHomePosition(-1, position, adapter.getItemCount());
+        if (classicGridChromeHidden && !grid.isComputingLayout()
+                && grid.findViewHolderForAdapterPosition(target) != null) {
+            focusClassicGridTileWhenLaidOut(target, requestGeneration, 10);
+        } else {
+            grid.post(() -> focusClassicGridTileWhenLaidOut(target, requestGeneration, 10));
         }
-        RecyclerView.ViewHolder vh = grid.findViewHolderForAdapterPosition(pos);
-        if (vh != null) {
-            View card = vh.itemView.findViewById(R.id.card);
-            if (card != null && card.isShown() && card.isFocusable()) {
-                // Already focused (e.g. back from an app): no focus change fires, so restore the glass by hand.
-                if (card.isFocused()) onTileFocused(pos, card);
-                else if (card.requestFocus()) return;
-            }
-            focusTopBarFallback();
-            return;
-        }
-        // Not laid out yet: the Grid may have just been revealed and position 0 may
-        // require no scroll at all. A scroll-state listener alone can then wait forever.
-        // Retry after layout frames and request scrolling only if the holder is still absent.
-        focusTileWhenLaidOut(pos, requestGeneration, 6);
     }
 
-    private void cancelHorizontalGridRowTransition() {
-        horizontalGridTransitionGeneration++;
-        pendingHorizontalGridPosition = RecyclerView.NO_POSITION;
-        pendingHorizontalGridKey = null;
-        horizontalGridTransitionRunning = false;
-        horizontalGridTransitionRetries = 0;
-        android.animation.ValueAnimator previous = horizontalGridScrollAnimator;
-        horizontalGridScrollAnimator = null;
-        if (previous != null) previous.cancel();
+    private void stopGridScroll() {
         if (grid != null && grid.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) grid.stopScroll();
-    }
-
-    /** Queue one deterministic row target; a newer remote press replaces the pending destination. */
-    private void requestHorizontalGridRow(int targetPosition) {
-        if (grid == null || adapter == null || targetPosition < 0
-                || targetPosition >= adapter.getItemCount()) return;
-        pendingHorizontalGridPosition = targetPosition;
-        pendingHorizontalGridKey = adapter.keyAt(targetPosition);
-        // Keep the in-flight scroll alive. The animator's settle callback resolves this
-        // newest stable key against actual RecyclerView geometry and continues if needed.
-        if (horizontalGridTransitionRunning) return;
-        horizontalGridTransitionRunning = true;
-        horizontalGridTransitionRetries = 0;
-        final int transitionGeneration = ++horizontalGridTransitionGeneration;
-        final int focusGeneration = ++gridFocusRequestGeneration;
-        android.animation.ValueAnimator previous = horizontalGridScrollAnimator;
-        horizontalGridScrollAnimator = null;
-        if (previous != null) previous.cancel();
-        if (grid.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) grid.stopScroll();
-        grid.postOnAnimation(() -> startHorizontalGridRowTransition(
-                transitionGeneration, focusGeneration));
-    }
-
-    /** Resolve by stable component identity first; clamp only if that app disappeared. */
-    private int resolvePendingHorizontalGridPosition() {
-        if (adapter == null || adapter.getItemCount() <= 0) return RecyclerView.NO_POSITION;
-        int resolved = pendingHorizontalGridKey == null
-                ? RecyclerView.NO_POSITION : adapter.positionOf(pendingHorizontalGridKey);
-        if (resolved < 0) {
-            resolved = Math.max(0, Math.min(pendingHorizontalGridPosition, adapter.getItemCount() - 1));
-        }
-        pendingHorizontalGridPosition = resolved;
-        pendingHorizontalGridKey = adapter.keyAt(resolved);
-        return resolved;
-    }
-
-    private void startHorizontalGridRowTransition(int transitionGeneration, int focusGeneration) {
-        if (!horizontalGridTransitionRunning
-                || transitionGeneration != horizontalGridTransitionGeneration
-                || focusGeneration != gridFocusRequestGeneration
-                || pendingHorizontalGridPosition < 0
-                || adapter == null || grid == null) return;
-        int target = resolvePendingHorizontalGridPosition();
-        if (target == RecyclerView.NO_POSITION) {
-            cancelHorizontalGridRowTransition();
-            if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
-            else focusTopBarFallback();
-            return;
-        }
-        GridLayoutManager manager = grid.getLayoutManager() instanceof GridLayoutManager
-                ? (GridLayoutManager) grid.getLayoutManager() : null;
-        if (manager == null) {
-            horizontalGridTransitionRunning = false;
-            pendingHorizontalGridPosition = RecyclerView.NO_POSITION;
-            pendingHorizontalGridKey = null;
-            focusTopBarFallback();
-            return;
-        }
-
-        int firstVisible = manager.findFirstVisibleItemPosition();
-        View firstView = firstVisible == RecyclerView.NO_POSITION
-                ? null : manager.findViewByPosition(firstVisible);
-        if (firstView == null || firstView.getHeight() <= 0) {
-            if (horizontalGridTransitionRetries++ < 4) {
-                grid.postOnAnimation(() -> startHorizontalGridRowTransition(
-                        transitionGeneration, focusGeneration));
-            } else {
-                horizontalGridTransitionRunning = false;
-                pendingHorizontalGridPosition = RecyclerView.NO_POSITION;
-                pendingHorizontalGridKey = null;
-                focusTopBarFallback();
-            }
-            return;
-        }
-
-        // Row three joins the frame: grow the viewport first so row two stays visible above it.
-        if (gridViewportRowsFor(target / COLUMNS) > horizontalGridViewportRows) {
-            animateGridViewportRows(true, () -> startHorizontalGridRowTransition(
-                    transitionGeneration, focusGeneration));
-            return;
-        }
-        // Measure the decorated row pitch and its actual top offset. Raw child height/top
-        // omit RecyclerView margins/decorations and can leave a row partially visible.
-        Rect rowBounds = new Rect();
-        manager.getDecoratedBoundsWithMargins(firstView, rowBounds);
-        int rowPitch = Math.max(1, rowBounds.height());
-        int currentRow = firstVisible / COLUMNS;
-        int targetRow = target / COLUMNS;
-        int windowStartRow = gridWindowStartRow(targetRow);
-        int currentTopOffset = rowBounds.top - grid.getPaddingTop();
-        int dy = DockGeometry.gridRowScrollDeltaPx(
-                currentRow, windowStartRow, rowPitch, currentTopOffset);
-        if (dy == 0) {
-            settleHorizontalGridRowTransition(transitionGeneration, focusGeneration);
-            return;
-        }
-        int duration = Math.min(560, Math.max(240, 240 * Math.abs(targetRow - currentRow)));
-        animateHorizontalGridRowScroll(dy, duration, transitionGeneration, focusGeneration);
-    }
-
-    /**
-     * Animates actual RecyclerView content movement. scrollBy() is applied incrementally,
-     * so DOWN physically moves rows upward and UP physically moves them downward.
-     */
-    private void animateHorizontalGridRowScroll(int dy, long duration,
-                                                  int transitionGeneration, int focusGeneration) {
-        if (grid == null) return;
-        if (dy == 0) {
-            grid.postOnAnimation(() -> settleHorizontalGridRowTransition(
-                    transitionGeneration, focusGeneration));
-            return;
-        }
-        final android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofInt(0, dy);
-        horizontalGridScrollAnimator = animator;
-        animator.setDuration(duration);
-        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());        final int[] lastValue = {0};
-        animator.addUpdateListener(animation -> {
-            if (!horizontalGridTransitionRunning
-                    || transitionGeneration != horizontalGridTransitionGeneration
-                    || focusGeneration != gridFocusRequestGeneration                    || grid == null) return;
-            int value = (Integer) animation.getAnimatedValue();
-            int step = value - lastValue[0];
-            lastValue[0] = value;
-            if (step != 0) {
-                grid.scrollBy(0, step);
-                // The currently focused Grid card is moving with RecyclerView content.
-                // Hard-sync the single Glider to that visual card for this coordinated
-                // scroll frame; after settle, the newly focused card takes over via its
-                // existing spring transition in handleTileFocused().
-                syncFocusedAppGliderImmediately();
-            }
-        });
-        animator.addListener(new android.animation.AnimatorListenerAdapter() {
-            private boolean cancelled;
-
-            @Override
-            public void onAnimationCancel(android.animation.Animator animation) {
-                cancelled = true;
-            }
-
-            @Override
-            public void onAnimationEnd(android.animation.Animator animation) {
-                if (horizontalGridScrollAnimator == animator) horizontalGridScrollAnimator = null;
-                if (!cancelled && horizontalGridTransitionRunning
-                        && transitionGeneration == horizontalGridTransitionGeneration
-                        && focusGeneration == gridFocusRequestGeneration) {
-                    grid.postOnAnimation(() -> settleHorizontalGridRowTransition(
-                            transitionGeneration, focusGeneration));
-                }
-            }
-        });
-        animator.start();
-    }
-
-    private void settleHorizontalGridRowTransition(int transitionGeneration, int focusGeneration) {
-        if (!horizontalGridTransitionRunning
-                || transitionGeneration != horizontalGridTransitionGeneration
-                || focusGeneration != gridFocusRequestGeneration
-                || pendingHorizontalGridPosition < 0
-                || adapter == null || grid == null) return;
-        int target = resolvePendingHorizontalGridPosition();
-        if (target == RecyclerView.NO_POSITION) {
-            cancelHorizontalGridRowTransition();
-            if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
-            else focusTopBarFallback();
-            return;
-        }
-        GridLayoutManager manager = grid.getLayoutManager() instanceof GridLayoutManager
-                ? (GridLayoutManager) grid.getLayoutManager() : null;
-        View targetView = manager == null ? null : manager.findViewByPosition(target);
-        if (targetView == null) {
-            if (horizontalGridTransitionRetries++ < 4) {
-                grid.postOnAnimation(() -> startHorizontalGridRowTransition(
-                        transitionGeneration, focusGeneration));
-            } else {
-                horizontalGridTransitionRunning = false;
-                pendingHorizontalGridPosition = RecyclerView.NO_POSITION;
-                pendingHorizontalGridKey = null;
-                focusTopBarFallback();
-            }
-            return;
-        }
-
-        int targetRow = target / COLUMNS;
-        int windowStartPosition = gridWindowStartRow(targetRow) * COLUMNS;
-        View firstWindowView = manager.findViewByPosition(windowStartPosition);
-        if (firstWindowView == null) {
-            if (horizontalGridTransitionRetries++ < 4) {
-                grid.postOnAnimation(() -> startHorizontalGridRowTransition(transitionGeneration, focusGeneration));
-            } else {
-                horizontalGridTransitionRunning = false;
-                pendingHorizontalGridPosition = RecyclerView.NO_POSITION;
-                pendingHorizontalGridKey = null;
-                focusTopBarFallback();
-            }
-            return;
-        }
-        Rect firstWindowBounds = new Rect();
-        manager.getDecoratedBoundsWithMargins(firstWindowView, firstWindowBounds);
-        int correction = firstWindowBounds.top - grid.getPaddingTop();
-        if (Math.abs(correction) > 1) {
-            if (horizontalGridTransitionRetries++ < 3) {
-                animateHorizontalGridRowScroll(correction,
-                        Math.min(180, Math.max(90, Math.abs(correction) * 2L)),
-                        transitionGeneration, focusGeneration);
-                return;
-            }
-            // Do not silently focus a row whose final geometry is still wrong.
-            horizontalGridTransitionRunning = false;
-            pendingHorizontalGridPosition = RecyclerView.NO_POSITION;
-            pendingHorizontalGridKey = null;
-            focusTopBarFallback();
-            return;
-        }
-
-        String targetKey = pendingHorizontalGridKey;
-        pendingHorizontalGridPosition = RecyclerView.NO_POSITION;
-        pendingHorizontalGridKey = null;
-        horizontalGridTransitionRunning = false;
-        horizontalGridTransitionRetries = 0;
-        focusHorizontalGridRowTargetWhenLaidOut(targetKey, target, focusGeneration, 8);
-    }
-
-    /**
-     * Focuses the already-visible row target without any scrollToPosition fallback.
-     * If the inventory changed during motion, resolve by stable app key and queue a new
-     * measured transition instead of focusing a different adapter item.
-     */
-    private void focusHorizontalGridRowTargetWhenLaidOut(String key, int fallbackPosition,
-                                                          int requestGeneration, int attemptsRemaining) {
-        if (requestGeneration != gridFocusRequestGeneration || adapter == null || grid == null) return;
-        int count = adapter.getItemCount();
-        if (count <= 0) {
-            focusTopBarFallback();
-            return;
-        }
-        int position = key == null ? RecyclerView.NO_POSITION : adapter.positionOf(key);
-        if (position < 0) {
-            position = Math.max(0, Math.min(fallbackPosition, count - 1));
-        }
-        GridLayoutManager manager = grid.getLayoutManager() instanceof GridLayoutManager
-                ? (GridLayoutManager) grid.getLayoutManager() : null;
-        int firstComplete = manager == null ? RecyclerView.NO_POSITION
-                : manager.findFirstCompletelyVisibleItemPosition();
-        int expectedWindowStartRow = gridWindowStartRow(position / COLUMNS);
-        if (firstComplete != RecyclerView.NO_POSITION
-                && firstComplete / COLUMNS != expectedWindowStartRow) {
-            requestHorizontalGridRow(position);
-            return;
-        }
-        View targetView = manager == null ? null : manager.findViewByPosition(position);
-        if (targetView != null) {
-            Rect targetBounds = new Rect();
-            manager.getDecoratedBoundsWithMargins(targetView, targetBounds);
-            int windowStartPosition = expectedWindowStartRow * COLUMNS;
-            View firstWindowView = manager.findViewByPosition(windowStartPosition);
-            if (firstWindowView == null) {
-                requestHorizontalGridRow(position);
-                return;
-            }
-            Rect firstWindowBounds = new Rect();
-            manager.getDecoratedBoundsWithMargins(firstWindowView, firstWindowBounds);
-            if (Math.abs(firstWindowBounds.top - grid.getPaddingTop()) > 1) {
-                requestHorizontalGridRow(position);
-                return;
-            }
-        }
-        RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
-        View card = holder != null ? holder.itemView.findViewById(R.id.card) : null;
-        if (card != null && card.isShown() && card.isFocusable()) {
-            if (card.isFocused()) onTileFocused(position, card);
-            else if (card.requestFocus()) return;
-        }
-        if (attemptsRemaining > 0) {
-            grid.postOnAnimation(() -> focusHorizontalGridRowTargetWhenLaidOut(
-                    key, fallbackPosition, requestGeneration, attemptsRemaining - 1));
-        } else {
-            focusTopBarFallback();
-        }
-    }
-
-    /** Aligns a horizontal overflow row to the fixed baseline immediately below the primary Dock row. */
-    private void alignHorizontalGridRowToGlass(int position) {
-        RecyclerView.LayoutManager manager = grid.getLayoutManager();
-        if (manager instanceof GridLayoutManager) {
-            int targetRow = position / COLUMNS;
-            int windowStartRow = gridWindowStartRow(targetRow);
-            if (!dockVertical && horizontalGridExpanded) {
-                // Latch the expanded frame until the Dock explicitly collapses it.
-                setGridViewportRowsImmediate(Math.max(horizontalGridViewportRows, gridViewportRowsFor(targetRow)));
-            }
-            int firstVisible = ((GridLayoutManager) manager).findFirstVisibleItemPosition();
-            View firstView = firstVisible == RecyclerView.NO_POSITION
-                    ? null : manager.findViewByPosition(firstVisible);
-            if (firstView != null) {
-                Rect bounds = new Rect();
-                manager.getDecoratedBoundsWithMargins(firstView, bounds);
-                int rowPitch = Math.max(1, bounds.height());
-                int currentTopOffset = bounds.top - grid.getPaddingTop();
-                int dy = DockGeometry.gridRowScrollDeltaPx(
-                        firstVisible / COLUMNS, windowStartRow, rowPitch, currentTopOffset);
-                if (dy != 0) grid.scrollBy(0, dy);
-            } else {
-                ((GridLayoutManager) manager).scrollToPositionWithOffset(
-                        windowStartRow * COLUMNS, grid.getPaddingTop());
-            }
-        } else {
-            grid.scrollToPosition(position);
-        }
     }
 
     private void focusClassicGridTileWhenLaidOut(int position, int requestGeneration, int attemptsRemaining) {
@@ -6278,34 +4853,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         finishClassicGliderBlend();
     }
 
-    private void focusTileWhenLaidOut(int position, int requestGeneration, int attemptsRemaining) {
-        if (requestGeneration != gridFocusRequestGeneration) return;
-        if (adapter == null || grid == null || position < 0 || position >= adapter.getItemCount()) return;
-        RecyclerView.ViewHolder holder = grid.findViewHolderForAdapterPosition(position);
-        View card = holder != null ? holder.itemView.findViewById(R.id.card) : null;
-        if (card != null && card.isShown() && card.isFocusable()) {
-            // requestFocus() emits no callback when Android already retains this card.
-            // Reapply the glass target explicitly so the visual focus matches logical focus.
-            if (card.isFocused()) onTileFocused(position, card);
-            else card.requestFocus();
-            return;
-        }
-        if (attemptsRemaining > 0) {
-            grid.postOnAnimation(() -> focusTileWhenLaidOut(position, requestGeneration, attemptsRemaining - 1));
-        } else if (attemptsRemaining == 0) {
-            // Align the requested row to the start of the fixed one-row viewport, then
-            // keep checking layout completion instead of assuming one frame is sufficient.
-            if (!dockVertical && dockAdapter != null && dockAdapter.getItemCount() > 0) {
-                alignHorizontalGridRowToGlass(position);
-            } else {
-                grid.scrollToPosition(position);
-            }
-            grid.postOnAnimation(() -> focusTileWhenLaidOut(position, requestGeneration, 8));
-        } else {
-            focusTopBarFallback();
-        }
-    }
-
     // ---- top bar ---------------------------------------------------------------------------------
 
     private void updateShamsiDate() {
@@ -6336,7 +4883,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         Location.Zone zone = Location.chosen(this);
         if (zone == null || zone.town == null || zone.town.trim().isEmpty()) {
             pill.setVisibility(View.GONE);
-            reassertThreeRowChrome();
             return;
         }
         pill.setVisibility(View.VISIBLE);
@@ -6355,7 +4901,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             if (mountain != null) mountain.setVisibility(View.GONE);
         }
         if (root != null) root.post(this::applyHeaderWidths);
-        reassertThreeRowChrome();
     }
 
     private void updateHomeTabIndicator() {
@@ -6419,7 +4964,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             nav.setLayoutParams(navParams);
         }
         if (nav.getVisibility() != View.VISIBLE) nav.setVisibility(View.VISIBLE);
-        reassertThreeRowChrome();
         if (nav.getLayoutParams() instanceof android.widget.RelativeLayout.LayoutParams) {
             android.widget.RelativeLayout.LayoutParams params =
                     (android.widget.RelativeLayout.LayoutParams) nav.getLayoutParams();
@@ -7157,25 +5701,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (quickSettingsDialog != null && quickSettingsDialog.isShowing()) return;
         if (openMenu != null) closeMenu(false);
         SoundEffects.playSelect();
-        android.util.Log.i("TvHome.QuickSettings", "Settings activation: gridExpanded="
-                + horizontalGridExpanded + ", collapseInProgress=" + horizontalDockCollapseInProgress
-                + ", dockMode=" + DockPreferences.load(this).orientation
+        android.util.Log.i("TvHome.QuickSettings", "Settings activation: dockMode=" + DockPreferences.load(this).orientation
                 + ", capacity=" + DockPreferences.load(this).capacity);
 
-        // Quick Settings must not be measured against a Dock that is still raised for overflow.
-        // Reuse the established focus-safe collapse path; do not squeeze or overlap the popup.
-        if (!classicHomeHostActive && !dockVertical && horizontalGridExpanded) {
-            pendingQuickSettingsOpen = () -> showQuickSettingsDialog(initialFocus);
-            if (!horizontalDockCollapseInProgress) {
-                int dockPosition = dockAdapter == null ? -1 : dockAdapter.positionOf(lastFocusedKey);
-                if (dockPosition < 0 && dockAdapter != null) {
-                    dockPosition = dockAdapter.positionOf(lastDockFocusedKey);
-                }
-                if (dockPosition < 0) dockPosition = 0;
-                collapseHorizontalOverflowToDock(dockPosition);
-            }
-            return;
-        }
         showQuickSettingsDialog(initialFocus);
     }
 
@@ -9900,76 +8428,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             }
         });
         builder.setNegativeButton(R.string.cancel_action, null);
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleGlassDialog(dialog);
-    }
-
-    private void showHazeLocationDialog() {
-        startActivity(new Intent(this, LocationActivity.class));
-    }
-
-    private void showBraviaLocationDialog() {
-        startActivity(new Intent(this, LocationActivity.class));
-    }
-
-    private void showAsiaCountryDialog() {
-        final List<String> regions = AppLocationManager.getAvailableRegions();
-        String activeRegion = AppLocationManager.getActiveRegion(this);
-        int selectedIndex = 0;
-        CharSequence[] items = new CharSequence[regions.size()];
-        for (int i = 0; i < regions.size(); i++) {
-            String r = regions.get(i);
-            items[i] = r;
-            if (r.equalsIgnoreCase(activeRegion)) {
-                selectedIndex = i;
-            }
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle(R.string.weather_region_picker_title);
-        builder.setSingleChoiceItems(items, selectedIndex, (dialog, which) -> {
-            dialog.dismiss();
-            String chosenRegion = regions.get(which);
-            AppLocationManager.setActiveRegion(MainActivity.this, chosenRegion);
-            TvFeedback.show(MainActivity.this, getString(R.string.weather_region_selected, chosenRegion), Toast.LENGTH_SHORT);
-            showStationListDialog(chosenRegion);
-        });
-        builder.setNegativeButton(R.string.back_action, (dialog, which) -> {
-            dialog.dismiss();
-            showHazeLocationDialog();
-        });
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleGlassDialog(dialog);
-    }
-
-    private void showStationListDialog(String region) {
-        final List<AppLocationManager.Station> stations = AppLocationManager.getStationsForRegion(region);
-        String currentId = AppLocationManager.getStationId(this);
-        int selectedIndex = 0;
-        CharSequence[] items = new CharSequence[stations.size()];
-        for (int i = 0; i < stations.size(); i++) {
-            AppLocationManager.Station s = stations.get(i);
-            items[i] = s.getDisplayName() + "\n" + s.place;
-            if (s.id.equalsIgnoreCase(currentId)) {
-                selectedIndex = i;
-            }
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle(getString(R.string.weather_station_picker_title, region));
-        builder.setSingleChoiceItems(items, selectedIndex, (dialog, which) -> {
-            dialog.dismiss();
-            AppLocationManager.Station chosen = stations.get(which);
-            AppLocationManager.setStation(MainActivity.this, chosen);
-            TvFeedback.show(MainActivity.this, getString(R.string.weather_location_selected, chosen.name, chosen.country), Toast.LENGTH_SHORT);
-            refreshLocationDependentData();
-        });
-        builder.setNegativeButton(R.string.back_action, (dialog, which) -> {
-            dialog.dismiss();
-            showHazeLocationDialog();
-        });
         AlertDialog dialog = builder.create();
         dialog.show();
         styleGlassDialog(dialog);
