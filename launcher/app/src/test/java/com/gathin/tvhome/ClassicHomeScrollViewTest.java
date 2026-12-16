@@ -65,7 +65,9 @@ public class ClassicHomeScrollViewTest {
         assertTrue("must still be mid-flight, was at " + mid, scroll.isGliding() && mid > 0 && mid < 400);
         assertEquals(0, ends);
         scroll.glideTo(800, false);
-        assertEquals(mid, scroll.getScrollY(), 1);
+        // It sets off from the current offset, one frame of travel in, never from 0 or 400.
+        int firstStep = scroll.getScrollY() - mid;
+        assertTrue("first step was " + firstStep, firstStep > 0 && firstStep < (800 - mid) * 0.25f);
         advance(500);
         assertEquals(800, scroll.getScrollY());
         assertEquals(1, ends);
