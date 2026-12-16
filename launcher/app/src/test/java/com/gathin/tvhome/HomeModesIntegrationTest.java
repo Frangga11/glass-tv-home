@@ -62,6 +62,10 @@ public class HomeModesIntegrationTest {
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
         controller = Robolectric.buildActivity(MainActivity.class).setup();
         home = controller.get();
+        // A TV remote: leave touch mode, in which the tiles refuse focus.
+        Object attach = org.robolectric.util.ReflectionHelpers.getField(
+                home.getWindow().getDecorView(), "mAttachInfo");
+        org.robolectric.util.ReflectionHelpers.setField(attach, "mInTouchMode", false);
         frames(60);
     }
 
@@ -81,7 +85,7 @@ public class HomeModesIntegrationTest {
 
             home.findViewById(R.id.btnHome).requestFocus();
             press(KeyEvent.KEYCODE_DPAD_DOWN, 30);
-            assertTrue(at + "DOWN must reach the Dock from the header", focusedIn(dock) >= 0);
+            assertTrue(at + state() + "DOWN must reach the Dock from the header", focusedIn(dock) >= 0);
             for (int i = 0; i < APPS; i++) press(KeyEvent.KEYCODE_DPAD_LEFT, 0);
             frames(40);
             assertEquals(at + state(), 0, focusedIn(dock));
