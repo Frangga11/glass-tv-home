@@ -150,7 +150,12 @@ final class PrayerPopup {
         mountainIcon.setColorFilter(TvUiTokens.TEXT_SECONDARY);
         altitudeLine.addView(mountainIcon, new LinearLayout.LayoutParams(
                 (int) (11 * density), (int) (10 * density)));
-        TextView altitude = createPrayerPopupText("800 mdpl", 9f,
+        // Only for a place whose height is on record, as on the Home header: not every town is at 800 m.
+        Integer metres = Location.chosen(home).altitudeMeters;
+        boolean knownAltitude = metres != null && metres > 0;
+        altitudeLine.setVisibility(knownAltitude ? View.VISIBLE : View.GONE);
+        TextView altitude = createPrayerPopupText(
+                knownAltitude ? home.getString(R.string.location_altitude_format, metres) : "", 9f,
                 TvUiTokens.TEXT_SECONDARY, false);
         LinearLayout.LayoutParams altitudeLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, (int) (12 * density));

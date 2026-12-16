@@ -515,6 +515,21 @@ public class HomeModesIntegrationTest {
         assertMatchesRecording("/prayer-popup-trace.txt", trace.toString());
     }
 
+    @Test public void prayerPopupShowsTheHeightOfTheChosenTownOnly() throws Exception {
+        for (String code : new String[] {"ID_PGA", "ID_JKT"}) {
+            Location.choose(home, Location.byCode(code));
+            focusHeader("");
+            home.findViewById(R.id.prayerHeader).performClick();
+            frames(40);
+            java.util.ArrayList<View> found = new java.util.ArrayList<>();
+            this.<View>field("openMenu").findViewsWithText(found, "mdpl", View.FIND_VIEWS_WITH_TEXT);
+            boolean shown = !found.isEmpty() && found.get(0).isShown();
+            assertEquals(code, code.equals("ID_PGA"), shown);
+            if (shown) assertEquals("800 mdpl", ((android.widget.TextView) found.get(0)).getText().toString());
+            press(KeyEvent.KEYCODE_BACK, 40);
+        }
+    }
+
     /** One line per view. Clock times and which prayer comes next depend on the hour, so they are masked. */
     private static void describe(View view, int depth, StringBuilder out, java.util.List<View> views) {
         out.append(" ".repeat(depth)).append(views.size()).append(' ').append(view.getClass().getSimpleName()).append(' ')

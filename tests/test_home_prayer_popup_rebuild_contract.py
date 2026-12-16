@@ -44,7 +44,8 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn('"HH:mm"', MAIN)
         self.assertIn("R.drawable.ic_header_location", self.popup)
         self.assertIn("R.drawable.ic_header_mountain", self.popup)
-        self.assertIn('"800 mdpl"', self.popup)
+        self.assertNotIn("800 mdpl", self.popup)
+        self.assertIn("Location.chosen(home).altitudeMeters", self.popup)
         self.assertNotIn("±800", self.popup)
         self.assertIn("item.isNext", self.popup)
         self.assertIn("for (int pair = 0; pair < schedule.size(); pair += 2)", self.popup)
@@ -134,7 +135,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("masterRow.setContentDescription(initialAzanEnabled", self.popup)
         self.assertIn("titleDivider", self.popup)
         self.assertIn("locationStack.setOrientation(LinearLayout.VERTICAL)", self.popup)
-        self.assertIn("createPrayerPopupText(\"800 mdpl\", 9f", self.popup)
+        self.assertIn('metres) : "", 9f,', self.popup)
         self.assertIn("(int) (54 * density)", self.popup)
         self.assertIn('createPrayerPopupText("Waktu Sholat Berikutnya", 9f', self.popup)
         self.assertIn('"JADWAL HARI INI", 10.5f', self.popup)
@@ -152,7 +153,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         for token in (
             'createPrayerPopupText("WAKTU SHOLAT", 13f',
             'PrayerTimes.getShortZoneName(home), 11f',
-            'createPrayerPopupText("800 mdpl", 9f',
+            'metres) : "", 9f',
             '"Waktu Sholat Berikutnya", 9f',
             'nextPrayer.name : "Jadwal diperbarui", 15f',
             'prayerPopup24Hour(nextPrayer.timeFormatted) : "--:--", 14f',
