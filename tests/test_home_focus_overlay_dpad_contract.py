@@ -55,7 +55,7 @@ class HomeFocusOverlayDpadContractTest(unittest.TestCase):
         self.assertIn("target = btnWifi != null && btnWifi.isShown() ? btnWifi : btnAssistant;", keys)
         self.assertIn("else if (id == R.id.btnWifi) target = btnAssistant;", keys)
         # Header controls go straight to app row one, while Mic opens the Ayah path.
-        self.assertIn("focusTile(0);", keys)
+        self.assertIn("focusDockFromHeader();", keys)
         self.assertIn("if (id == R.id.btnAssistant)", keys)
         self.assertIn("ayahOpenHint != null && ayahOpenHint.isShown() && ayahOpenHint.requestFocus()", keys)
 
@@ -73,7 +73,7 @@ class HomeFocusOverlayDpadContractTest(unittest.TestCase):
         prayer_end = MAIN.index("updatePrayerTimes();", prayer_start)
         prayer = MAIN[prayer_start:prayer_end]
         self.assertIn("ayahOpenHint != null && ayahOpenHint.isShown() && ayahOpenHint.requestFocus()", prayer)
-        self.assertIn("focusTile(0);", prayer)
+        self.assertIn("focusDockFromHeader();", prayer)
         self.assertIn("prayerTableView.setFocusable(false);", prayer)
 
     def test_first_app_row_up_collapses_to_dock_and_row_two_up_keeps_row_transition(self):

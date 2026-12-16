@@ -753,4 +753,18 @@ public class DockLayoutModelTest {
             }
         }
     }
+
+    @Test
+    public void singleMoveRecognisesOnlyOneRelocatedKey() {
+        java.util.List<String> start = java.util.Arrays.asList("a", "b", "c", "d");
+        org.junit.Assert.assertArrayEquals(new int[0], DockLayoutModel.singleMove(start, start));
+        org.junit.Assert.assertArrayEquals(new int[] {0, 2},
+                DockLayoutModel.singleMove(start, java.util.Arrays.asList("b", "c", "a", "d")));
+        org.junit.Assert.assertArrayEquals(new int[] {3, 1},
+                DockLayoutModel.singleMove(start, java.util.Arrays.asList("a", "d", "b", "c")));
+        org.junit.Assert.assertNull(
+                DockLayoutModel.singleMove(start, java.util.Arrays.asList("d", "b", "c", "a")));
+        org.junit.Assert.assertNull(
+                DockLayoutModel.singleMove(start, java.util.Arrays.asList("a", "b", "c", "x")));
+    }
 }

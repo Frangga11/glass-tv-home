@@ -227,7 +227,7 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
     }
 
     boolean isClassicVerticalMode() { return classicVerticalMode; }
-    int classicDockCapacity() { return gridColumns; }
+    int classicDockCapacity() { return DockPreferences.load(ctx).capacity; }
 
     boolean reload(List<Cards.Card> cards) {
         // A package/catalog refresh invalidates adapter positions; never carry a preview across it.
@@ -672,7 +672,14 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
         return true;
     }
 
+    private static List<String> keysOf(List<Entry> entries) {
+        List<String> keys = new ArrayList<>(entries.size());
+        for (Entry entry : entries) keys.add(entry.component.flattenToShortString());
+        return keys;
+    }
+
     private void replacePresentationOrder(List<Entry> dock, List<Entry> grid) {
+        List<String> before = keysOf(gridSnapshot().gridItems);
         List<Entry> ordered = new ArrayList<>(dock.size() + grid.size());
         ordered.addAll(dock);
         ordered.addAll(grid);
@@ -686,7 +693,14 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
             ctx.getSharedPreferences(ORDER_PREFS, Context.MODE_PRIVATE).edit()
                     .putString(ORDER_KEY, android.text.TextUtils.join("\n", arranged)).apply();
         }
-        notifyDataSetChanged();
+        notifyOrder(this, before, keysOf(gridSnapshot().gridItems));
+    }
+
+    /** Reports one moved tile as a move, so the others keep their views instead of all rebinding. */
+    static void notifyOrder(RecyclerView.Adapter<?> adapter, List<String> before, List<String> after) {
+        int[] move = DockLayoutModel.singleMove(before, after);
+        if (move == null) adapter.notifyDataSetChanged();
+        else if (move.length == 2) adapter.notifyItemMoved(move[0], move[1]);
     }
 
     /** Immutable presentation partition shared by the independent Dock and App Grid adapters. */
@@ -696,7 +710,7 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
 
     DockLayoutModel.Snapshot<Entry> dockSnapshot() {
         if (presentationSnapshot == null) {
-            int capacity = classicVerticalMode ? gridColumns : DockPreferences.load(ctx).capacity;
+            int capacity = DockPreferences.load(ctx).capacity;
             List<String> pinnedComponentKeys = currentPinnedKeys();
             presentationSnapshot = DockLayoutModel.split(items, pinnedComponentKeys, capacity,
                     entry -> entry.component.flattenToShortString());
@@ -743,9 +757,10 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
     private List<String> currentPinnedKeys() {
         if (classicVerticalMode) {
             List<String> classicDock = new ArrayList<>();
+            int capacity = classicDockCapacity();
             for (Entry entry : items) {
                 if (entry.kind == Entry.HOME_SETTINGS) continue;
-                if (classicDock.size() >= gridColumns) break;
+                if (classicDock.size() >= capacity) break;
                 classicDock.add(entry.component.flattenToShortString());
             }
             return classicDock;

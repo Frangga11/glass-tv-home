@@ -42,6 +42,42 @@ final class ClassicGridNavigationPolicy {
         }
     }
 
+    /** Width of one Dock slot in Grid columns; the Dock divides the row by at least five slots. */
+    private static float slotInColumns(int capacity, int columns) {
+        return columns / (float) Math.max(DockGeometry.horizontalGridColumns(), capacity);
+    }
+
+    /** The Grid column under a Dock slot. The Dock is centred, so this follows position, not index. */
+    static int gridColumnForDockSlot(int slot, int dockCount, int capacity, int columns) {
+        float x = columns / 2f + (slot + 0.5f - dockCount / 2f) * slotInColumns(capacity, columns);
+        return Math.max(0, Math.min(columns - 1, (int) Math.ceil(x - 0.001f) - 1));
+    }
+
+    /** The Dock slot above a Grid column; the counterpart of {@link #gridColumnForDockSlot}. */
+    static int dockSlotForGridColumn(int column, int dockCount, int capacity, int columns) {
+        float x = (column + 0.5f - columns / 2f) / slotInColumns(capacity, columns) + dockCount / 2f;
+        return Math.max(0, Math.min(dockCount - 1, (int) Math.floor(x + 0.001f)));
+    }
+
+    /** As the five-argument rule, for a Dock whose capacity differs from the Grid's column count. */
+    static Target fromGrid(int position, int keyCode, int columns, int gridCount, int dockCount, int capacity) {
+        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && columns > 0 && dockCount > 0
+                && position >= 0 && position < Math.min(columns, gridCount)) {
+            return new Target(true, dockSlotForGridColumn(position, dockCount, capacity, columns));
+        }
+        return fromGrid(position, keyCode, columns, gridCount, dockCount);
+    }
+
+    static Target fromDock(int position, int keyCode, int dockCount, int gridCount, int topTarget,
+                           int capacity, int columns) {
+        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN && gridCount > 0 && columns > 0
+                && position >= 0 && position < dockCount) {
+            return new Target(false, Math.min(gridCount - 1,
+                    gridColumnForDockSlot(position, dockCount, capacity, columns)));
+        }
+        return fromDock(position, keyCode, dockCount, gridCount, topTarget);
+    }
+
     /** Adapter positions are local: every Grid target changes region even when its index matches Dock. */
     static boolean transfersOutOfDock(Target target, int currentDockPosition) {
         return target != null && (!target.dock || target.position != currentDockPosition);

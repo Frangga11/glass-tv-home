@@ -94,4 +94,27 @@ public class ClassicGridNavigationPolicyTest {
         assertEquals(0, left.position);
         assertEquals(3, right.position);
     }
+
+    @Test public void everyCapacityReachesTheGridAndReturnsToItsOwnSideOfTheDock() {
+        for (int capacity : new int[] {4, 5, 6}) {
+            int previous = -1;
+            for (int slot = 0; slot < capacity; slot++) {
+                ClassicGridNavigationPolicy.Target down = ClassicGridNavigationPolicy.fromDock(
+                        slot, android.view.KeyEvent.KEYCODE_DPAD_DOWN, capacity, 12, -1, capacity, 5);
+                assertFalse(down.dock);
+                assertTrue("must land in the first row", down.position >= 0 && down.position < 5);
+                assertTrue("columns must not cross", down.position >= previous);
+                previous = down.position;
+                ClassicGridNavigationPolicy.Target up = ClassicGridNavigationPolicy.fromGrid(
+                        down.position, android.view.KeyEvent.KEYCODE_DPAD_UP, 5, 12, capacity, capacity);
+                assertTrue(up.dock);
+                assertTrue(Math.abs(up.position - slot) <= (capacity == 6 ? 1 : 0));
+            }
+        }
+    }
+
+    @Test public void aShortGridStillReceivesFocusFromTheLastDockSlot() {
+        assertEquals(1, ClassicGridNavigationPolicy.fromDock(
+                5, android.view.KeyEvent.KEYCODE_DPAD_DOWN, 6, 2, -1, 6, 5).position);
+    }
 }

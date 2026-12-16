@@ -22,6 +22,27 @@ final class ClassicAppMovePolicy {
         return index;
     }
 
+    /**
+     * The same step for one ordered list shown as a Dock of {@code capacity} slots followed by Grid
+     * rows of {@code columns}. The two lengths are independent settings.
+     */
+    static int target(int index, int count, int capacity, int columns, int dx, int dy) {
+        if (index < 0 || index >= count || columns < 1 || capacity < 1) return index;
+        int dock = Math.min(capacity, count), gridCount = count - dock;
+        if (index < dock) {
+            if (dx < 0) return Math.max(0, index - 1);
+            if (dx > 0) return Math.min(dock - 1, index + 1);
+            if (dy <= 0 || gridCount == 0) return index;
+            return dock + Math.min(gridCount - 1,
+                    ClassicGridNavigationPolicy.gridColumnForDockSlot(index, dock, capacity, columns));
+        }
+        int cell = index - dock;
+        if (dy < 0 && cell < columns) {
+            return ClassicGridNavigationPolicy.dockSlotForGridColumn(cell, dock, capacity, columns);
+        }
+        return dock + target(cell, gridCount, columns, dx, dy);
+    }
+
     /** A bump is emitted only for a valid selection whose requested target is its current slot. */
     static boolean isBoundaryBump(int currentIndex, int targetIndex) {
         return currentIndex >= 0 && targetIndex == currentIndex;

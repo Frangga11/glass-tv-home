@@ -47,13 +47,27 @@ final class DockAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
         refresh();
     }
 
+    /** After a reorder: the same entries as {@link #refresh}, without rebinding tiles that only shifted. */
+    void refreshAfterMove() {
+        java.util.List<String> before = new java.util.ArrayList<>();
+        for (int i = 0; i < entries.size(); i++) before.add(keyAt(i));
+        readEntries();
+        java.util.List<String> after = new java.util.ArrayList<>();
+        for (int i = 0; i < entries.size(); i++) after.add(keyAt(i));
+        AppAdapter.notifyOrder(this, before, after);
+    }
+
     void refresh() {
+        readEntries();
+        notifyDataSetChanged();
+    }
+
+    private void readEntries() {
         capacity = source.isClassicVerticalMode()
                 ? source.classicDockCapacity() : DockPreferences.load(context).capacity;
         DockLayoutModel.Snapshot<AppAdapter.Entry> snapshot = source.dockSnapshot();
         entries = carouselMode ? source.allEntriesSnapshot()
                 : snapshot == null ? Collections.emptyList() : snapshot.dockItems;
-        notifyDataSetChanged();
     }
 
     void setHorizontalViewportWidth(int widthPx) {
@@ -243,7 +257,7 @@ final class DockAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
 
     boolean move(int from, int to) {
         boolean moved = carouselMode ? source.moveAllEntries(from, to) : source.moveDock(from, to);
-        if (moved) refresh();
+        if (moved) refreshAfterMove();
         return moved;
     }
 

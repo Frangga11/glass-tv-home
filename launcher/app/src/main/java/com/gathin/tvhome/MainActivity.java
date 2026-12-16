@@ -660,8 +660,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                         if (cardTrackInfo != null && cardTrackInfo.isShown() && cardTrackInfo.requestFocus()) return true;
                         if (nowPlayingCard.isShown() && nowPlayingCard.requestFocus()) return true;
                     }
-                    if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
-                    else focusTile(0);
+                    focusDockFromHeader();
                     return true;
                 }
                 return false;
@@ -730,8 +729,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             View.OnKeyListener inlineKey = (v, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
                 if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
-                    else focusTile(0);
+                    focusDockFromHeader();
                     return true;
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
@@ -888,8 +886,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                     // The prayer heading is the final upper-shelf stop; enter the primary Dock row.
-                    if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
-                    else focusTile(0);
+                    focusDockFromHeader();
                     return true;
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
@@ -1149,8 +1146,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                         && btnWifi.requestFocus()) return true;
                 // The Dock is the primary visible app row; do not reveal the overflow Grid
                 // directly from a header capsule.
-                if (dockAdapter != null && dockAdapter.getItemCount() > 0) focusDockTile(0);
-                else focusTile(0);
+                focusDockFromHeader();
                 return true;
             }
             View target = null;
@@ -1229,6 +1225,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                         .putBoolean(NavigationState.HOME_FOCUS_TOP_PILL, false)
                         .remove(NavigationState.HOME_FOCUS_TOP_PILL_KEY).apply();
             }
+            if (newF != null && !onTile) lastNavSoundKey = null;
             if (!onTile) hideGlass();
             if (!onTile && (newF == null || !(isTopPill(newF) || inMenu(newF)))) glider.hide();
         });
@@ -2562,12 +2559,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         return Math.abs(targetOffset - horizontalCarouselScrollOffsetPx(slotWidth)) > 1;
     }
 
+    /** The tile whose focus sound has been played; cleared when focus leaves the apps. */
+    private String lastNavSoundKey;
+
     private void handleTileFocused(String key, int position, View card, boolean inDock) {
         if (key == null || card == null) return;
         // App/Dock focus uses the root Glider drawing path. Header capsules are the only
         // drawing owners while a top navigation target is focused.
         glider.setCompanionOnly(false);
-        if (!resuming && hasWindowFocus()) SoundEffects.playNav();
+        // One sound per app reached. Rebinds and Move Mode report the same tile again, and Move
+        // Mode plays its own step sound.
+        boolean newTile = !key.equals(lastNavSoundKey);
+        lastNavSoundKey = key;
+        if (newTile && !resuming && hasWindowFocus() && movingPos < 0 && !moveHandoffPending) {
+            SoundEffects.playNav();
+        }
         lastFocused = position;
         lastFocusedDock = inDock;
         if (!inDock) classicDockGridHandoffPending = false;
@@ -2587,12 +2593,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                         .putString(HOME_FOCUS_REGION, inDock ? "dock" : "grid");
         if (lastFocusedKey != null) navigationEdit.putString(NavigationState.HOME_FOCUS_KEY, lastFocusedKey);
         else navigationEdit.remove(NavigationState.HOME_FOCUS_KEY);
+        if (inDock && lastDockFocusedKey != null) navigationEdit.putString(HOME_DOCK_FOCUS_KEY, lastDockFocusedKey);
         navigationEdit.putBoolean(NavigationState.HOME_FOCUS_TOP_PILL, false)
                 .remove(NavigationState.HOME_FOCUS_TOP_PILL_KEY).apply();
-        if (inDock && lastDockFocusedKey != null) {
-            getSharedPreferences(NavigationState.PREFS, MODE_PRIVATE).edit()
-                    .putString(HOME_DOCK_FOCUS_KEY, lastDockFocusedKey).apply();
-        }
         lastFocusWasTopPill = false;
         lastFocusedTopPillKey = null;
 
@@ -2637,12 +2640,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         else hideShelf();
 
         if (inDock) {
-            showAmbient(dockAdapter.ambientColorAt(position));
+            requestAmbient(key);
             if (classicHomeHostActive && classicHomeScroll != null) {
                 classicHomeScroll.glideTo(0, reducedMotion);
             }
         } else {
-            showAmbient(adapter.ambientColorAt(position));
+            requestAmbient(key);
             if (classicHomeHostActive) {
                 if (!inDock && !classicChromeWasHidden && classicGridChromeHidden) {
                     // Header removal changes gridWrap height and the bottom Dock spacer. Scroll
@@ -2679,9 +2682,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         int count = dockAdapter.getItemCount();
         if (adapter != null && adapter.isClassicVerticalMode()) {
             ClassicGridNavigationPolicy.Target target = ClassicGridNavigationPolicy.fromDock(
-                    position, keyCode, count, adapter.getItemCount(), -1);
+                    position, keyCode, count, adapter.getItemCount(), -1,
+                    dockAdapter.dockCapacity(), COLUMNS);
             if (ClassicGridNavigationPolicy.transfersOutOfDock(target, position)) {
                 if (!target.dock) {
+                    classicReturnSlot = position;
+                    classicReturnColumn = target.position;
                     // A held DPAD key can deliver repeated DOWN events while the ScrollView is
                     // travelling. Start one handoff only; repeats must not invalidate its focus token.
                     if (classicDockGridHandoffPending) return true;
@@ -2905,7 +2911,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             if (horizontalThreeRowFrameActive) reassertThreeRowChrome();
             return;
         }
-        int color = dockAdapter.ambientColorAt(position);
+        final String ambientKey = dockAdapter.keyAt(position);
         if (!homeShelfAnchorReady) updateHomeShelfAnchor();
 
         if (islamicShelf != null) {
@@ -2926,7 +2932,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 heroShelf.setAlpha(0f);
                 heroShelf.setVisibility(View.GONE);
             }
-            showAmbient(color);
+            requestAmbient(ambientKey);
             heroShown = true;
             return;
         }
@@ -2951,7 +2957,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             heroShelf.setY(y);
             heroShelf.setTranslationX(0f);
             heroShelf.setAlpha(1f);
-            showAmbient(color);
+            requestAmbient(ambientKey);
             heroShown = true;
             return;
         }
@@ -2965,7 +2971,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             heroShelf.animate().cancel();
             if (firstFrameHeld || resuming) heroShelf.setAlpha(1f);
             else heroShelf.animate().alpha(1f).setDuration(260).start();
-            showAmbient(color);
+            requestAmbient(ambientKey);
             heroShown = true;
         } else if (changed) {
             heroShelf.animate().alpha(0f).translationX(-12 * density).setDuration(120).withEndAction(() -> {
@@ -2974,12 +2980,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 heroShelf.setTranslationX(12 * density);
                 heroShelf.animate().alpha(1f).translationX(0f).setDuration(200).start();
             }).start();
-            showAmbient(color);
+            requestAmbient(ambientKey);
         } else {
             // Same words, different app: every dock app shares the place's name, so the colour has
             // to follow focus on its own rather than ride along with a change of text.
             heroShelf.setY(y);
-            showAmbient(color);
+            requestAmbient(ambientKey);
         }
     }
 
@@ -3199,6 +3205,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private final ClassicGliderBlend classicGliderBlend = new ClassicGliderBlend();
     /** Logical Grid destination while repeated DPAD events arrive before Android focus settles. */
     private int classicPendingGridPosition = RecyclerView.NO_POSITION;
+    /** The Dock slot DOWN was last pressed on and the Grid column it led to. */
+    private int classicReturnSlot;
+    private int classicReturnColumn = RecyclerView.NO_POSITION;
     /** True while visible cards are being reflowed for one Classic Move Mode step. */
     private boolean classicMoveReflowPending;
     private int classicGridHeaderOriginalVisibility = View.VISIBLE;
@@ -3235,8 +3244,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             updateClassicDockSpacer();
             return true;
         }
+        // applyDockLayout() rebinds the Dock, which requests another layout pass and lands here
+        // again. Without this check Horizontal mode re-laid out for ever: its cards never had a
+        // settled position, so the tray was not drawn and DPAD could not find a tile to focus.
+        if (horizontalCarouselMode && carouselGeometryIsCurrent()) return true;
         applyDockLayout();
         return true;
+    }
+
+    private int carouselGeometryWidth, carouselGeometryHeight, carouselGeometryCapacity, carouselGeometryCount;
+
+    private boolean carouselGeometryIsCurrent() {
+        return carouselGeometryWidth == gridWrap.getWidth() && carouselGeometryHeight == gridWrap.getHeight()
+                && carouselGeometryCapacity == DockPreferences.load(this).capacity
+                && carouselGeometryCount == dockAdapter.getItemCount();
     }
 
     /** Applies the 30dp horizontal safe inset while preserving the 29dp top safe edge. */
@@ -3285,6 +3306,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 updateTopFade();
                 updateHomeShelfAnchor();
                 if (!glassShown || glider == null) return;
+                if (movingPos >= 0) {
+                    syncFocusedAppGliderImmediately();
+                    return;
+                }
                 if (classicGliderBlendActive) return; // onGlideFrame draws this frame.
                 View focused = getCurrentFocus();
                 if (focused != null && isDescendantOf(focused, dockRecycler)) syncFocusedDockGlider();
@@ -3377,8 +3402,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     /** Restore the independent RecyclerView hosts only when the user explicitly selects Horizontal mode. */
     private void deactivateClassicHomeHost() {
+        boolean wasActive = classicHomeHostActive;
+        // Cleared first so restoring the header does not queue a scroll correction for this host.
+        classicHomeHostActive = false;
         setClassicGridChromeHidden(false);
-        if (!classicHomeHostActive) return;
+        if (!wasActive) return;
         if (classicHomeContent != null) classicHomeContent.removeAllViews();
         if (classicHomeScroll != null && classicHomeScroll.getParent() == gridWrap) {
             gridWrap.removeView(classicHomeScroll);
@@ -3398,7 +3426,6 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             classicAppsOriginalParent.addView(appsLabel, index, classicAppsOriginalParams);
         }
         clearClassicGliderBlend();
-        classicHomeHostActive = false;
     }
 
     /**
@@ -3756,6 +3783,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             }
         }
 
+        carouselGeometryWidth = horizontalCarouselMode ? gridWrap.getWidth() : 0;
+        carouselGeometryHeight = gridWrap.getHeight();
+        carouselGeometryCapacity = preferences.capacity;
+        carouselGeometryCount = dockCount;
+
         boolean gridLayoutChanged = !sameLayoutParams(grid.getLayoutParams(), gridParams);
         boolean dockLayoutChanged = !sameLayoutParams(dockRecycler.getLayoutParams(), dockParams);
         if (gridLayoutChanged) grid.setLayoutParams(gridParams);
@@ -3889,6 +3921,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     /** Focus has left the apps altogether: both the shelf and the glow go. */
     private void hideHero() {
+        handler.removeCallbacks(applyPendingAmbient);
         hideShelf();
         if (!ambientShown) return;
         ambientShown = false;
@@ -3965,6 +3998,33 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 if (position != RecyclerView.NO_POSITION) showAmbient(adapter.ambientColorAt(position));
             }
         }
+    }
+
+    /** How long focus must rest before the room takes the app's colour. */
+    private static final long AMBIENT_REST_MS = 160L;
+    private String pendingAmbientKey;
+    private final Runnable applyPendingAmbient = () -> {
+        String key = pendingAmbientKey;
+        if (key == null || adapter == null || dockAdapter == null) return;
+        if (!isIconGlowEnabled()) {
+            showAmbient(0);
+            return;
+        }
+        int dockPosition = dockAdapter.positionOf(key);
+        int gridPosition = dockPosition >= 0 ? -1 : adapter.positionOf(key);
+        if (dockPosition >= 0) showAmbient(dockAdapter.ambientColorAt(dockPosition));
+        else if (gridPosition >= 0) showAmbient(adapter.ambientColorAt(gridPosition));
+    };
+
+    /**
+     * Colours the room once focus rests. Sampling the artwork, a full-screen blend and a new tinted
+     * backdrop for every tile passed over all landed on the frames that were moving the focus.
+     */
+    private void requestAmbient(String key) {
+        pendingAmbientKey = key;
+        handler.removeCallbacks(applyPendingAmbient);
+        if (!ambientShown) applyPendingAmbient.run();
+        else handler.postDelayed(applyPendingAmbient, AMBIENT_REST_MS);
     }
 
     private void showAmbient(int color) {
@@ -4383,10 +4443,15 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             finishMove();
             return;
         }
-        startMoveWiggle(movingCard);
-        movingCard.requestFocus();
-        if (inDock) onDockTileFocused(key, movingCard);
-        else onTileFocused(position, movingCard);
+        // Restarting the wiggle on the same card made it twitch at every step.
+        if (previousCard != nextCard || wiggle == null || !wiggle.isRunning()) startMoveWiggle(movingCard);
+        // A focus change reports itself; only a card that kept its focus needs the call.
+        if (movingCard.isFocused()) {
+            if (inDock) onDockTileFocused(key, movingCard);
+            else onTileFocused(position, movingCard);
+        } else {
+            movingCard.requestFocus();
+        }
         // The focus callback selects the normal UI style; Move Mode then reapplies its one
         // canonical glass style after every RecyclerView rebind.
         glider.setMoveModeActive(true, isGlassEffectsEnabled());
@@ -4394,10 +4459,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     /** Capture visible Dock and Grid card rectangles before the ordered inventory is rebound. */
     private Map<String, Rect> captureClassicMoveCardRects() {
-        cancelClassicMoveReflowAnimations();
+        // Measure first: a held key steps again before the last slide ends, and cancelling it
+        // beforehand made every card jump to its end position at each step.
         Map<String, Rect> before = new HashMap<>();
         captureClassicMoveRects(dockRecycler, dockAdapter, before);
-        captureClassicMoveRects(grid, adapter, before);
+        if (!horizontalCarouselMode) captureClassicMoveRects(grid, adapter, before);
+        cancelClassicMoveReflowAnimations();
         return before;
     }
 
@@ -4411,23 +4478,38 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             String key = dock ? dockAdapter.keyAt(position) : adapter.keyAt(position);
             View card = holder.itemView.findViewById(R.id.card);
             if (key == null || card == null) continue;
-            Rect bounds = new Rect();
-            if (card.getGlobalVisibleRect(bounds)) before.put(key, bounds);
+            Rect bounds = cardPositionInRoot(card);
+            if (bounds != null) before.put(key, bounds);
         }
+    }
+
+    /**
+     * Where a card is drawn, from layout and translation only. A visible rectangle is cut at the
+     * screen edge and grows with the focus zoom and the wiggle, which bent the slide.
+     */
+    private Rect cardPositionInRoot(View card) {
+        if (card == null || root == null || card.getWidth() <= 0 || !isDescendantOf(card, root)) return null;
+        Rect bounds = new Rect(0, 0, card.getWidth(), card.getHeight());
+        root.offsetDescendantRectToMyCoords(card, bounds);
+        offsetByAncestorTranslation(card, bounds);
+        return bounds;
     }
 
     /**
      * Match Home Universal's 170ms decelerating positional reflow. The single focused View and
      * Glider remain owned by the existing focus path; only translation properties are animated.
      */
-    private void animateClassicMoveReflow(Map<String, Rect> before) {
-        if (before == null || before.isEmpty()) return;
+    private void animateClassicMoveReflow(Map<String, Rect> before, Runnable afterLayout) {
+        if (before == null || before.isEmpty()) {
+            afterLayout.run();
+            return;
+        }
         classicMoveReflowPending = true;
         final int generation = classicMoveReflowGeneration;
         final View decor = getWindow().getDecorView();
         ViewTreeObserver observer = decor.getViewTreeObserver();
         if (!observer.isAlive()) {
-            decor.post(() -> animateClassicMoveReflow(before));
+            decor.post(() -> animateClassicMoveReflow(before, afterLayout));
             return;
         }
         observer.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
@@ -4435,8 +4517,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 ViewTreeObserver current = decor.getViewTreeObserver();
                 if (current.isAlive()) current.removeOnPreDrawListener(this);
                 if (generation != classicMoveReflowGeneration) return true;
+                // The new layout is known here and not yet drawn, so the picked-up card, the
+                // scroll position and the slide all change in this one frame.
+                afterLayout.run();
+                if (generation != classicMoveReflowGeneration) return true;
                 animateClassicMoveReflowInRecycler(before, dockRecycler, true);
-                animateClassicMoveReflowInRecycler(before, grid, false);
+                if (!horizontalCarouselMode) animateClassicMoveReflowInRecycler(before, grid, false);
                 if (classicMoveReflowAnimations.isEmpty()) {
                     classicMoveReflowPending = false;
                     if (movingPos >= 0) syncFocusedAppGliderImmediately();
@@ -4457,8 +4543,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             Rect previous = key == null ? null : before.get(key);
             View card = holder.itemView.findViewById(R.id.card);
             if (previous == null || card == null) continue;
-            Rect current = new Rect();
-            if (!card.getGlobalVisibleRect(current)) continue;
+            Rect current = cardPositionInRoot(card);
+            if (current == null) continue;
             float dx = previous.left - current.left;
             float dy = previous.top - current.top;
             if (Math.abs(dx) < 1f && Math.abs(dy) < 1f) continue;
@@ -4512,11 +4598,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     private void stepMove(int keyCode) {
         if (movingPos < 0 || movingRecycler == null) return;
-        if (!horizontalCarouselMode) {
-            long now = android.os.SystemClock.uptimeMillis();
-            if (now - lastClassicMoveAt < 130L) return;
-            lastClassicMoveAt = now;
-        }
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastClassicMoveAt < 130L) return;
+        lastClassicMoveAt = now;
         // Keep the selected app anchored by identity, not by a RecyclerView position that
         // may have become stale during notifyDataSetChanged()/layout after the previous move.
         if (movingKey == null) {
@@ -4531,7 +4615,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
         if (!horizontalCarouselMode) {
             // Classic Home Universal moves one ordered inventory. Dock/Grid membership is
-            // recalculated from the first COLUMNS entries after every preview move.
+            // recalculated from the first dock-capacity entries after every preview move.
             List<AppAdapter.Entry> ordered = adapter.allEntriesSnapshot();
             int currentIndex = -1;
             int movableCount = ordered.size();
@@ -4554,7 +4638,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             int dy = keyCode == KeyEvent.KEYCODE_DPAD_UP ? -1
                     : keyCode == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : 0;
             int target = ClassicAppMovePolicy.target(
-                    currentIndex, movableCount, COLUMNS, dx, dy);
+                    currentIndex, movableCount, dockAdapter.dockCapacity(), COLUMNS, dx, dy);
             if (ClassicAppMovePolicy.isBoundaryBump(currentIndex, target)) {
                 SoundEffects.playNav();
                 return;
@@ -4564,14 +4648,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             SoundEffects.playNav();
 
             View previousCard = movingCard;
-            dockAdapter.refresh();
+            dockAdapter.refreshAfterMove();
             boolean nowInDock = dockAdapter.positionOf(movingKey) >= 0;
             // The current Glass UI reveals its Grid on demand. When Classic Move Mode
             // transfers a Dock app into the Grid, reveal that destination before restoring focus.
             if (!nowInDock) horizontalGridExpanded = true;
             if (classicHomeHostActive) refreshClassicMoveAdapters();
             else applyDockLayout();
-            animateClassicMoveReflow(previousRects);
             int resolved = nowInDock ? dockAdapter.positionOf(movingKey) : adapter.positionOf(movingKey);
             if (resolved < 0) {
                 finishMove();
@@ -4580,7 +4663,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             movingDock = nowInDock;
             movingRecycler = nowInDock ? dockRecycler : grid;
             movingPos = resolved;
-            restoreMovingTile(nowInDock, movingKey, resolved, previousCard, 8);
+            final String key = movingKey;
+            animateClassicMoveReflow(previousRects,
+                    () -> restoreMovingTile(nowInDock, key, resolved, previousCard, 8));
             return;
         }
 
@@ -4600,12 +4685,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 if (keyCode != KeyEvent.KEYCODE_DPAD_LEFT && keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return;
                 int target = keyCode == KeyEvent.KEYCODE_DPAD_LEFT
                         ? currentPosition - 1 : currentPosition + 1;
-                if (target < 0 || target > dockAdapter.lastMovable()
-                        || !dockAdapter.move(currentPosition, target)) return;
+                if (target < 0 || target > dockAdapter.lastMovable()) {
+                    SoundEffects.playNav();
+                    return;
+                }
+                Map<String, Rect> previousRects = captureClassicMoveCardRects();
+                if (!dockAdapter.move(currentPosition, target)) return;
+                SoundEffects.playNav();
                 int resolved = dockAdapter.positionOf(movingKey);
                 if (resolved < 0) { finishMove(); return; }
                 movingPos = resolved;
-                restoreMovingTile(true, movingKey, resolved, movingCard, 3);
+                final String key = movingKey;
+                final View previousCard = movingCard;
+                animateClassicMoveReflow(previousRects,
+                        () -> restoreMovingTile(true, key, resolved, previousCard, 3));
                 return;
             }
 
@@ -4899,10 +4992,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                     ? classicPendingGridPosition : position;
             ClassicGridNavigationPolicy.Target classicTarget = ClassicGridNavigationPolicy.fromGrid(
                     logicalPosition, keyCode, COLUMNS, count,
-                    dockAdapter == null ? 0 : dockAdapter.getItemCount());
+                    dockAdapter == null ? 0 : dockAdapter.getItemCount(),
+                    dockAdapter == null ? COLUMNS : dockAdapter.dockCapacity());
             if (classicTarget.dock) {
                 classicPendingGridPosition = RecyclerView.NO_POSITION;
-                focusDockTile(classicTarget.position);
+                // Six Dock slots share five columns: going straight back up returns to the same slot.
+                boolean sameColumn = logicalPosition == classicReturnColumn
+                        && classicReturnSlot < dockAdapter.getItemCount();
+                focusDockTile(sameColumn ? classicReturnSlot : classicTarget.position);
             } else if (classicTarget.position != logicalPosition) {
                 classicPendingGridPosition = classicTarget.position;
                 focusTile(classicTarget.position);
@@ -5026,6 +5123,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         else focusTopBarFallback();
     }
 
+    /** DOWN from the header: the first Dock app, or in the long carousel the app last used there. */
+    private void focusDockFromHeader() {
+        if (dockAdapter == null || dockAdapter.getItemCount() == 0) focusTile(0);
+        else if (horizontalCarouselMode) focusLastDockTile();
+        else focusDockTile(0);
+    }
+
     private void focusLastDockTile() {
         if (dockAdapter == null || dockAdapter.getItemCount() == 0) {
             focusTile(0);
@@ -5096,14 +5200,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             RecyclerView.ViewHolder targetHolder = dockRecycler.findViewHolderForAdapterPosition(targetPosition);
             View targetCard = targetHolder == null ? null : targetHolder.itemView.findViewById(R.id.card);
             View sourceCard = focusedCardFromCurrentFocus();
-            if (targetCard != null && targetCard.isShown() && targetCard.isFocusable()
-                    && sourceCard != null && isDescendantOf(sourceCard, grid)) {
-                if (!ClassicAppMovePolicy.isScrollSettled(classicHomeScroll.getScrollY(), 0)) {
+            boolean ready = targetCard != null && targetCard.isShown() && targetCard.isFocusable();
+            if (ready && targetCard.isFocused()) {
+                onDockTileFocused(dockAdapter.keyAt(targetPosition), targetCard);
+            } else if (ready) {
+                if (sourceCard != null && isDescendantOf(sourceCard, grid)
+                        && !ClassicAppMovePolicy.isScrollSettled(classicHomeScroll.getScrollY(), 0)) {
                     beginClassicGliderBlend(sourceCard, targetCard);
                 }
                 targetCard.requestFocus();
             }
             classicHomeScroll.glideTo(0, reducedMotion);
+            // Focus lands in the same key event. Waiting a frame dropped a second press that
+            // arrived before it, because the next step was still counted from the old tile.
+            if (ready && targetCard.isFocused()) return;
             dockRecycler.postOnAnimation(() -> focusDockTileWhenLaidOut(targetPosition, 10, requestGeneration));
             return;
         }
@@ -5197,8 +5307,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             settleHorizontalCarouselOffset(targetOffset, slotWidth);
             if (horizontalCarouselGliderAnchored) {
                 horizontalCarouselGliderAnchored = false;
-                if (position == 0) moveFocusedDockGlider(false);
-                else syncFocusedDockGlider();
+                moveFocusedDockGlider(false);
             }
             return;
         }
@@ -5239,11 +5348,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                         settleHorizontalCarouselOffset(targetOffset, slotWidth);
                         if (horizontalCarouselGliderAnchored) {
                             horizontalCarouselGliderAnchored = false;
-                            if (position == 0) {
-                                // Returning to the carousel's first slot changes the focus lane
-                                // from slot two to slot one; glide there after the row has settled.
-                                dockRecycler.postOnAnimation(() -> moveFocusedDockGlider(false));
-                            }
+                            // Ask for the tile that has focus now, not the one this pan began with:
+                            // a fast 2 -> 1 -> 0 ends in slot one while this pan was for slot two.
+                            moveFocusedDockGlider(false);
                         } else {
                             syncFocusedDockGlider();
                         }
@@ -5713,7 +5820,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 return;
             }
             final int target = NavigationState.resolveHomePosition(-1, position, adapter.getItemCount());
-            grid.post(() -> focusClassicGridTileWhenLaidOut(target, requestGeneration, 10));
+            if (classicGridChromeHidden && !grid.isComputingLayout()
+                    && grid.findViewHolderForAdapterPosition(target) != null) {
+                focusClassicGridTileWhenLaidOut(target, requestGeneration, 10);
+            } else {
+                grid.post(() -> focusClassicGridTileWhenLaidOut(target, requestGeneration, 10));
+            }
             return;
         }
         if (!dockVertical && !horizontalGridExpanded) {
@@ -7220,12 +7332,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     private void applyDockPreferenceChange() {
+        // Changing mode moves the Dock to another parent, which drops its focus on the first header
+        // control. Give it back to the same app; the settings window keeps its own focus.
+        final boolean appHadFocus = focusedCardFromCurrentFocus() != null;
+        classicReturnColumn = RecyclerView.NO_POSITION;
         if (adapter != null) adapter.invalidateDockSnapshot();
         if (dockAdapter != null) dockAdapter.refresh();
         applyDockLayout();
         // The settings surface is modal. Re-layout Home underneath it without stealing focus
         // from the active settings row; the persisted tile identity remains the return target.
-        if (gridWrap != null) gridWrap.post(this::applyDockLayout);
+        if (gridWrap != null) gridWrap.post(() -> {
+            applyDockLayout();
+            if (appHadFocus) root.post(this::focusLastTile);
+        });
     }
 
     void showSoundEffectsDialog() {

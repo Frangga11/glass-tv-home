@@ -12,7 +12,9 @@ class HomeTwoRowDpadWeatherListenerContractTest(unittest.TestCase):
         start = MAIN.index("View.OnKeyListener pillKeys")
         end = MAIN.index("if (locationPill != null) locationPill.setOnKeyListener", start)
         keys = MAIN[start:end]
-        self.assertIn("focusDockTile(0)", keys)
+        self.assertIn("focusDockFromHeader()", keys)
+        helper = MAIN[MAIN.index("private void focusDockFromHeader()"):MAIN.index("private void focusLastDockTile()")]
+        self.assertIn("else focusDockTile(0);", helper)
         self.assertIn("The Dock is the primary visible app row", keys)
 
     def test_weather_aqi_has_one_authoritative_key_listener(self):
@@ -22,7 +24,7 @@ class HomeTwoRowDpadWeatherListenerContractTest(unittest.TestCase):
         weather_keys = MAIN[start:end]
         self.assertIn("locationPill.requestFocus()", weather_keys)
         self.assertIn("btnHome.requestFocus()", weather_keys)
-        self.assertIn("focusDockTile(0)", weather_keys)
+        self.assertIn("focusDockFromHeader()", weather_keys)
 
     def test_overflow_first_row_up_returns_to_same_dock_column(self):
         start = MAIN.index("public boolean onTileVerticalKey(int position, int keyCode)")

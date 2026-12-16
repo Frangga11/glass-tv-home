@@ -31,7 +31,9 @@ class HomeSharedCyanBreathingFocusRowsTest(unittest.TestCase):
         self.assertIn("breathAnimator.setRepeatMode(ValueAnimator.REVERSE)", source)
         self.assertIn("breathAnimator.setRepeatCount(ValueAnimator.INFINITE)", source)
         self.assertIn("TvUiTokens.ACCENT_CYAN", source)
-        self.assertIn("new int[]{topColor, bottomColor}", source)
+        self.assertIn("Color.argb(245, 255, 255, 255)", source)
+        # Shaders are built per size, never per frame of the endless animation.
+        self.assertNotIn("new LinearGradient", source[source.index("protected void onDraw"):])
         self.assertIn("canvas.drawRoundRect(glowBounds", source)
         self.assertIn("canvas.drawLine(", source)
 

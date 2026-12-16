@@ -54,4 +54,24 @@ public class ClassicAppMovePolicyTest {
         org.junit.Assert.assertFalse(ClassicAppMovePolicy.isScrollSettled(100, 140));
     }
 
+    @Test public void dockAndGridRowsMayHaveDifferentLengths() {
+        // Dock of four, then Grid rows of five: 0-3 | 4-8 | 9-11
+        assertEquals(3, ClassicAppMovePolicy.target(3, 12, 4, 5, 1, 0));
+        assertEquals(4, ClassicAppMovePolicy.target(0, 12, 4, 5, 0, 1));
+        assertEquals(0, ClassicAppMovePolicy.target(4, 12, 4, 5, 0, -1));
+        assertEquals(9, ClassicAppMovePolicy.target(4, 12, 4, 5, 0, 1));
+        assertEquals(8, ClassicAppMovePolicy.target(8, 12, 4, 5, 1, 0));
+        // Dock of six, then rows of five: 0-5 | 6-10 | 11
+        assertEquals(5, ClassicAppMovePolicy.target(4, 12, 6, 5, 1, 0));
+        assertEquals(10, ClassicAppMovePolicy.target(5, 12, 6, 5, 0, 1));
+        assertEquals(5, ClassicAppMovePolicy.target(10, 12, 6, 5, 0, -1));
+    }
+
+    @Test public void equalLengthsKeepTheOriginalClassicRule() {
+        int[][] steps = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
+        for (int i = 0; i < 13; i++) for (int[] d : steps) {
+            assertEquals(ClassicAppMovePolicy.target(i, 13, 5, d[0], d[1]),
+                    ClassicAppMovePolicy.target(i, 13, 5, 5, d[0], d[1]));
+        }
+    }
 }

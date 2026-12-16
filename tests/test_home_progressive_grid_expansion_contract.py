@@ -415,6 +415,17 @@ class FocusShapeAndMoveModeSyncContractTest(unittest.TestCase):
         self.assertIn("card.requestFocus()", MAIN[MAIN.index("private void commitClassicGridFocus"):MAIN.index("private void focusTileWhenLaidOut")])
         self.assertIn("private void runAfterClassicHomeLayout", MAIN)
 
+    def test_horizontal_layout_pass_does_not_rebind_unchanged_geometry(self):
+        park = MAIN[MAIN.index("private boolean parkDock()"):MAIN.index("/** Applies the 30dp")]
+        self.assertLess(park.index("if (horizontalCarouselMode && carouselGeometryIsCurrent()) return true;"),
+                        park.index("        applyDockLayout();"))
+
+    def test_move_mode_measures_cards_before_cancelling_the_running_slide(self):
+        capture = MAIN[MAIN.index("private Map<String, Rect> captureClassicMoveCardRects()"):
+                       MAIN.index("private void captureClassicMoveRects(")]
+        self.assertLess(capture.index("captureClassicMoveRects("),
+                        capture.index("cancelClassicMoveReflowAnimations();"))
+
     def test_classic_scroll_never_uses_framework_smooth_scroll(self):
         # ScrollView.smoothScrollTo() jumps when called twice within 250 ms.
         self.assertNotIn("classicHomeScroll.smoothScrollTo", MAIN)
