@@ -14,6 +14,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowChoreographer;
 
 import java.time.Duration;
 
@@ -24,6 +25,9 @@ public class ClassicHomeScrollViewTest {
     private int ends;
 
     @Before public void setUp() {
+        // Real 16 ms frames tied to the clock; by default one idle() plays an animation to its end.
+        ShadowChoreographer.setPaused(true);
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
         scroll = new ClassicHomeScrollView(RuntimeEnvironment.getApplication());
         View content = new View(RuntimeEnvironment.getApplication());
         content.setMinimumHeight(3000);
@@ -55,6 +59,8 @@ public class ClassicHomeScrollViewTest {
         scroll.glideTo(400, false);
         advance(64);
         int mid = scroll.getScrollY();
+        assertTrue("must still be mid-flight, was at " + mid, scroll.isGliding() && mid > 0 && mid < 400);
+        assertEquals(0, ends);
         scroll.glideTo(800, false);
         assertEquals(mid, scroll.getScrollY(), 1);
         advance(500);
