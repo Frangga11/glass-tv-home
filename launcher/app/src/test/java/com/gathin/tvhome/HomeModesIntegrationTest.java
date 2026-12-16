@@ -76,7 +76,7 @@ public class HomeModesIntegrationTest {
             CarouselRecyclerView dock = field("dockRecycler");
             assertTrue(at + "Dock must be on screen", dock.isShown() && dock.getHeight() > 0);
             assertTrue(at + "every app belongs to the carousel", dock.getAdapter().getItemCount() >= APPS);
-            assertFalse(at + "tray must be drawn", this.<DockDecoration>field("tray").area.isEmpty());
+            assertFalse(at + "tray must be drawn", trayIsMissing());
             assertLayoutIsAtRest(at);
 
             home.findViewById(R.id.btnHome).requestFocus();
@@ -84,12 +84,12 @@ public class HomeModesIntegrationTest {
             assertTrue(at + "DOWN must reach the Dock from the header", focusedIn(dock) >= 0);
             for (int i = 0; i < APPS; i++) press(KeyEvent.KEYCODE_DPAD_LEFT, 0);
             frames(40);
-            assertEquals(at, 0, focusedIn(dock));
+            assertEquals(at + state(), 0, focusedIn(dock));
 
             float lane = Float.NaN;
             for (int i = 1; i <= 6; i++) {
                 press(KeyEvent.KEYCODE_DPAD_RIGHT, 30);
-                assertEquals(at, i, focusedIn(dock));
+                assertEquals(at + state(), i, focusedIn(dock));
                 float x = centerX(focusedCard());
                 if (i > 1) assertEquals(at + "the selected app rests in one lane", lane, x, 1.5f);
                 lane = x;
@@ -98,11 +98,11 @@ public class HomeModesIntegrationTest {
             // Presses faster than frames must all count, and end with the cursor on the right app.
             for (int i = 0; i < 3; i++) press(KeyEvent.KEYCODE_DPAD_RIGHT, 0);
             frames(40);
-            assertEquals(at, 9, focusedIn(dock));
+            assertEquals(at + state(), 9, focusedIn(dock));
             assertGliderOnFocusedCard(at + "after fast right");
             for (int i = 0; i < 9; i++) press(KeyEvent.KEYCODE_DPAD_LEFT, 2);
             frames(40);
-            assertEquals(at, 0, focusedIn(dock));
+            assertEquals(at + state(), 0, focusedIn(dock));
             assertGliderOnFocusedCard(at + "after fast left");
 
             press(KeyEvent.KEYCODE_DPAD_RIGHT, 30);
@@ -120,14 +120,14 @@ public class HomeModesIntegrationTest {
             choose(DockPreferences.Orientation.VERTICAL, capacity);
             CarouselRecyclerView dock = field("dockRecycler");
             RecyclerView grid = field("grid");
-            assertEquals(at, capacity, dock.getAdapter().getItemCount());
+            assertEquals(at + state(), capacity, dock.getAdapter().getItemCount());
             assertTrue(at + "Dock must be on screen", dock.isShown() && dock.getHeight() > 0);
-            assertFalse(at + "tray must be drawn", this.<DockDecoration>field("tray").area.isEmpty());
+            assertFalse(at + "tray must be drawn", trayIsMissing());
 
             home.findViewById(R.id.btnHome).requestFocus();
             press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
             for (int slot = 0; slot < capacity; slot++) {
-                assertEquals(at, slot, focusedIn(dock));
+                assertEquals(at + state(), slot, focusedIn(dock));
                 press(KeyEvent.KEYCODE_DPAD_DOWN, 60);
                 int cell = focusedIn(grid);
                 assertTrue(at + "slot " + slot + " must lead into the first Grid row, was " + cell,
@@ -147,7 +147,7 @@ public class HomeModesIntegrationTest {
         for (int round = 0; round < 2; round++) {
             choose(DockPreferences.Orientation.HORIZONTAL, 5);
             CarouselRecyclerView dock = field("dockRecycler");
-            assertTrue(dock.isShown() && !this.<DockDecoration>field("tray").area.isEmpty());
+            assertTrue(dock.isShown() && !trayIsMissing());
             assertTrue(dock.getAdapter().getItemCount() >= APPS);
             choose(DockPreferences.Orientation.VERTICAL, 5);
             assertEquals(5, dock.getAdapter().getItemCount());
@@ -169,20 +169,20 @@ public class HomeModesIntegrationTest {
             String key = dockAdapter.keyAt(0);
             startMove(key, true);
             press(KeyEvent.KEYCODE_DPAD_RIGHT, 20);
-            assertEquals(at, 1, dockAdapter.positionOf(key));
-            assertEquals(at, 1, focusedIn(dock));
+            assertEquals(at + state(), 1, dockAdapter.positionOf(key));
+            assertEquals(at + state(), 1, focusedIn(dock));
             press(KeyEvent.KEYCODE_DPAD_DOWN, 40);
-            assertEquals(at, 1, gridAdapter.positionOf(key));
-            assertEquals(at, 1, focusedIn(grid));
-            assertEquals(at, capacity, dockAdapter.getItemCount());
+            assertEquals(at + state(), 1, gridAdapter.positionOf(key));
+            assertEquals(at + state(), 1, focusedIn(grid));
+            assertEquals(at + state(), capacity, dockAdapter.getItemCount());
             press(KeyEvent.KEYCODE_DPAD_RIGHT, 20);
-            assertEquals(at, 2, gridAdapter.positionOf(key));
-            assertEquals(at, 2, focusedIn(grid));
+            assertEquals(at + state(), 2, gridAdapter.positionOf(key));
+            assertEquals(at + state(), 2, focusedIn(grid));
             assertGliderOnFocusedCard(at + "while moving");
             home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER));
             home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER));
             frames(40);
-            assertEquals(at, 2, gridAdapter.positionOf(key));
+            assertEquals(at + state(), 2, gridAdapter.positionOf(key));
 
             choose(DockPreferences.Orientation.HORIZONTAL, capacity);
             home.findViewById(R.id.btnHome).requestFocus();
@@ -193,13 +193,36 @@ public class HomeModesIntegrationTest {
             startMove(key, true);
             press(KeyEvent.KEYCODE_DPAD_RIGHT, 20);
             press(KeyEvent.KEYCODE_DPAD_RIGHT, 20);
-            assertEquals(at, from + 2, dockAdapter.positionOf(key));
-            assertEquals(at, from + 2, focusedIn(dock));
+            assertEquals(at + state(), from + 2, dockAdapter.positionOf(key));
+            assertEquals(at + state(), from + 2, focusedIn(dock));
             assertGliderOnFocusedCard(at + "while moving in the carousel");
             home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER));
             home.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER));
             frames(40);
         }
+    }
+
+    /** The tray records where it was drawn, so draw the Dock once and look. */
+    private boolean trayIsMissing() throws Exception {
+        View dock = field("dockRecycler");
+        dock.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(
+                dock.getWidth(), dock.getHeight(), android.graphics.Bitmap.Config.ARGB_8888)));
+        return this.<DockDecoration>field("tray").area.isEmpty();
+    }
+
+    private String state() throws Exception {
+        View focus = home.getCurrentFocus();
+        RecyclerView dock = field("dockRecycler"), grid = field("grid");
+        StringBuilder s = new StringBuilder(" [focus=").append(focus == null ? "none"
+                : home.getResources().getResourceEntryName(focus.getId())).append(" attached=")
+                .append(focus != null && focus.isAttachedToWindow()).append(" dockChildren=");
+        for (int i = 0; i < dock.getChildCount(); i++) {
+            s.append(dock.getChildAdapterPosition(dock.getChildAt(i))).append(',');
+        }
+        s.append(" gridChildren=").append(grid.getChildCount()).append(" movingPos=")
+                .append(this.<Integer>field("movingPos")).append(" pendingLayout=")
+                .append(dock.isLayoutRequested()).append("] ");
+        return s.toString();
     }
 
     private void assertLayoutIsAtRest(String at) throws Exception {
