@@ -27,6 +27,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowInstrumentation;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -48,6 +49,8 @@ public class SettingsPopupTest {
     private MainActivity home;
 
     @Before public void launchHome() {
+        // A TV is driven by its remote, never by touch.
+        ShadowInstrumentation.getInstrumentation().setInTouchMode(false);
         controller = Robolectric.buildActivity(HomeModesIntegrationTest.FocusReportingHome.class).setup();
         home = controller.get();
         settle();
@@ -106,7 +109,7 @@ public class SettingsPopupTest {
     @Test public void rebuildingAPageLeavesTheCursorWhereItWas() {
         View popup = open(NavigationState.TAB_STANDBY, 0);
         View control = popup.findViewWithTag("standby.enabled");
-        assertTrue(control.requestFocus());
+        assertTrue("the remote can reach it", control.requestFocus());
         ModernSettingsDialog.refreshPane();
         settle();
         View after = popup.findFocus();
