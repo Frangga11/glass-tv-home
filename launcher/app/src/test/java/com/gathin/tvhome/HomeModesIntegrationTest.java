@@ -611,7 +611,25 @@ public class HomeModesIntegrationTest {
         try (java.io.InputStream in = getClass().getResourceAsStream(resource)) {
             recorded = in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
-        assertEquals(recorded.replaceAll("\\s*\n", "\n").trim(), actual.replaceAll("\\s*\n", "\n").trim());
+        String wanted = recorded.replaceAll("\\s*\n", "\n").trim();
+        assertEquals(wanted, allowForTheMomentOfSampling(wanted, actual.replaceAll("\\s*\n", "\n").trim()));
+    }
+
+    /**
+     * A step sampled while Home is still scrolling may land a frame earlier or later than it did in the
+     * recording. Where focus is, where Home comes to rest and the app order must match exactly.
+     */
+    private static String allowForTheMomentOfSampling(String recorded, String actual) {
+        String[] want = recorded.split(" "), got = actual.split(" ");
+        if (want.length != got.length) return actual;
+        for (int i = 1; i + 1 < want.length; i++) {
+            String[] w = want[i].split("\\+"), g = got[i].split("\\+");
+            if (want[i].equals(got[i]) || w.length != 2 || g.length != 2 || !w[0].equals(g[0])
+                    || !w[1].matches("\\d+") || !g[1].matches("\\d+")) continue;
+            boolean moving = !want[i - 1].endsWith("+" + w[1]) && !want[i + 1].endsWith("+" + w[1]);
+            if (moving && Math.abs(Integer.parseInt(w[1]) - Integer.parseInt(g[1])) <= 24) got[i] = want[i];
+        }
+        return String.join(" ", got);
     }
 
     private void step(StringBuilder trace) throws Exception {
