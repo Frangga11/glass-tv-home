@@ -49,8 +49,9 @@ jobs:
       - name: TEMP popup pictures
         if: always()
         run: |
+          python3 -m pip install -q pillow
           cd launcher/app/build/test-results/testReleaseUnitTest/popup
-          for f in *.png; do convert "$f" -resize 900x -quality 60 p.jpg || python3 -c "print('no convert')"; echo "PIC $f"; base64 -w 2000 p.jpg | sed 's/^/B64 /'; done
+          for f in *.png; do python3 -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').resize((1000,562)).save('p.jpg', quality=70)" "$f"; echo "PIC $f"; base64 -w 2000 p.jpg | sed 's/^/B64 /'; done
       - name: Upload Android unit test reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
