@@ -1349,7 +1349,7 @@ public class WallpaperUploadServer {
                 "</head>\n" +
                 "<body>\n" +
                 "  <div class=\"card\">\n" +
-                "    <div class=\"badge\">Dempo Home</div>\n" +
+                "    <div class=\"badge\">Dempo Home • by @imsomangge</div>\n" +
                 "    <h1>" + htmlText(R.string.wallpaper_page_heading) + "</h1>\n" +
                 "    <p class=\"subtitle\">" + htmlText(R.string.wallpaper_page_intro) + "</p>\n" +
                 "\n" +
