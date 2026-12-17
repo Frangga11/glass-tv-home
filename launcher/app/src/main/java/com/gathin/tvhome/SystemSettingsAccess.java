@@ -16,6 +16,7 @@ final class SystemSettingsAccess {
                 || Settings.ACTION_ACCESSIBILITY_SETTINGS.equals(action)
                 || Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS.equals(action)
                 || Settings.ACTION_HOME_SETTINGS.equals(action)
+                || Settings.ACTION_APPLICATION_DETAILS_SETTINGS.equals(action) // has an Open button
                 || Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS.equals(action);
     }
 

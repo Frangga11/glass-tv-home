@@ -23,6 +23,7 @@
     <string name="vpn">VPN</string>
     <string name="vpn_off">VPN off</string>
     <string name="home_settings">Default home screen</string>
+    <string name="system_home">System Home</string>
     <string name="home_settings_help">Choose a home screen in system settings, then press Home.</string>
     <string name="input_key_service_description">Opens the TV input switcher and observes foreground-app changes so Glass TV can adapt its Live TV, HDMI and Azan behavior.</string>
     <string name="home_key_name">Home button</string>
@@ -154,8 +155,10 @@
     <string name="profile_created">✨ Profile %1$s created!</string>
 
     <string name="incorrect_pin">❌ Incorrect PIN. Please try again.</string>
+    <string name="pin_wait">⏳ Too many incorrect PINs. Try again in %1$d seconds.</string>
     <string name="pin_four_digits">Please enter your 4-digit PIN</string>
 
+    <string name="update_channel_disabled">In-app updates are currently turned off.</string>
     <string name="update_checking">🔄 Checking for updates...</string>
     <string name="update_http_failure">❌ Could not check the update server (HTTP %1$d)</string>
     <string name="update_latest_version">✅ Glass TV Home is up to date (v%1$s)!</string>
@@ -262,6 +265,8 @@
     <string name="confirm_pin_hint">Confirm new PIN</string>
     <string name="new_pin_title">Set New PIN</string>
     <string name="new_pin_message">Create a 4-digit PIN and enter it again to confirm.</string>
+    <string name="new_pin_required_message">Create your own PIN first. Everyone knows the default PIN 0000, so Child Mode would not be safe.</string>
+    <string name="pin_default_not_allowed">Do not use 0000, it is the default PIN.</string>
     <string name="pin_updated">Security PIN updated successfully.</string>
     <string name="done_action">DONE</string>
     <string name="set_default_home_title">🏠 Set Glass TV as the Default Home Screen</string>
@@ -341,7 +346,7 @@
     <string name="hide_apps_title">👁️ Hide Apps from Home Screen</string>
     <string name="lock_apps_title">🔒 Lock Apps with a 4-Digit PIN</string>
     <string name="hide_apps_description">Selected apps will not appear on the Home Screen.</string>
-    <string name="lock_apps_description">A PIN will be required to open selected apps.</string>
+    <string name="lock_apps_description">A PIN will be required to open selected apps. Newly installed apps stay locked until you review them here.</string>
     <string name="uv_low">Low</string>
     <string name="uv_moderate">Moderate</string>
     <string name="uv_high">High</string>
@@ -700,7 +705,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_available_networks">Nearby networks</string>
     <string name="wifi_scan_idle">Network lists are available only when Android permits scanning.</string>
     <string name="wifi_scan_loading">Scanning for networks…</string>
-    <string name="wifi_scan_updated">Android updated the network list.</string>
+    <string name="wifi_scan_updated"></string>
     <string name="wifi_scan_limited">Android limited the scan. Showing last results if available.</string>
     <string name="wifi_scan_timeout">The scan did not return results. Try again later.</string>
     <string name="wifi_scan_unavailable">Network scanning is unavailable on this device.</string>
@@ -718,6 +723,8 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_security_secured">Secured network</string>
     <string name="wifi_security_open">Open network</string>
     <string name="wifi_signal_bars">%1$d</string>
+    <string name="apps_other_label">APLIKASI LAINNYA • TAHAN OK UNTUK ATUR</string>
+    <string name="app_move_hint">Move with the arrow keys. OK: save. Back: cancel.</string>
     <string name="global_settings_header">Launcher Settings</string>
     <string name="quick_settings_language_title">Language</string>
     <string name="quick_settings_input_title">Input</string>

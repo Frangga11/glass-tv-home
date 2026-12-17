@@ -47,7 +47,6 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         self.assertIn("dockParams.bottomMargin = dockBottomMargin;", dock_layout)
         self.assertNotIn("dockParams.bottomMargin = horizontalGridExpanded", dock_layout)
         self.assertIn("return safeBottomInsetPx(density) - trayBottomInset", GEOMETRY)
-        self.assertIn("dockParams.bottomMargin = DockGeometry.safeBottomInsetPx(density)", dock_layout)
 
     def test_legacy_home_weather_refresh_cannot_overwrite_shared_weather_aqi_text(self):
         start = MAIN.index("private void showHomeWeather(HomeWeather.Line line)")
@@ -124,16 +123,22 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         self.assertIn("gridFocusRequestGeneration++;", lifecycle)
 
         focus_start = MAIN.index("private void focusTile(int position)")
-        focus_end = MAIN.index("private void alignHorizontalGridRowToGlass", focus_start)
+        focus_end = MAIN.index("private void stopGridScroll()", focus_start)
         focus = MAIN[focus_start:focus_end]
         # focusTile() issues a generation token; the deferred layout callback owns
         # the stale-request guard so newer focus destinations cannot be stolen.
         self.assertIn("final int requestGeneration = ++gridFocusRequestGeneration;", focus)
-        deferred_start = MAIN.index("private void focusTileWhenLaidOut")
+        deferred_start = MAIN.index("private void focusClassicGridTileWhenLaidOut")
         deferred_end = MAIN.index("// ---- top bar", deferred_start)
         deferred = MAIN[deferred_start:deferred_end]
-        self.assertIn("if (requestGeneration != gridFocusRequestGeneration) return;", deferred)
-        self.assertIn("grid.postOnAnimation(() -> focusTileWhenLaidOut", focus)
+        self.assertIn("requestGeneration != gridFocusRequestGeneration", deferred)
+        self.assertIn("focusClassicGridTileWhenLaidOut(target, requestGeneration, 10)", focus)
+
+    def test_focus_restore_reapplies_the_cursor_for_an_already_focused_card(self):
+        dock = MAIN[MAIN.index("private void focusDockTileWhenLaidOut"):MAIN.index("private void focusTile(int position)")]
+        self.assertIn("if (card.isFocused()) onDockTileFocused(dockAdapter.keyAt(position), card);", dock)
+        grid = MAIN[MAIN.index("private void commitClassicGridFocus"):MAIN.index("// ---- top bar")]
+        self.assertIn("onTileFocused(position, card);", grid)
 
     def test_resume_focus_restore_does_not_steal_a_newer_user_focus_target(self):
         start = MAIN.index("private void restoreFocus()")
@@ -148,22 +153,7 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         global_focus_start = MAIN.index("addOnGlobalFocusChangeListener((oldF, newF) -> {")
         global_focus_end = MAIN.index("packageFilter.addAction", global_focus_start)
         global_focus = MAIN[global_focus_start:global_focus_end]
-        self.assertIn("if (newF != null && !onTile && !moveHandoffPending) gridFocusRequestGeneration++;", global_focus)
-
-    def test_horizontal_grid_focus_restore_reapplies_glass_for_already_focused_card(self):
-        start = MAIN.index("private void focusTileWhenLaidOut")
-        end = MAIN.index("// ---- top bar", start)
-        focus_restore = MAIN[start:end]
-        self.assertIn("if (card.isFocused()) onTileFocused(position, card);", focus_restore)
-        self.assertIn("else card.requestFocus();", focus_restore)
-
-        dock_start = MAIN.index("private void focusDockTileWhenLaidOut")
-        dock_end = MAIN.index("private void focusTile(int position)", dock_start)
-        dock_restore = MAIN[dock_start:dock_end]
-        self.assertIn(
-            "if (card.isFocused()) onDockTileFocused(dockAdapter.keyAt(position), card);",
-            dock_restore,
-        )
+        self.assertIn("if (newF != null && !onTile) gridFocusRequestGeneration++;", global_focus)
 
     def test_location_altitude_uses_bilingual_resources_without_approximation_symbol(self):
         self.assertIn(
@@ -248,7 +238,7 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         end = MAIN.index("private void focusTile(int position)", start)
         dock_focus = MAIN[start:end]
         self.assertIn("final int requestGeneration = ++gridFocusRequestGeneration;", dock_focus)
-        self.assertIn("focusDockTileWhenLaidOut(targetPosition, 3, requestGeneration);", dock_focus)
+        self.assertIn("focusDockTileWhenLaidOut(targetPosition, 20, requestGeneration);", dock_focus)
         self.assertIn(
             "private void focusDockTileWhenLaidOut(int position, int attemptsRemaining, int requestGeneration)",
             dock_focus,
@@ -265,7 +255,7 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         binding = MAIN[start:end]
         self.assertIn("prayerHeaderView.setFocusable(true);", binding)
         self.assertIn("prayerHeaderView.setClickable(true);", binding)
-        self.assertIn("prayerHeaderView.setOnClickListener(v -> showPrayerPopup());", binding)
+        self.assertIn("prayerHeaderView.setOnClickListener(v -> prayerPopup.showPrayerPopup());", binding)
         self.assertIn("KEYCODE_DPAD_CENTER", binding)
         self.assertIn("KEYCODE_ENTER", binding)
         self.assertIn("KEYCODE_DPAD_DOWN", binding)
@@ -274,7 +264,7 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         self.assertIn("prayerTableView.setFocusable(false);", binding)
         self.assertIn("prayerTableView.setClickable(false);", binding)
         self.assertIn("setOnFocusChangeListener", binding)
-        self.assertIn("prayerHeaderView.setOnClickListener(v -> showPrayerPopup());", binding)
+        self.assertIn("prayerHeaderView.setOnClickListener(v -> prayerPopup.showPrayerPopup());", binding)
         self.assertIn("v.performClick();", binding)
         self.assertIn("KEYCODE_BUTTON_A", binding)
 
@@ -332,8 +322,9 @@ class HomeLayoutBoundsContractTest(unittest.TestCase):
         start = MAIN.index("View.OnKeyListener pillKeys")
         end = MAIN.index("if (locationPill != null) locationPill.setOnKeyListener", start)
         keys = MAIN[start:end]
-        for key in ("KEYCODE_DPAD_CENTER", "KEYCODE_ENTER", "KEYCODE_NUMPAD_ENTER",
-                    "KEYCODE_DPAD_UP", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT",
+        for key in ("KEYCODE_DPAD_CENTER", "KEYCODE_ENTER", "KEYCODE_NUMPAD_ENTER"):
+            self.assertIn(key, keys)
+        for key in ("KEYCODE_DPAD_UP", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT",
                     "KEYCODE_DPAD_RIGHT"):
             self.assertIn(key, keys)
         self.assertIn("v.performClick();", keys)

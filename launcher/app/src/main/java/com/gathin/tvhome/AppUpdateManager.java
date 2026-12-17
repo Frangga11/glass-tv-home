@@ -39,7 +39,12 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class AppUpdateManager {
     private static final String TAG = "AppUpdateManager";
-    private static final String VERSION_URL = "https://raw.githubusercontent.com/aqmangge/glass-tv-home/main/release/version.json";
+    /**
+     * Off until this fork publishes its own APK. Before turning it on, release/version.json on main
+     * must carry a higher versionCode and an apkUrl that points at this repository.
+     */
+    static final boolean UPDATE_CHANNEL_ENABLED = false;
+    private static final String VERSION_URL = "https://raw.githubusercontent.com/Frangga11/glass-tv-home/main/release/version.json";
     private static final String PREFS_NAME = "update_prefs";
     private static final String KEY_LAST_CHECK = "last_check_timestamp";
     public static final String KEY_UPDATE_AVAILABLE = "update_available";
@@ -61,7 +66,8 @@ public final class AppUpdateManager {
     }
 
     public static boolean isUpdateAvailable(Context context) {
-        if (context == null) return false;
+        // Also ignores an offer stored earlier from the upstream channel.
+        if (!UPDATE_CHANNEL_ENABLED || context == null) return false;
         SharedPreferences sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return sp.getBoolean(KEY_UPDATE_AVAILABLE, false);
     }
@@ -109,6 +115,13 @@ public final class AppUpdateManager {
 
     public static void checkForUpdates(Activity activity, boolean manualCheck) {
         if (!isActivityUsable(activity)) return;
+        if (!UPDATE_CHANNEL_ENABLED) {
+            clearUpdateState(activity);
+            if (manualCheck) {
+                TvFeedback.show(activity, activity.getString(R.string.update_channel_disabled), Toast.LENGTH_LONG);
+            }
+            return;
+        }
 
         if (manualCheck) {
             TvFeedback.show(activity, activity.getString(R.string.update_checking), Toast.LENGTH_SHORT);

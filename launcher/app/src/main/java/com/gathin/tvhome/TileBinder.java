@@ -21,9 +21,10 @@ final class TileBinder {
         holder.name.setText(entry.name);
         holder.name.setVisibility(showName ? android.view.View.VISIBLE : android.view.View.INVISIBLE);
         boolean focused = holder.card.isFocused();
+        holder.setBreathingRimFocused(focused);
         holder.name.setAlpha(focused ? 1f : 0f);
-        holder.card.setScaleX(focused && iconAnimationsEnabled ? AppAdapter.FOCUS_SCALE : 1f);
-        holder.card.setScaleY(focused && iconAnimationsEnabled ? AppAdapter.FOCUS_SCALE : 1f);
+        holder.card.setScaleX(focused && iconAnimationsEnabled ? holder.focusScale() : 1f);
+        holder.card.setScaleY(focused && iconAnimationsEnabled ? holder.focusScale() : 1f);
         holder.name.setTranslationY(0f);
         if (entry.banner != null) {
             holder.banner.setImageDrawable(entry.banner);
@@ -42,9 +43,39 @@ final class TileBinder {
 
     void launch(AppAdapter.Entry entry) {
         SoundEffects.playSelect();
+        boolean leavesHome = entry.kind == AppAdapter.Entry.HOME_SETTINGS
+                || entry.kind == AppAdapter.Entry.SYSTEM_HOME;
+        // Both lead to the TV's own Home screen, where no app is locked.
+        if (leavesHome && ChildModeManager.isChildModeEnabled(context)) {
+            Context localized = LocaleContext.wrap(context);
+            ChildModeManager.promptPin(localized, localized.getString(R.string.verify_parent_pin_title),
+                    localized.getString(R.string.android_settings_summary), new ChildModeManager.PinCallback() {
+                        @Override public void onSuccess() { open(entry); }
+                        @Override public void onCancelled() { }
+                    });
+            return;
+        }
+        open(entry);
+    }
+
+    private void open(AppAdapter.Entry entry) {
         if (entry.kind == AppAdapter.Entry.HOME_SETTINGS) {
             context.startActivity(new Intent(context, HomeSettingsActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
+        if (entry.kind == AppAdapter.Entry.SYSTEM_HOME) {
+            try {
+                android.content.pm.ActivityInfo info = context.getPackageManager().getActivityInfo(
+                        entry.component, android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS);
+                if (!info.enabled || !info.applicationInfo.enabled) {
+                    openSystemHomeAppDetails(entry);
+                    return;
+                }
+                context.startActivity(ClassicSystemHome.launchIntent(info));
+            } catch (Exception unavailable) {
+                openSystemHomeAppDetails(entry);
+            }
             return;
         }
         if (ChildModeManager.isAppLocked(context, entry.pkg)) {
@@ -64,6 +95,14 @@ final class TileBinder {
             return;
         }
         performLaunch(entry);
+    }
+
+    private void openSystemHomeAppDetails(AppAdapter.Entry entry) {
+        if (!SystemSettingsAccess.open(context, new Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + entry.pkg)))) {
+            TvFeedback.show(context, context.getString(R.string.cant_open, entry.label), Toast.LENGTH_SHORT);
+        }
     }
 
     private void performLaunch(AppAdapter.Entry entry) {

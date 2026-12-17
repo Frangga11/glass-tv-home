@@ -55,7 +55,7 @@ class HomeFocusOverlayDpadContractTest(unittest.TestCase):
         self.assertIn("target = btnWifi != null && btnWifi.isShown() ? btnWifi : btnAssistant;", keys)
         self.assertIn("else if (id == R.id.btnWifi) target = btnAssistant;", keys)
         # Header controls go straight to app row one, while Mic opens the Ayah path.
-        self.assertIn("focusTile(0);", keys)
+        self.assertIn("focusDockFromHeader();", keys)
         self.assertIn("if (id == R.id.btnAssistant)", keys)
         self.assertIn("ayahOpenHint != null && ayahOpenHint.isShown() && ayahOpenHint.requestFocus()", keys)
 
@@ -73,17 +73,8 @@ class HomeFocusOverlayDpadContractTest(unittest.TestCase):
         prayer_end = MAIN.index("updatePrayerTimes();", prayer_start)
         prayer = MAIN[prayer_start:prayer_end]
         self.assertIn("ayahOpenHint != null && ayahOpenHint.isShown() && ayahOpenHint.requestFocus()", prayer)
-        self.assertIn("focusTile(0);", prayer)
+        self.assertIn("focusDockFromHeader();", prayer)
         self.assertIn("prayerTableView.setFocusable(false);", prayer)
-
-    def test_first_app_row_up_collapses_to_dock_and_row_two_up_keeps_row_transition(self):
-        start = MAIN.index("public boolean onTileVerticalKey")
-        end = MAIN.index("private int pendingFocus;", start)
-        method = MAIN[start:end]
-        self.assertIn("DockLayoutModel.gridNeighborPosition(basePosition, direction, COLUMNS, count)", method)
-        self.assertIn("requestHorizontalGridRow(target)", method)
-        self.assertIn("collapseHorizontalOverflowToDock(dockTarget)", method)
-        self.assertNotIn("target = position - COLUMNS;", method)
 
     def test_profile_and_wifi_popups_restore_their_trigger_focus(self):
         self.assertIn("UserSwitchDialog.show(this, () -> restoreFocusTo(originFocus));", MAIN)
@@ -95,7 +86,7 @@ class HomeFocusOverlayDpadContractTest(unittest.TestCase):
         quick = (JAVA / "QuickSettingsDialog.java").read_text(encoding="utf-8")
         self.assertIn("if (onDismiss != null) onDismiss.run();", quick)
         self.assertIn("dialog.setOnDismissListener(d -> restoreFocusTo(originFocus));", MAIN)
-        self.assertIn("View anchor = findViewById(R.id.prayerTable);", MAIN)
+        self.assertIn("View anchor = home.findViewById(R.id.prayerTable);", (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/PrayerPopup.java").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

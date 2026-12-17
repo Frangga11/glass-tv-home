@@ -23,6 +23,7 @@
     <string name="vpn">VPN</string>
     <string name="vpn_off">VPN nonaktif</string>
     <string name="home_settings">Layar utama bawaan</string>
+    <string name="system_home">Beranda Sistem</string>
     <string name="home_settings_help">Pilih layar utama di pengaturan sistem, lalu tekan tombol Home.</string>
     <string name="input_key_service_description">Membuka pemilih sumber TV dan mengamati perubahan aplikasi di depan agar Glass TV dapat menyesuaikan perilaku Live TV, HDMI, dan Azan.</string>
     <string name="home_key_name">Tombol Home</string>
@@ -154,8 +155,10 @@
     <string name="profile_created">✨ Profil %1$s berhasil dibuat!</string>
 
     <string name="incorrect_pin">❌ PIN salah. Silakan coba lagi.</string>
+    <string name="pin_wait">⏳ Terlalu banyak PIN salah. Coba lagi dalam %1$d detik.</string>
     <string name="pin_four_digits">Silakan masukkan PIN 4 digit</string>
 
+    <string name="update_channel_disabled">Pembaruan dari dalam aplikasi sedang dinonaktifkan.</string>
     <string name="update_checking">🔄 Memeriksa pembaruan terbaru...</string>
     <string name="update_http_failure">❌ Gagal memeriksa server pembaruan (HTTP %1$d)</string>
     <string name="update_latest_version">✅ Glass TV Home sudah menggunakan versi terbaru (v%1$s)!</string>
@@ -262,6 +265,8 @@
     <string name="confirm_pin_hint">Ulangi PIN baru</string>
     <string name="new_pin_title">Atur PIN Baru</string>
     <string name="new_pin_message">Buat PIN angka 4 digit dan masukkan kembali untuk konfirmasi.</string>
+    <string name="new_pin_required_message">Buat PIN sendiri dulu. PIN bawaan 0000 sudah diketahui semua orang, jadi Mode Anak tidak akan aman.</string>
+    <string name="pin_default_not_allowed">Jangan pakai 0000, itu PIN bawaan.</string>
     <string name="pin_updated">PIN keamanan berhasil diperbarui.</string>
     <string name="done_action">SELESAI</string>
     <string name="set_default_home_title">🏠 Tetapkan Glass TV sebagai Layar Utama Default</string>
@@ -341,7 +346,7 @@
     <string name="hide_apps_title">👁️ Sembunyikan Aplikasi dari Layar Utama</string>
     <string name="lock_apps_title">🔒 Kunci Aplikasi dengan PIN 4 Digit</string>
     <string name="hide_apps_description">Aplikasi yang dipilih tidak akan ditampilkan di layar utama.</string>
-    <string name="lock_apps_description">Aplikasi yang dipilih memerlukan PIN untuk dibuka.</string>
+    <string name="lock_apps_description">Aplikasi yang dipilih memerlukan PIN untuk dibuka. Aplikasi yang baru dipasang terkunci sampai Anda meninjaunya di sini.</string>
     <string name="uv_low">Rendah</string>
     <string name="uv_moderate">Sedang</string>
     <string name="uv_high">Tinggi</string>
@@ -698,7 +703,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_available_networks">Jaringan di sekitar</string>
     <string name="wifi_scan_idle">Daftar jaringan hanya tersedia jika Android mengizinkan pemindaian.</string>
     <string name="wifi_scan_loading">Memindai jaringan…</string>
-    <string name="wifi_scan_updated">Daftar jaringan diperbarui oleh Android.</string>
+    <string name="wifi_scan_updated"></string>
     <string name="wifi_scan_limited">Android membatasi pemindaian. Menampilkan hasil terakhir jika tersedia.</string>
     <string name="wifi_scan_timeout">Pemindaian belum memberi hasil. Coba lagi nanti.</string>
     <string name="wifi_scan_unavailable">Pemindaian jaringan tidak tersedia pada perangkat ini.</string>
@@ -716,6 +721,8 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_security_secured">Jaringan aman</string>
     <string name="wifi_security_open">Jaringan terbuka</string>
     <string name="wifi_signal_bars">%1$d</string>
+    <string name="apps_other_label">APLIKASI LAINNYA • TAHAN OK UNTUK ATUR</string>
+    <string name="app_move_hint">Pindahkan dengan tombol arah. OK: simpan. Back: batal.</string>
     <string name="global_settings_header">Pengaturan Launcher</string>
     <string name="quick_settings_language_title">Bahasa</string>
     <string name="quick_settings_input_title">Input</string>

@@ -184,6 +184,53 @@ public final class ModernSettingsDialog {
                 || signature.equals(legacyFocusSignature(current))) ? current : null;
     }
 
+    private static void collectFocusableAfter(ViewGroup parent, View after, List<View> result) {
+        if (parent == null || after == null || result == null) return;
+        boolean pastAnchor = false;
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (child == after) { pastAnchor = true; continue; }
+            if (pastAnchor) collectFocusable(child, result);
+        }
+    }
+
+    private static void collectFocusable(View view, List<View> result) {
+        if (view == null || view.getVisibility() != View.VISIBLE || !view.isEnabled()) return;
+        if (view.isFocusable()) { result.add(view); return; }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectFocusable(group.getChildAt(i), result);
+            }
+        }
+    }
+
+    private static View findFirstFocusableAfter(ViewGroup parent, View after) {
+        if (parent == null || after == null) return null;
+        boolean pastAnchor = false;
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (child == after) { pastAnchor = true; continue; }
+            if (!pastAnchor) continue;
+            View found = findFirstFocusable(child);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static View findFirstFocusable(View view) {
+        if (view == null || view.getVisibility() != View.VISIBLE || !view.isEnabled()) return null;
+        if (view.isFocusable()) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findFirstFocusable(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     private static boolean focusRightPane(ViewGroup container) {
         if (container == null) return false;
         for (int i = 0; i < container.getChildCount(); i++) {
@@ -224,6 +271,8 @@ public final class ModernSettingsDialog {
         AlertDialog[] dialogHolder = new AlertDialog[1];
         android.content.SharedPreferences navigationPrefs = activity.getSharedPreferences(NavigationState.PREFS, Context.MODE_PRIVATE);
         int[] activeTab = new int[]{NavigationState.normalizeSettingsTab(navigationPrefs.getInt(NavigationState.SETTINGS_TAB, TAB_PROFILE))};
+        int[] standbySubtab = new int[]{activity.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE)
+                .getInt("settings_subtab", 0)};
 
         // Main Horizontal Container (2 Columns)
         LinearLayout root = new LinearLayout(activity);
@@ -1033,6 +1082,16 @@ public final class ModernSettingsDialog {
                             ChildModeManager.promptPin(activity, activity.getString(R.string.child_mode_pin_confirm_title), activity.getString(R.string.child_mode_pin_confirm_message), new ChildModeManager.PinCallback() {
                                 @Override
                                 public void onSuccess() {
+                                    // Everyone knows the default; a lock that opens with it protects nothing.
+                                    if (isChecked && ChildModeManager.isDefaultPin(activity)) {
+                                        showNewPinDialog(activity, density, R.string.new_pin_required_message,
+                                                this::apply, this::onCancelled);
+                                    } else {
+                                        apply();
+                                    }
+                                }
+
+                                private void apply() {
                                     if (!ChildModeManager.setChildModeEnabled(activity, isChecked)) {
                                         TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
                                         if (renderRightPane[0] != null) renderRightPane[0].run();
@@ -1187,46 +1246,202 @@ public final class ModernSettingsDialog {
                         }));
 
             } else if (tab == TAB_STANDBY) {
-                // === TAB: STANDBY / PERSONAL PHOTO SCREENSAVER ===
                 addHeader(rightContent, outfit, AppLanguage.strStandByMode(activity));
+
+                LinearLayout subtabBar = new LinearLayout(activity);
+                subtabBar.setOrientation(LinearLayout.HORIZONTAL);
+                subtabBar.setGravity(Gravity.CENTER_VERTICAL);
+                subtabBar.setPadding(0, (int) (2 * density), 0, (int) (8 * density));
+                subtabBar.setClipChildren(false);
+                subtabBar.setClipToPadding(false);
+                String[] subtabLabels = {"Umum", "Foto", "Tata Letak", "Sinkron."};
+                if (standbySubtab[0] < 0 || standbySubtab[0] >= subtabLabels.length) standbySubtab[0] = 0;
+                FrameLayout tabStrip = new FrameLayout(activity);
+                TextView[] subtabViews = new TextView[subtabLabels.length];
+                for (int i = 0; i < subtabLabels.length; i++) {
+                    final int target = i;
+                    TextView tabView = new TextView(activity);
+                    subtabViews[i] = tabView;
+                    tabView.setText(subtabLabels[i]);
+                    tabView.setTextSize(10.5f);
+                    tabView.setTypeface(outfit, Typeface.BOLD);
+                    tabView.setGravity(Gravity.CENTER);
+                    tabView.setSingleLine(true);
+                    tabView.setFocusable(true);
+                    tabView.setClickable(true);
+                    tabView.setMinHeight((int) (34 * density));
+                    tabView.setPadding((int) (3 * density), (int) (5 * density),
+                            (int) (3 * density), (int) (5 * density));
+                    tabView.setContentDescription(subtabLabels[i]);
+                    tabView.setId(View.generateViewId());
+                    tabView.setBackground(TvFocusIndicator.createRoundedStateBackground(
+                            density, 6f, Color.TRANSPARENT, TvUiTokens.SURFACE_FOCUSED,
+                            Color.TRANSPARENT, TvUiTokens.FOCUS_BORDER));
+                    tabView.setTextColor(standbySubtab[0] == i
+                            ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
+                    LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(
+                            0, (int) (34 * density), 1f);
+                    subtabBar.addView(tabView, tabLp);
+                    tabView.setOnFocusChangeListener((v, hasFocus) -> {
+                        tabView.setTextColor(hasFocus || standbySubtab[0] == target
+                                ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
+                    });
+                    tabView.setOnKeyListener((v, keyCode, event) -> {
+                        if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && target > 0) {
+                            subtabViews[target - 1].requestFocus();
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && target < subtabViews.length - 1) {
+                            subtabViews[target + 1].requestFocus();
+                            return true;
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                            View first = findFirstFocusableAfter(rightContent, tabStrip);
+                            if (first != null) { first.requestFocus(); return true; }
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+                            if (activeSidebarView[0] != null) {
+                                activeSidebarView[0].requestFocus();
+                                return true;
+                            }
+                        }
+                        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
+                            tabView.performClick();
+                            return true;
+                        }
+                        return false;
+                    });
+                    tabView.setOnClickListener(v -> {
+                        standbySubtab[0] = target;
+                        activity.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE).edit()
+                                .putInt("settings_subtab", target).apply();
+                        if (renderRightPane[0] != null) renderRightPane[0].run();
+                        rightContent.post(() -> {
+                            View currentStrip = rightContent.getChildAt(1);
+                            if (currentStrip instanceof ViewGroup) {
+                                View currentTabs = ((ViewGroup) currentStrip).getChildAt(0);
+                                if (currentTabs instanceof ViewGroup) {
+                                    View selected = ((ViewGroup) currentTabs).getChildAt(target);
+                                    if (selected != null) selected.requestFocus();
+                                }
+                            }
+                        });
+                    });
+                }
+                // A restrained active marker replaces the oversized rounded chips.
+                tabStrip.setClipChildren(false);
+                tabStrip.addView(subtabBar, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                rightContent.addView(tabStrip);
+                View divider = new View(activity);
+                divider.setBackgroundColor(TvUiTokens.BORDER);
+                rightContent.addView(divider, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Math.round(density))));
+                LinearLayout activeMarker = new LinearLayout(activity);
+                activeMarker.setOrientation(LinearLayout.HORIZONTAL);
+                for (int i = 0; i < subtabViews.length; i++) {
+                    View marker = new View(activity);
+                    marker.setBackgroundColor(i == standbySubtab[0]
+                            ? TvUiTokens.FOCUS_BORDER : Color.TRANSPARENT);
+                    activeMarker.addView(marker, new LinearLayout.LayoutParams(
+                            0, Math.max(1, Math.round(2 * density)), 1f));
+                }
+                rightContent.addView(activeMarker);
+                subtabViews[standbySubtab[0] >= 0 && standbySubtab[0] < subtabViews.length
+                        ? standbySubtab[0] : 0].setTextColor(TvUiTokens.TEXT_PRIMARY);
 
                 int photoCount = activity.getStandbyPhotoCount();
                 boolean photoMode = activity.isStandbyPhotoMode();
-                rightContent.addView(buildInfoCard(activity, density, outfit,
-                        activity.getString(R.string.standby_collection_title), activity.getString(R.string.standby_collection_summary, photoCount)));
-
-                rightContent.addView(buildCardRow(activity, density, outfit,
-                        activity.getString(R.string.standby_upload_title),
-                        activity.getString(R.string.standby_upload_summary),
-                        activity::showStandbyUploadQrDialog));
-
-                rightContent.addView(buildCardRow(activity, density, outfit,
-                        activity.getString(R.string.standby_pick_title),
-                        activity.getString(R.string.standby_pick_summary),
-                        activity::pickStandbyPhotos));
-
-                rightContent.addView(buildSwitchRow(activity, density, outfit,
-                        activity.getString(R.string.standby_use_photos_title),
-                        activity.getString(R.string.standby_use_photos_summary),
-                        photoMode, isChecked -> {
-                            activity.setStandbyPhotoMode(isChecked);
-                            if (renderRightPane[0] != null) renderRightPane[0].run();
-                        }));
-
-                if (photoCount > 0) {
-                    rightContent.addView(buildCardRow(activity, density, outfit,
-                            activity.getString(R.string.standby_clear_title),
-                            activity.getString(R.string.standby_clear_summary),
-                            () -> {
-                                activity.clearStandbyPhotos();
+                android.content.SharedPreferences standbyPrefs = activity.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE);
+                boolean standbyEnabled = standbyPrefs.getBoolean("standby_enabled", true);
+                if (standbySubtab[0] == 0) {
+                    addSectionHeader(rightContent, outfit, "Status Layar Siaga");
+                    rightContent.addView(buildSwitchRow(activity, density, outfit,
+                            "Aktifkan Layar Siaga", "Tampilkan layar siaga Glass TV Home setelah 15 menit tanpa interaksi",
+                            standbyEnabled, checked -> {
+                                standbyPrefs.edit().putBoolean("standby_enabled", checked).commit();
+                                activity.onStandbyEnabledChanged();
                                 if (renderRightPane[0] != null) renderRightPane[0].run();
                             }));
+                    rightContent.addView(buildInfoCard(activity, density, outfit,
+                            "Jadwal kerja", "Home aktif: 0–15 menit  •  Layar Siaga: menit ke-15  •  Google Backdrop: menit ke-30  •  Tidur perangkat: menit ke-60"));
+                    rightContent.addView(buildCardRow(activity, density, outfit,
+                            "Pratinjau Layar Siaga", "Buka tampilan aktual untuk memeriksa komposisi dashboard",
+                            activity::showStandbyPreviewWindow));
+                } else if (standbySubtab[0] == 1) {
+                    addSectionHeader(rightContent, outfit, "Foto Layar Siaga");
+                    rightContent.addView(buildInfoCard(activity, density, outfit,
+                            "Foto tersimpan", activity.getString(R.string.standby_collection_summary, photoCount)));
+                    rightContent.addView(buildCardRow(activity, density, outfit,
+                            "Upload melalui QR", "Pindai QR dengan ponsel yang terhubung ke jaringan yang sama",
+                            activity::showStandbyUploadQrDialog));
+                    rightContent.addView(buildSwitchRow(activity, density, outfit,
+                            "Gunakan foto upload", "Tampilkan foto yang diunggah sebagai latar Layar Siaga",
+                            photoMode, checked -> {
+                                activity.setStandbyPhotoMode(checked);
+                                if (renderRightPane[0] != null) renderRightPane[0].run();
+                            }));
+                    if (photoCount > 0) {
+                        rightContent.addView(buildCardRow(activity, density, outfit,
+                                "Hapus foto tersimpan", "Hapus seluruh foto Layar Siaga dari penyimpanan aplikasi",
+                                () -> new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
+                                        .setTitle("Hapus foto Layar Siaga?")
+                                        .setMessage("Semua foto yang diunggah akan dihapus.")
+                                        .setNegativeButton(android.R.string.cancel, null)
+                                        .setPositiveButton("Hapus", (d,w) -> {
+                                            activity.clearStandbyPhotos();
+                                            if (renderRightPane[0] != null) renderRightPane[0].run();
+                                        }).show()));
+                    }
+                } else if (standbySubtab[0] == 2) {
+                    addSectionHeader(rightContent, outfit, "Posisi dan Bentuk Widget");
+                    rightContent.addView(buildCardRow(activity, density, outfit,
+                            "Atur posisi langsung", "Geser widget pada layar pratinjau menggunakan remote TV",
+                            activity::showStandbyWidgetEditor));
+                    String[] widgetNames = {"Widget Linear", "Widget Kolom", "Widget Bentang", "Widget Compact"};
+                    String[] widgetValues = {"linear", "column", "bentang", "compact"};
+                    String currentWidget = standbyPrefs.getString("widget_layout", "compact");
+                    int selectedWidget = Math.max(0, java.util.Arrays.asList(widgetValues).indexOf(currentWidget));
+                    rightContent.addView(buildCardRow(activity, density, outfit,
+                            "Bentuk Widget", "Saat ini: " + widgetNames[selectedWidget],
+                            () -> new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
+                                    .setTitle("Bentuk Widget")
+                                    .setSingleChoiceItems(widgetNames, selectedWidget, (d,w) -> {
+                                        standbyPrefs.edit().putString("widget_layout", widgetValues[w]).apply();
+                                        d.dismiss();
+                                        TvFeedback.show(activity, widgetNames[w] + " dipilih.", Toast.LENGTH_SHORT);
+                                        if (renderRightPane[0] != null) renderRightPane[0].run();
+                                    }).setNegativeButton(android.R.string.cancel, null).show()));
+                    rightContent.addView(buildCardRow(activity, density, outfit,
+                            "Pratinjau", "Lihat tampilan Layar Siaga tanpa mode pengaturan",
+                            activity::showNightstandScreensaver));
+                } else {
+                    addSectionHeader(rightContent, outfit, "Sinkronisasi Android");
+                    rightContent.addView(buildStandbyDiagnosticsCard(activity, density, outfit));
+                    rightContent.addView(buildCardRow(activity, density, outfit,
+                            "Pengaturan screensaver Android",
+                            "Buka Setelan Android TV > Preferensi perangkat > Screensaver",
+                            () -> openDeviceSettingsOrFeedback(activity,
+                                    new Intent(Settings.ACTION_DREAM_SETTINGS),
+                                    new Intent(Settings.ACTION_DISPLAY_SETTINGS),
+                                    new Intent(Settings.ACTION_SETTINGS))));
                 }
-
-                rightContent.addView(buildCardRow(activity, density, outfit,
-                        activity.getString(R.string.standby_preview_title),
-                        activity.getString(R.string.standby_preview_summary),
-                        activity::showNightstandScreensaver));
+                int selectedIndex = standbySubtab[0] >= 0 && standbySubtab[0] < subtabViews.length
+                        ? standbySubtab[0] : 0;
+                ArrayList<View> standbyControls = new ArrayList<>();
+                collectFocusableAfter(rightContent, tabStrip, standbyControls);
+                if (!standbyControls.isEmpty()) {
+                    subtabViews[selectedIndex].setNextFocusDownId(standbyControls.get(0).getId());
+                    for (int i = 0; i < standbyControls.size(); i++) {
+                        View control = standbyControls.get(i);
+                        if (i > 0) control.setNextFocusUpId(standbyControls.get(i - 1).getId());
+                        else control.setNextFocusUpId(subtabViews[selectedIndex].getId());
+                        if (i + 1 < standbyControls.size()) {
+                            control.setNextFocusDownId(standbyControls.get(i + 1).getId());
+                        }
+                    }
+                }
 
             } else if (tab == TAB_DEVICE_SETTINGS) {
                 // === TAB: DEVICE SETTINGS (GENERAL + REMOTE + ACCESSIBILITY + TV) ===
@@ -2022,6 +2237,91 @@ public final class ModernSettingsDialog {
         return card;
     }
 
+    private static LinearLayout buildStandbyDiagnosticsCard(Context ctx, float density, Typeface font) {
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(Math.round(16 * density), Math.round(12 * density),
+                Math.round(16 * density), Math.round(12 * density));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(TvUiTokens.SURFACE);
+        bg.setCornerRadius(12 * density);
+        card.setBackground(bg);
+
+        TextView title = new TextView(ctx);
+        title.setText("Status konfigurasi Android");
+        title.setTextSize(13.5f);
+        title.setTextColor(TvUiTokens.NAV_ITEM_TEXT);
+        title.setTypeface(font, Typeface.BOLD);
+        card.addView(title);
+
+        TextView details = new TextView(ctx);
+        details.setText(readStandbyAndroidDiagnostics(ctx));
+        details.setTextSize(12.5f);
+        details.setLineSpacing(2 * density, 1f);
+        details.setTextColor(TvUiTokens.ACCENT_CYAN);
+        details.setTypeface(font, Typeface.NORMAL);
+        LinearLayout.LayoutParams detailsLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        detailsLp.topMargin = Math.round(8 * density);
+        card.addView(details, detailsLp);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = Math.round(8 * density);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private static String readStandbyAndroidDiagnostics(Context ctx) {
+        String enabled = readSetting(ctx, true, "screensaver_enabled");
+        String components = readSetting(ctx, true, "screensaver_components");
+        String activateOnSleep = readSetting(ctx, true, "screensaver_activate_on_sleep");
+        String screenOff = readSetting(ctx, false, Settings.System.SCREEN_OFF_TIMEOUT);
+        String sleepTimeout = readSetting(ctx, true, "sleep_timeout");
+
+        StringBuilder out = new StringBuilder();
+        out.append("Google Backdrop: ");
+        if (components == null) out.append("Tidak dapat dibaca");
+        else if (components.contains("com.google.android.backdrop")) out.append("Terpilih");
+        else if (components.trim().isEmpty()) out.append("Belum ada komponen dipilih");
+        else out.append(components);
+        out.append("\nScreensaver Android: ").append(settingState(enabled));
+        out.append("\nAktif saat perangkat tidur: ").append(settingState(activateOnSleep));
+        out.append("\nScreen-off timeout: ").append(formatTimeout(screenOff));
+        out.append("\nSleep timeout: ").append(formatTimeout(sleepTimeout));
+        out.append("\n\nJadwal Glass TV Home: Layar Siaga 15 menit; target Android screensaver 30 menit; tidur perangkat 60 menit.");
+        out.append("\nCatatan: nilai Tidak dapat dibaca berarti Android membatasi akses aplikasi; bukan berarti fitur nonaktif.");
+        return out.toString();
+    }
+
+    private static String readSetting(Context ctx, boolean secure, String key) {
+        try {
+            return secure
+                    ? Settings.Secure.getString(ctx.getContentResolver(), key)
+                    : Settings.System.getString(ctx.getContentResolver(), key);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static String settingState(String value) {
+        if (value == null) return "Tidak dapat dibaca";
+        if ("1".equals(value) || "true".equalsIgnoreCase(value)) return "Aktif";
+        if ("0".equals(value) || "false".equalsIgnoreCase(value)) return "Nonaktif";
+        return value;
+    }
+
+    private static String formatTimeout(String value) {
+        if (value == null) return "Tidak dapat dibaca";
+        try {
+            long millis = Long.parseLong(value);
+            if (millis < 0) return "Tidak dibatasi / nilai khusus (" + value + ")";
+            return (millis / 60000L) + " menit";
+        } catch (NumberFormatException e) {
+            return value;
+        }
+    }
+
     private static void showEditNameDialog(MainActivity activity, float density, Typeface font, EditNameCallback callback) {
         EditText et = new EditText(activity);
         et.setText(ProfileManager.getProfileName(activity));
@@ -2070,65 +2370,82 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.verify_current_pin_message), new ChildModeManager.PinCallback() {
             @Override
             public void onSuccess() {
-                EditText newPin = new EditText(activity);
-                newPin.setHint(R.string.new_pin_hint);
-                newPin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-                newPin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
-                newPin.setSingleLine(true);
-
-                EditText confirmPin = new EditText(activity);
-                confirmPin.setHint(R.string.confirm_pin_hint);
-                confirmPin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-                confirmPin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
-                confirmPin.setSingleLine(true);
-
-                LinearLayout fields = new LinearLayout(activity);
-                fields.setOrientation(LinearLayout.VERTICAL);
-                int pad = (int) (22 * density);
-                fields.setPadding(pad, (int) (8 * density), pad, 0);
-                fields.addView(newPin);
-                fields.addView(confirmPin);
-
-                AlertDialog dialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
-                        .setTitle(R.string.new_pin_title)
-                        .setMessage(R.string.new_pin_message)
-                        .setView(fields)
-                        .setNegativeButton(R.string.cancel_action, (d, w) -> d.dismiss())
-                        .setPositiveButton(R.string.save_action, null)
-                        .create();
-                dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                    String first = newPin.getText().toString();
-                    String second = confirmPin.getText().toString();
-                    if (!first.matches("[0-9]{4}")) {
-                        newPin.setError(activity.getString(R.string.pin_exactly_four_digits));
-                        newPin.requestFocus();
-                        return;
-                    }
-                    if (!first.equals(second)) {
-                        confirmPin.setError(activity.getString(R.string.pin_mismatch));
-                        confirmPin.requestFocus();
-                        return;
-                    }
-                    Button saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-                    saveButton.setEnabled(false);
-                    ChildModeManager.setPinAsync(activity, first, saved -> {
-                        if (!dialog.isShowing()) return;
-                        saveButton.setEnabled(true);
-                        if (saved) {
-                            dialog.dismiss();
-                            TvFeedback.show(activity, R.string.pin_updated, Toast.LENGTH_SHORT);
-                        } else {
-                            TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
-                        }
-                    });
-                }));
-                dialog.show();
-                TvDialogStyle.apply(dialog, activity, 520, 0);
-                newPin.requestFocus();
+                showNewPinDialog(activity, density, R.string.new_pin_message, null, null);
             }
             @Override
             public void onCancelled() {}
         });
+    }
+
+    /** Asks for a new PIN twice. Exactly one of the two actions runs when the dialog has gone. */
+    static void showNewPinDialog(MainActivity activity, float density, int message,
+                                         Runnable onSaved, Runnable onAbandoned) {
+        EditText newPin = new EditText(activity);
+        newPin.setHint(R.string.new_pin_hint);
+        newPin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        newPin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        newPin.setSingleLine(true);
+
+        EditText confirmPin = new EditText(activity);
+        confirmPin.setHint(R.string.confirm_pin_hint);
+        confirmPin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        confirmPin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});
+        confirmPin.setSingleLine(true);
+
+        LinearLayout fields = new LinearLayout(activity);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (22 * density);
+        fields.setPadding(pad, (int) (8 * density), pad, 0);
+        fields.addView(newPin);
+        fields.addView(confirmPin);
+
+        AlertDialog dialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
+                .setTitle(R.string.new_pin_title)
+                .setMessage(message)
+                .setView(fields)
+                .setNegativeButton(R.string.cancel_action, (d, w) -> d.dismiss())
+                .setPositiveButton(R.string.save_action, null)
+                .create();
+        final boolean[] done = {false};
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String first = newPin.getText().toString();
+            String second = confirmPin.getText().toString();
+            if (!first.matches("[0-9]{4}")) {
+                newPin.setError(activity.getString(R.string.pin_exactly_four_digits));
+                newPin.requestFocus();
+                return;
+            }
+            if (first.equals("0000")) {
+                newPin.setError(activity.getString(R.string.pin_default_not_allowed));
+                newPin.requestFocus();
+                return;
+            }
+            if (!first.equals(second)) {
+                confirmPin.setError(activity.getString(R.string.pin_mismatch));
+                confirmPin.requestFocus();
+                return;
+            }
+            Button saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            saveButton.setEnabled(false);
+            ChildModeManager.setPinAsync(activity, first, saved -> {
+                if (!dialog.isShowing()) return;
+                saveButton.setEnabled(true);
+                if (saved) {
+                    done[0] = true;
+                    dialog.dismiss();
+                    TvFeedback.show(activity, R.string.pin_updated, Toast.LENGTH_SHORT);
+                } else {
+                    TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
+                }
+            });
+        }));
+        dialog.setOnDismissListener(d -> {
+            Runnable next = done[0] ? onSaved : onAbandoned;
+            if (next != null && !activity.isFinishing() && !activity.isDestroyed()) next.run();
+        });
+        dialog.show();
+        TvDialogStyle.apply(dialog, activity, 520, 0);
+        newPin.requestFocus();
     }
 
     /** Require parent PIN before changing either the locked-app or hidden-app policy. */
@@ -2194,6 +2511,10 @@ public final class ModernSettingsDialog {
                 ? ChildModeManager.getHiddenApps(activity, targetProfileId)
                 : ChildModeManager.getLockedApps(activity, targetProfileId);
         final Set<String> selectedPackages = new HashSet<>(targetSet);
+        // New apps are locked until a parent has been here: show them as they are, ready to be unticked.
+        if (!isHideMode) for (AppEntry app : entryList) {
+            if (ChildModeManager.isAwaitingApproval(activity, targetProfileId, app.pkg)) selectedPackages.add(app.pkg);
+        }
 
         LinearLayout pickerLayout = new LinearLayout(activity);
         pickerLayout.setOrientation(LinearLayout.VERTICAL);
@@ -2321,6 +2642,7 @@ public final class ModernSettingsDialog {
                 TvFeedback.show(activity, R.string.app_policy_save_failed, Toast.LENGTH_LONG);
                 return;
             }
+            if (!isHideMode) ChildModeManager.markAppsReviewed(activity, targetProfileId, seenPackages);
             savedSelection[0] = true;
             if (pickerHolder[0] != null) pickerHolder[0].dismiss();
         });

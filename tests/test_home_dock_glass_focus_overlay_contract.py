@@ -23,26 +23,6 @@ class HomeDockGlassFocusOverlayContractTest(unittest.TestCase):
         self.assertNotIn("drawFocusOutline(", GRID_DECORATION)
         self.assertNotIn("void onDraw(", GRID_DECORATION)
 
-    def test_up_collapse_commits_idle_geometry_without_double_translation(self):
-        start = MAIN.index("private void collapseHorizontalOverflowToDock")
-        end = MAIN.index("private void animateHorizontalDockTransition", start)
-        collapse = MAIN[start:end]
-        self.assertIn("horizontalGridExpanded = false;", collapse)
-        self.assertIn("dockRecycler.setTranslationY(0f);", collapse)
-        self.assertIn("grid.setTranslationY(0f);", collapse)
-        self.assertIn("applyDockLayout();", collapse)
-        self.assertLess(collapse.index("dockRecycler.setTranslationY(0f);"),
-                        collapse.index("applyDockLayout();"))
-        self.assertNotIn("setTranslationY(pitch)", collapse)
-
-    def test_row_transition_does_not_animate_grid_alpha(self):
-        start = MAIN.index("private void expandHorizontalDockForOverflow")
-        end = MAIN.index("private void focusTile(int position)", start)
-        transition = MAIN[start:end]
-        self.assertNotIn("grid.setAlpha(0.72f)", transition)
-        self.assertNotIn("grid.setAlpha(1f - 0.28f", transition)
-        self.assertNotIn("grid.setAlpha(0.72f + 0.28f", transition)
-
 
 if __name__ == "__main__":
     unittest.main()

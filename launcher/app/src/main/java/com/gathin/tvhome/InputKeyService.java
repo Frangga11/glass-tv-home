@@ -67,9 +67,16 @@ public class InputKeyService extends AccessibilityService {
         return front;
     }
 
-    static boolean liveTvInFront() {
+    /** Whether a TV channel or an HDMI input is on screen; {@code configured} is the set's own Live TV app. */
+    static boolean liveTvInFront(String configured) {
         String f = front;
-        return f != null && LIVE_TV.contains(f);
+        return f != null && (LIVE_TV.contains(f) || f.equals(configured));
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        front = null; // Out of date from here on; unknown is the honest answer.
+        return super.onUnbind(intent);
     }
 
     @Override

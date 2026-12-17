@@ -476,7 +476,7 @@ public class DockLayoutModelTest {
             assertEquals(Math.round(baseWidth * 0.95f), dockWidth);
             assertTrue(dockWidth < baseWidth);
             assertTrue(slotWidth >= dockWidth);
-            assertTrue(slotWidth - dockWidth <= Math.round(32f * density));
+            assertEquals("Dock slots are Grid cells", innerWidth / capacity, slotWidth);
         }
     }
 
@@ -491,14 +491,13 @@ public class DockLayoutModelTest {
     }
 
     @Test
-    public void dockGeometrySharesFiveColumnTileScaleAndFitsSixSlotCapacity() {
+    public void tilesShrinkAsTheRowHoldsMoreApps() {
         float density = 2f;
         int four = DockGeometry.horizontalTileWidthPx(1920, 4, density);
         int five = DockGeometry.horizontalTileWidthPx(1920, 5, density);
         int six = DockGeometry.horizontalTileWidthPx(1920, 6, density);
 
-        assertTrue(four > 0);
-        assertEquals(five, four);
+        assertTrue(four > five);
         assertTrue(six < five);
         assertEquals(Math.round(five * 101f / 180f), DockGeometry.tileHeightPx(five));
     }
@@ -560,7 +559,6 @@ public class DockLayoutModelTest {
         for (float density : new float[]{1f, 1.5f, 1.75f, 2f}) {
             for (int viewport : new int[]{1280, 1920}) {
                 int safeWidth = DockGeometry.horizontalContentWidthPx(viewport, density);
-                assertEquals(5, DockGeometry.horizontalGridColumns());
                 assertEquals(viewport, safeWidth);
                 for (int capacity : new int[]{4, 5, 6}) {
                     int slotWidth = DockGeometry.horizontalSlotWidthPx(safeWidth, capacity);
@@ -600,13 +598,13 @@ public class DockLayoutModelTest {
 
 
     @Test
-    public void dockAndFiveColumnGridShareTileAndCellGeometryAtAllCapacities() {
+    public void dockAndGridShareTileAndCellGeometryAtAllCapacities() {
         for (float density : new float[]{1f, 1.5f, 1.75f, 2f}) {
             for (int viewport : new int[]{1280, 1920}) {
                 int safeWidth = DockGeometry.horizontalContentWidthPx(viewport, density);
                 for (int capacity : new int[]{4, 5, 6}) {
                     int gridWidth = DockGeometry.horizontalGridWidthPx(safeWidth, capacity);
-                    int gridTileWidth = AppAdapter.tileWidthPx(gridWidth, 5, density);
+                    int gridTileWidth = AppAdapter.tileWidthPx(gridWidth, capacity, density);
                     int dockTileWidth = DockGeometry.horizontalTileWidthPx(safeWidth, capacity, density);
                     int slotWidth = DockGeometry.horizontalSlotWidthPx(safeWidth, capacity);
                     assertEquals(gridTileWidth, dockTileWidth);
@@ -752,5 +750,19 @@ public class DockLayoutModelTest {
                 assertTrue(gridViewport > 0);
             }
         }
+    }
+
+    @Test
+    public void singleMoveRecognisesOnlyOneRelocatedKey() {
+        java.util.List<String> start = java.util.Arrays.asList("a", "b", "c", "d");
+        org.junit.Assert.assertArrayEquals(new int[0], DockLayoutModel.singleMove(start, start));
+        org.junit.Assert.assertArrayEquals(new int[] {0, 2},
+                DockLayoutModel.singleMove(start, java.util.Arrays.asList("b", "c", "a", "d")));
+        org.junit.Assert.assertArrayEquals(new int[] {3, 1},
+                DockLayoutModel.singleMove(start, java.util.Arrays.asList("a", "d", "b", "c")));
+        org.junit.Assert.assertNull(
+                DockLayoutModel.singleMove(start, java.util.Arrays.asList("d", "b", "c", "a")));
+        org.junit.Assert.assertNull(
+                DockLayoutModel.singleMove(start, java.util.Arrays.asList("a", "b", "c", "x")));
     }
 }

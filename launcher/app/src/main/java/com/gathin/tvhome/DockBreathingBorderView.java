@@ -95,14 +95,35 @@ public class DockBreathingBorderView extends View {
 
         sheenBounds.set(bounds.left + 2 * density, bounds.top + density,
                 bounds.right - 2 * density, bounds.top + 16 * density);
+
+        // Built once per size; breathing only changes the paint's alpha.
+        int cyan = TvUiTokens.ACCENT_CYAN;
+        rimPaint.setShader(new LinearGradient(0, bounds.top, 0, bounds.bottom,
+                new int[]{Color.argb(245, 255, 255, 255),
+                        Color.argb(180, Color.red(cyan), Color.green(cyan), Color.blue(cyan))},
+                new float[]{0.0f, 1.0f}, Shader.TileMode.CLAMP));
+        topSheenPaint.setShader(new LinearGradient(
+                sheenBounds.left, sheenBounds.top, sheenBounds.right, sheenBounds.top,
+                new int[]{0x00FFFFFF, Color.argb(190, 255, 255, 255), 0x00FFFFFF},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+    }
+
+    private boolean isFocusedCardAttached() {
+        android.view.ViewParent parent = getParent();
+        return isAttachedToWindow() && parent instanceof View && ((View) parent).isFocused();
     }
 
     public void startAnimation() {
+        // RecyclerView can detach a cached holder without recycling it. Never restart an
+        // infinite animator merely because a still-visible Rim view was reattached.
+        if (getVisibility() != VISIBLE || !isFocusedCardAttached()) return;
         if (breathAnimator != null && breathAnimator.isRunning()) return;
 
         // Smooth 1600ms inhale-exhale cycle
         breathAnimator = ValueAnimator.ofFloat(0f, 1f);
         breathAnimator.setDuration(1600);
+        // Hold still while the card zooms: each rim frame would re-render the card's whole layer.
+        breathAnimator.setStartDelay(320);
         breathAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
         breathAnimator.setRepeatMode(ValueAnimator.REVERSE);
         breathAnimator.setRepeatCount(ValueAnimator.INFINITE);
@@ -126,7 +147,8 @@ public class DockBreathingBorderView extends View {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (getVisibility() == VISIBLE) {
-            startAnimation();
+            if (isFocusedCardAttached()) startAnimation();
+            else setVisibility(GONE);
         }
     }
 
@@ -170,33 +192,12 @@ public class DockBreathingBorderView extends View {
 
         // 2. Main Glass Rim Border with Vertical Specular Gradient
         // Top: pure white highlight -> Bottom: electric cyan
-        int topAlpha = (int) (245 * alphaFactor);
-        int bottomAlpha = (int) (180 * alphaFactor);
-        int topColor = Color.argb(topAlpha, 255, 255, 255);
-        int bottomColor = Color.argb(bottomAlpha,
-                Color.red(TvUiTokens.ACCENT_CYAN),
-                Color.green(TvUiTokens.ACCENT_CYAN),
-                Color.blue(TvUiTokens.ACCENT_CYAN));
-
-        LinearGradient rimShader = new LinearGradient(
-                0, bounds.top, 0, bounds.bottom,
-                new int[]{topColor, bottomColor},
-                new float[]{0.0f, 1.0f},
-                Shader.TileMode.CLAMP
-        );
-        rimPaint.setShader(rimShader);
+        rimPaint.setAlpha(Math.round(255 * alphaFactor));
         canvas.drawRoundRect(bounds, cornerRadius, cornerRadius, rimPaint);
 
         // 3. Delicate Soap-Bubble Top Edge Specular Glint
-        int sheenAlpha = (int) (190 * (0.4f + (0.6f * breathProgress)));
+        topSheenPaint.setAlpha(Math.round(255 * (0.4f + (0.6f * breathProgress))));
         topSheenPaint.setStrokeWidth(1.2f * density);
-        LinearGradient sheenShader = new LinearGradient(
-                sheenBounds.left, sheenBounds.top, sheenBounds.right, sheenBounds.top,
-                new int[]{0x00FFFFFF, Color.argb(sheenAlpha, 255, 255, 255), 0x00FFFFFF},
-                new float[]{0f, 0.5f, 1f},
-                Shader.TileMode.CLAMP
-        );
-        topSheenPaint.setShader(sheenShader);
         canvas.drawLine(bounds.left + cornerRadius, bounds.top + (0.5f * density),
                 bounds.right - cornerRadius, bounds.top + (0.5f * density), topSheenPaint);
     }

@@ -5,10 +5,10 @@ import android.content.SharedPreferences;
 
 /**
  * Persisted Home app-navigation mode and Dock capacity.
- * VERTICAL selects the existing progressive Classic mode; HORIZONTAL selects
- * the one-row carousel. Neither mode changes the Dock physical position.
- * Capacity controls visible card sizing, never the total carousel inventory
- * or MainActivity.COLUMNS, which remains the independent Classic Grid span.
+ * VERTICAL selects the Home Universal ordered Classic Dock + Grid.
+ * HORIZONTAL selects the Home Universal all-app horizontal Carousel Dock.
+ * Capacity is the number of apps in one row everywhere: the carousel viewport, the Classic Dock
+ * and every Classic Grid row (MainActivity.COLUMNS).
  */
 final class DockPreferences {
     enum Orientation { VERTICAL, HORIZONTAL }

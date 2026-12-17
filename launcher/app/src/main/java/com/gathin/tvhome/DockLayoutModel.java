@@ -81,6 +81,21 @@ final class DockLayoutModel {
         return Math.min(target, dockCount - 1);
     }
 
+    /** {from, to} when one key moved, an empty array when nothing changed, null for anything else. */
+    static int[] singleMove(List<String> before, List<String> after) {
+        if (before == null || after == null || before.size() != after.size()) return null;
+        int first = 0, last = before.size() - 1;
+        while (first <= last && before.get(first).equals(after.get(first))) first++;
+        if (first > last) return new int[0];
+        while (before.get(last).equals(after.get(last))) last--;
+        for (int[] move : new int[][] {{first, last}, {last, first}}) {
+            List<String> moved = new ArrayList<>(before);
+            moved.add(move[1], moved.remove(move[0]));
+            if (moved.equals(after)) return move;
+        }
+        return null;
+    }
+
     static int dockViewType(boolean vertical, int capacity) {
         return (vertical ? 100 : 0) + normalizeCapacity(capacity);
     }

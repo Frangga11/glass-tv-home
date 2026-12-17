@@ -54,9 +54,9 @@ final class QuickSettingsDialog {
     private static final int PANEL_FALLBACK_SURFACE = TvUiTokens.POPUP_SURFACE;
     private static final int PANEL_FALLBACK_BORDER = TvUiTokens.BORDER;
     private static final int TILE_HEIGHT_DP = 36;
-    private static final int PANEL_HEIGHT_DP = 320;
-    private static final int HALF_TILE_WIDTH_DP = 115;
-    private static final int WIDE_TILE_WIDTH_DP = 235;
+    private static final int PANEL_HEIGHT_DP = 330;
+    private static final int HALF_TILE_WIDTH_DP = 110;
+    private static final int WIDE_TILE_WIDTH_DP = 225;
     private static final int CAPSULE_GAP_DP = 5;
     private static final int PANEL_VERTICAL_INSET_DP = 10;
     private static final int PANEL_SIDE_INSET_DP = 10;
@@ -77,24 +77,26 @@ final class QuickSettingsDialog {
         int hostHeight = host.getHeight() > 0 ? host.getHeight() : activity.getResources().getDisplayMetrics().heightPixels;
         int topClearancePx = dp(density, 5);
         int bottomClearancePx = dp(density, 5);
+        // This is the minimum allowed top boundary. When the fixed-height panel leaves
+        // unused vertical space, that space is absorbed above the popup, not below it.
         int top = panelTopInHost(anchorAt[1], settingsAnchor.getHeight(), hostAt[1], topClearancePx);
-        int dockTop = dock.isShown() && dock.getHeight() > 0
-                ? dockAt[1] - hostAt[1] : hostHeight - dp(density, 28);
+        // The Dock can be bottom-anchored (horizontal carousel) or start-anchored
+        // (vertical rail). Its top edge is a valid popup boundary only in the former mode.
+        // A vertical rail spans the screen height, so use the Home bottom safe edge instead.
+        int dockTop = isBottomAnchoredDock(dock) && dock.isShown() && dock.getHeight() > 0
+                ? dockAt[1] - hostAt[1]
+                : hostHeight - DockGeometry.safeBottomInsetPx(density);
         int availableHeight = availablePanelHeight(dockTop, top, bottomClearancePx);
-        if (availableHeight <= 0) {
-            android.util.Log.e("TvHome.QuickSettings", "No vertical space remains between navigation and dock");
-            return null;
-        }
         // Keep every action row the same height. Do not squeeze rows dynamically from screen
         // height: that made the panel's vertical rhythm change with device/window measurements.
-        // The panel must end 5dp above the dock; never overlap the dock or silently clip content.
+        // The panel ends 5dp above the dock wherever it fits there; content is never clipped.
         int tileHeightDp = TILE_HEIGHT_DP;
 
-        // The 255dp panel is positioned from the Settings-tab gear, so the popup header gear
+        // The 245dp panel is positioned from the Settings-tab gear, so the popup header gear
         // sits on the same vertical axis as the navigation gear instead of being screen-centered.
-        int width = dp(density, 255);
+        int width = dp(density, 245);
         if (hostWidth < width + dp(density, 24)) {
-            android.util.Log.e("TvHome.QuickSettings", "Host is too narrow for the fixed 255dp panel");
+            android.util.Log.e("TvHome.QuickSettings", "Host is too narrow for the fixed 245dp panel");
             return null;
         }
         int settingsGearCenter = settingsIconCenterX(settingsAnchor, anchorAt[0], density) - hostAt[0];
@@ -190,7 +192,7 @@ final class QuickSettingsDialog {
         wallpaperTitle.setPaddingRelative(0, 0, 0, 0);
         wallpaperTitle.setTranslationY(dp(density, 2));
         wallpaperTitle.setTag("quick_settings_wallpaper_title");
-        wallpaperTitle.setLayoutParams(new LinearLayout.LayoutParams(dp(density, 166),
+        wallpaperTitle.setLayoutParams(new LinearLayout.LayoutParams(dp(density, 156),
                 ViewGroup.LayoutParams.MATCH_PARENT));
         wallpaperHeader.addView(wallpaperTitle);
         View wallpaperHeaderGap = new View(activity);
@@ -268,32 +270,57 @@ final class QuickSettingsDialog {
 
         int naturalHeight = measureNaturalHeight(content, width);
         int fixedPanelHeight = dp(density, PANEL_HEIGHT_DP);
-        if (naturalHeight > fixedPanelHeight || fixedPanelHeight > availableHeight) {
-            android.util.Log.e("TvHome.QuickSettings", "Quick Settings cannot fit with fixed geometry: "
+        // Keep every capsule, row, inset and section gap at its approved size. The 330dp
+        // panel includes optional vertical breathing room; never scale or compress the
+        // actual content to make the dialog fit. Any surplus is assigned above the panel.
+        int heightAboveDock = Math.min(fixedPanelHeight, availableHeight);
+        // Anchor the panel to the Dock with an exact 5dp lower clearance. Any unused
+        // space left by the 330dp design height moves the whole panel down, increasing
+        // the distance from the Settings capsule to the popup's lower edge.
+        boolean fitsAboveDock = naturalHeight <= heightAboveDock;
+        // Four apps per row make the Dock too tall to leave this much room above it. The popup is modal,
+        // so it then hangs from the header at its full size and covers the top of the Dock instead:
+        // refusing to open left the Settings button dead.
+        final int panelHeight = fitsAboveDock ? heightAboveDock : naturalHeight;
+        int positionedTop = fitsAboveDock
+                ? panelTopForBottomClearance(dockTop, panelHeight, bottomClearancePx) : top;
+        if (positionedTop + panelHeight > hostHeight - dp(density, 5)) {
+            android.util.Log.e("TvHome.QuickSettings", "Quick Settings content cannot fit without compression: "
                     + Math.round(naturalHeight / density) + "dp content, "
-                    + PANEL_HEIGHT_DP + "dp panel, "
+                    + Math.round(hostHeight / density) + "dp screen, "
                     + Math.round(availableHeight / density) + "dp available");
             return null;
         }
 
-        // Fixed 320dp panel; content is measured independently and must fit without compression.
-        // The remaining 1dp is intentional fixed bottom breathing room, not a weighted spacer.
-        int panelHeight = fixedPanelHeight;
+        // Preserve the full 330dp design panel whenever clearance permits. The popup is
+        // bottom-anchored to the measured Dock edge, so surplus space becomes top clearance.
         android.util.Log.i("TvHome.QuickSettings", "Fixed panel " + Math.round(width / density)
                 + "x" + Math.round(panelHeight / density) + "dp; side inset "
                 + PANEL_SIDE_INSET_DP + "dp; capsule width " + WIDE_TILE_WIDTH_DP
                 + "dp; capsule height " + tileHeightDp + "dp; all section gaps "
-                + CAPSULE_GAP_DP + "dp; vertical inset " + PANEL_VERTICAL_INSET_DP + "dp.");
+                + CAPSULE_GAP_DP + "dp; vertical inset " + PANEL_VERTICAL_INSET_DP
+                + "dp; Dock clearance " + Math.round((dockTop - positionedTop - panelHeight) / density)
+                + "dp; Settings-to-popup clearance "
+                + Math.round((positionedTop - top) / density) + "dp surplus.");
         final int panelWidth = width;
-        final int panelTop = top;
+        final int panelTop = positionedTop;
         final int finalPanelLeft = panelLeft;
-        content.setLayoutParams(new ViewGroup.LayoutParams(panelWidth, panelHeight));
+        content.setLayoutParams(new android.widget.FrameLayout.LayoutParams(panelWidth, panelHeight));
         content.measure(View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(panelHeight, View.MeasureSpec.EXACTLY));
 
         AlertDialog dialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
                 .setView(content).create();
         dialogHolder[0] = dialog;
+        // Remove the Material floating-dialog frame before DecorView is installed. Doing
+        // this in onShow is too late: the frame's default vertical insets have already
+        // reduced the measured content height even though the custom panel is transparent.
+        Window dialogWindow = dialog.getWindow();
+        if (dialogWindow != null) {
+            dialogWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dialogWindow.getDecorView().setPadding(0, 0, 0, 0);
+            dialogWindow.setGravity(Gravity.TOP | Gravity.LEFT);
+        }
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(false);
         dialog.setOnKeyListener((ignored, keyCode, event) -> {
@@ -322,8 +349,23 @@ final class QuickSettingsDialog {
         dialog.setOnShowListener(d -> {
             Window window = dialog.getWindow();
             if (window != null) {
-                window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                window.getDecorView().setPadding(0, 0, 0, 0);
+                // AlertDialog.Builder.setView() places the supplied root inside an
+                // internal custom-panel FrameLayout whose height is WRAP_CONTENT. That
+                // wrapper remeasures the 330dp panel to its 319dp natural content height.
+                // Give the custom-panel wrapper the same exact measured height as the panel;
+                // this preserves the approved vertical insets and every capsule dimension.
+                content.setLayoutParams(new android.widget.FrameLayout.LayoutParams(panelWidth, panelHeight));
+                android.view.ViewParent contentParent = content.getParent();
+                if (contentParent instanceof View) {
+                    View wrapper = (View) contentParent;
+                    ViewGroup.LayoutParams wrapperParams = wrapper.getLayoutParams();
+                    if (wrapperParams != null) {
+                        wrapperParams.width = panelWidth;
+                        wrapperParams.height = panelHeight;
+                        wrapper.setLayoutParams(wrapperParams);
+                    }
+                }
+                content.requestLayout();
                 window.setGravity(Gravity.TOP | Gravity.LEFT);
                 window.setLayout(panelWidth, panelHeight);
                 WindowManager.LayoutParams params = window.getAttributes();
@@ -332,6 +374,41 @@ final class QuickSettingsDialog {
                 params.dimAmount = 0f;
                 window.setAttributes(params);
                 window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+
+                // LayoutParams.y is relative to the Dialog window's gravity frame, while
+                // panelTop was calculated in the Activity host's coordinate space. Those
+                // origins can differ (system/content insets and Dialog decor). Do not read
+                // content.getLocationOnScreen() synchronously here: setAttributes() only
+                // schedules the Window relayout, so that read can still return the PRE-relayout
+                // position on Android TV and produce a stale/double Y correction. Correct only
+                // after the attached DecorView reaches its first pre-draw with the requested
+                // window geometry in place.
+                final int desiredContentTopOnScreen = hostAt[1] + panelTop;
+                final View decorView = window.getDecorView();
+                final android.view.ViewTreeObserver.OnPreDrawListener[] positionListener =
+                        new android.view.ViewTreeObserver.OnPreDrawListener[1];
+                positionListener[0] = () -> {
+                    android.view.ViewTreeObserver observer = decorView.getViewTreeObserver();
+                    if (!observer.isAlive()) return true;
+                    int[] contentAt = new int[2];
+                    content.getLocationOnScreen(contentAt);
+                    int windowYCorrection = desiredContentTopOnScreen - contentAt[1];
+                    observer.removeOnPreDrawListener(positionListener[0]);
+                    if (windowYCorrection != 0) {
+                        WindowManager.LayoutParams corrected = window.getAttributes();
+                        corrected.y += windowYCorrection;
+                        window.setAttributes(corrected);
+                    }
+                    android.util.Log.d("TvHome.QuickSettings", "Dialog position (post-layout)"
+                            + " hostTop=" + hostAt[1]
+                            + " desiredContentTop=" + desiredContentTopOnScreen
+                            + " measuredContentTop=" + contentAt[1]
+                            + " windowYCorrection=" + windowYCorrection
+                            + " dockTop=" + (hostAt[1] + dockTop)
+                            + " panelHeight=" + content.getMeasuredHeight());
+                    return true;
+                };
+                decorView.getViewTreeObserver().addOnPreDrawListener(positionListener[0]);
             }
             View target = controls[initialFocus >= 0 && initialFocus < controls.length
                     ? initialFocus : QuickSettingsFocusGraph.INPUT];
@@ -414,13 +491,31 @@ final class QuickSettingsDialog {
                 density * cornerRadiusDp);
     }
 
+    private static boolean isBottomAnchoredDock(View dock) {
+        ViewGroup.LayoutParams params = dock != null ? dock.getLayoutParams() : null;
+        if (params instanceof android.widget.FrameLayout.LayoutParams) {
+            int verticalGravity = ((android.widget.FrameLayout.LayoutParams) params).gravity
+                    & Gravity.VERTICAL_GRAVITY_MASK;
+            return verticalGravity == Gravity.BOTTOM;
+        }
+        // Preserve the historical bottom-Dock contract for non-FrameLayout callers.
+        return true;
+    }
+
     static int panelTopInHost(int anchorScreenTop, int anchorHeight, int hostScreenTop,
                               int topClearancePx) {
         return anchorScreenTop + anchorHeight - hostScreenTop + topClearancePx;
     }
 
-    static int availablePanelHeight(int dockTopInHost, int panelTopInHost, int bottomClearancePx) {
-        return dockTopInHost - panelTopInHost - bottomClearancePx;
+    static int availablePanelHeight(int dockTopInHost, int minimumPanelTopInHost,
+                                     int bottomClearancePx) {
+        return dockTopInHost - minimumPanelTopInHost - bottomClearancePx;
+    }
+
+    /** Positions the panel against the Dock while preserving its exact lower clearance. */
+    static int panelTopForBottomClearance(int dockTopInHost, int panelHeightPx,
+                                          int bottomClearancePx) {
+        return dockTopInHost - panelHeightPx - bottomClearancePx;
     }
 
     /**
@@ -620,7 +715,11 @@ final class QuickSettingsDialog {
         return anchorScreenX + groupStart + iconWidth / 2;
     }
 
-    private static int dp(float density, int value) {
+    private static int dp(float density, float value) {
         return Math.max(1, Math.round(density * value));
+    }
+
+    private static int dp(float density, int value) {
+        return dp(density, (float) value);
     }
 }

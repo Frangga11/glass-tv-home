@@ -47,12 +47,27 @@ final class DockAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
         refresh();
     }
 
+    /** After a reorder: the same entries as {@link #refresh}, without rebinding tiles that only shifted. */
+    void refreshAfterMove() {
+        java.util.List<String> before = new java.util.ArrayList<>();
+        for (int i = 0; i < entries.size(); i++) before.add(keyAt(i));
+        readEntries();
+        java.util.List<String> after = new java.util.ArrayList<>();
+        for (int i = 0; i < entries.size(); i++) after.add(keyAt(i));
+        AppAdapter.notifyOrder(this, before, after);
+    }
+
     void refresh() {
-        capacity = DockPreferences.load(context).capacity;
+        readEntries();
+        notifyDataSetChanged();
+    }
+
+    private void readEntries() {
+        capacity = source.isClassicVerticalMode()
+                ? source.classicDockCapacity() : DockPreferences.load(context).capacity;
         DockLayoutModel.Snapshot<AppAdapter.Entry> snapshot = source.dockSnapshot();
         entries = carouselMode ? source.allEntriesSnapshot()
                 : snapshot == null ? Collections.emptyList() : snapshot.dockItems;
-        notifyDataSetChanged();
     }
 
     void setHorizontalViewportWidth(int widthPx) {
@@ -63,6 +78,8 @@ final class DockAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
         // Rebind them so their root slot/card/name geometry follows the measured viewport.
         notifyDataSetChanged();
     }
+
+    int dockCapacity() { return capacity; }
 
     void setVertical(boolean vertical) {
         if (this.vertical == vertical) return;
@@ -104,6 +121,21 @@ final class DockAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
             }
         };
         return new AppAdapter.Holder(item, holderListener, reducedMotion, iconAnimationsEnabled, true);
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull AppAdapter.Holder holder) {
+        // Dock and Grid share Holder; recycling must never leave an animated Rim
+        // or a scaled card attached to the next app identity.
+        holder.setBreathingRimFocused(false);
+        holder.itemView.setTranslationX(0f);
+        holder.card.animate().cancel();
+        holder.name.animate().cancel();
+        holder.card.setScaleX(1f);
+        holder.card.setScaleY(1f);
+        holder.name.setAlpha(0f);
+        holder.name.setTranslationY(0f);
+        super.onViewRecycled(holder);
     }
 
     @Override
@@ -226,7 +258,7 @@ final class DockAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
 
     boolean move(int from, int to) {
         boolean moved = carouselMode ? source.moveAllEntries(from, to) : source.moveDock(from, to);
-        if (moved) refresh();
+        if (moved) refreshAfterMove();
         return moved;
     }
 

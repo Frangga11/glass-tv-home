@@ -10,6 +10,7 @@ import android.graphics.Rect;
 import android.app.AlertDialog;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -22,7 +23,7 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 34, qualifiers = "w960dp-h540dp-xhdpi")
 public class QuickSettingsDialogTest {
     private static final class RecordingActions implements QuickSettingsDialog.Actions {
         String lastAction;
@@ -47,22 +48,160 @@ public class QuickSettingsDialogTest {
     }
 
     private FrameLayout[] host(Activity activity) {
-        return host(activity, 420);
+        return host(activity, DockPreferences.DEFAULT_CAPACITY);
     }
 
-    private FrameLayout[] host(Activity activity, int dockTop) {
+    private FrameLayout[] host(Activity activity, int capacity) {
+        int[] production = productionDockMetricsPx(activity, capacity);
+        return hostAtPx(activity, production[4], capacity);
+    }
+
+    private FrameLayout[] hostAtDp(Activity activity, int dockTopDp) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        return hostAtPx(activity, Math.round(dockTopDp * density));
+    }
+
+    private int minimumDockTopForFixedPanelPx(Activity activity) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        int panelTopPx = Math.round((29f + 30f + 5f) * density);
+        return panelTopPx + Math.round(330f * density) + Math.round(5f * density);
+    }
+
+    /** Derive the baseline Dock dimensions from the same geometry functions used by MainActivity. */
+    private int[] productionDockMetricsPx(Activity activity) {
+        return productionDockMetricsPx(activity, DockPreferences.DEFAULT_CAPACITY);
+    }
+
+    private int[] productionDockMetricsPx(Activity activity, int capacity) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        int screenWidthPx = Math.round(960f * density);
+        int screenHeightPx = Math.round(540f * density);
+        // gridWrap is match-parent inside mainContent, whose horizontal padding is 30dp per side.
+        int viewportWidthPx = screenWidthPx - 2 * DockGeometry.safeHorizontalInsetPx(density);
+        int innerWidthPx = DockGeometry.horizontalContentWidthPx(viewportWidthPx, density);
+        int dockTileWidthPx = DockGeometry.horizontalDockTileWidthPx(
+                innerWidthPx, capacity, density);
+        int dockTileHeightPx = DockGeometry.tileHeightPx(dockTileWidthPx);
+        int dockHeightPx = DockGeometry.horizontalDockHeightPx(dockTileHeightPx, density);
+        int dockBottomMarginPx = DockGeometry.horizontalDockBottomMarginPx(dockTileHeightPx, density);
+        int dockTopPx = screenHeightPx - dockHeightPx - dockBottomMarginPx;
+        return new int[]{screenWidthPx, screenHeightPx, dockHeightPx, dockBottomMarginPx, dockTopPx};
+    }
+
+    private FrameLayout[] hostWithVerticalDock(Activity activity) {
+        android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        float density = metrics.density;
+        int screenWidthPx = metrics.widthPixels;
+        int screenHeightPx = metrics.heightPixels;
         FrameLayout root = new FrameLayout(activity);
-        activity.setContentView(root);
-        // A 1920x1080 screen at 2x density is a 960x540dp layout canvas.
-        root.layout(0, 0, 960, 540);
         View settings = new View(activity);
-        root.addView(settings, new FrameLayout.LayoutParams(320, 30, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-        settings.layout(320, 60, 640, 90);
+        FrameLayout.LayoutParams settingsLp = new FrameLayout.LayoutParams(
+                Math.round(320f * density), Math.round(30f * density),
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        settingsLp.topMargin = Math.round(29f * density);
+        root.addView(settings, settingsLp);
+
         View dock = new View(activity);
-        root.addView(dock, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, 60, Gravity.BOTTOM));
-        dock.layout(0, dockTop, 960, dockTop + 60);
-        return new FrameLayout[]{root, (FrameLayout) settings.getParent(), (FrameLayout) dock.getParent()};
+        FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(
+                Math.round(202f * density), ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.START);
+        dockLp.bottomMargin = DockGeometry.safeBottomInsetPx(density);
+        root.addView(dock, dockLp);
+
+        activity.setContentView(root);
+        root.measure(View.MeasureSpec.makeMeasureSpec(screenWidthPx, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(screenHeightPx, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, screenWidthPx, screenHeightPx);
+        assertTrue("Vertical Dock fixture must be visible", dock.isShown());
+        assertEquals(0, dock.getTop());
+        assertTrue("Vertical Dock must span almost the full host height",
+                dock.getHeight() > screenHeightPx / 2);
+        return new FrameLayout[]{root, root, root};
+    }
+
+    private FrameLayout[] hostAtPx(Activity activity, int dockTopPx) {
+        return hostAtPx(activity, dockTopPx, DockPreferences.DEFAULT_CAPACITY);
+    }
+
+    private FrameLayout[] hostAtPx(Activity activity, int dockTopPx, int capacity) {
+        android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
+        assertEquals(2f, metrics.density, 0.01f);
+        assertEquals(1920, metrics.widthPixels);
+        assertEquals(1080, metrics.heightPixels);
+        float density = metrics.density;
+        int[] production = productionDockMetricsPx(activity, capacity);
+        int screenWidthPx = production[0];
+        int screenHeightPx = production[1];
+        int dockHeightPx = production[2];
+        int dockBottomMarginPx = screenHeightPx - dockTopPx - dockHeightPx;
+
+        FrameLayout root = new FrameLayout(activity);
+        View settings = new View(activity);
+        FrameLayout.LayoutParams settingsLp = new FrameLayout.LayoutParams(
+                Math.round(320f * density), Math.round(30f * density),
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        settingsLp.topMargin = Math.round(29f * density);
+        root.addView(settings, settingsLp);
+
+        View dock = new View(activity);
+        FrameLayout.LayoutParams dockLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, dockHeightPx,
+                Gravity.BOTTOM | Gravity.START);
+        dockLp.bottomMargin = dockBottomMarginPx;
+        root.addView(dock, dockLp);
+
+        activity.setContentView(root);
+        root.measure(View.MeasureSpec.makeMeasureSpec(screenWidthPx, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(screenHeightPx, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, screenWidthPx, screenHeightPx);
+        assertEquals(screenWidthPx, root.getWidth());
+        assertEquals(screenHeightPx, root.getHeight());
+        assertEquals(Math.round(29f * density), settings.getTop());
+        assertEquals(Math.round(30f * density), settings.getHeight());
+        assertEquals(dockTopPx, dock.getTop());
+        assertEquals(dockHeightPx, dock.getHeight());
+        assertTrue("Dock fixture must be visible to QuickSettingsDialog", dock.isShown());
+        int[] rootAt = new int[2], settingsAt = new int[2], dockAt = new int[2];
+        root.getLocationOnScreen(rootAt);
+        settings.getLocationOnScreen(settingsAt);
+        dock.getLocationOnScreen(dockAt);
+        assertEquals(Math.round(29f * density), settingsAt[1] - rootAt[1]);
+        assertEquals(dockTopPx, dockAt[1] - rootAt[1]);
+        return new FrameLayout[]{root, root, root};
+    }
+
+    private String describeViewTree(View view) {
+        StringBuilder out = new StringBuilder();
+        View current = view;
+        int depth = 0;
+        while (current != null) {
+            out.append(current.getClass().getSimpleName())
+                    .append("{measured=").append(current.getMeasuredWidth()).append("x")
+                    .append(current.getMeasuredHeight())
+                    .append(", bounds=").append(current.getLeft()).append(",").append(current.getTop())
+                    .append("-").append(current.getRight()).append(",").append(current.getBottom())
+                    .append(", padding=").append(current.getPaddingLeft()).append("/")
+                    .append(current.getPaddingTop()).append("/")
+                    .append(current.getPaddingRight()).append("/")
+                    .append(current.getPaddingBottom());
+            ViewGroup.LayoutParams lp = current.getLayoutParams();
+            if (lp != null) {
+                out.append(", lp=").append(lp.width).append("x").append(lp.height);
+                if (lp instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+                    out.append(", margins=").append(mlp.leftMargin).append("/")
+                            .append(mlp.topMargin).append("/")
+                            .append(mlp.rightMargin).append("/")
+                            .append(mlp.bottomMargin);
+                }
+            }
+            out.append("} <- ");
+            android.view.ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
+            depth++;
+            if (depth > 8) break;
+        }
+        return out.toString();
     }
 
     private View find(AlertDialog dialog, String tag) {
@@ -90,27 +229,55 @@ public class QuickSettingsDialogTest {
     }
 
     @Test
-    public void fixedPanelUsesExactGeometryAndKeepsFiveDpAnchorClearance() {
+    public void fixedPanelUsesExactFiveDpDockClearanceAndMovesUnusedSpaceAbove() {
         Activity activity = newActivity();
-        FrameLayout[] views = host(activity, 420);
+        FrameLayout[] views = host(activity);
         AlertDialog dialog = QuickSettingsDialog.show(activity, views[0], views[0].getChildAt(0),
                 views[0].getChildAt(1), new RecordingActions(), QuickSettingsFocusGraph.INPUT, null);
         assertNotNull(dialog);
-
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
         int[] hostAt = new int[2], anchorAt = new int[2], dockAt = new int[2];
         views[0].getLocationOnScreen(hostAt);
         views[0].getChildAt(0).getLocationOnScreen(anchorAt);
         views[0].getChildAt(1).getLocationOnScreen(dockAt);
+        float density = activity.getResources().getDisplayMetrics().density;
+        int fiveDp = Math.round(5f * density);
         int panelTop = QuickSettingsDialog.panelTopInHost(anchorAt[1],
-                views[0].getChildAt(0).getHeight(), hostAt[1], 5);
+                views[0].getChildAt(0).getHeight(), hostAt[1], fiveDp);
         int dockTop = dockAt[1] - hostAt[1];
-        int availableHeight = QuickSettingsDialog.availablePanelHeight(dockTop, panelTop, 5);
+        int availableHeight = QuickSettingsDialog.availablePanelHeight(dockTop, panelTop, fiveDp);
         View content = find(dialog, "quick_settings_root");
         assertNotNull(content);
-        assertEquals(320, availableHeight);
-        assertEquals(Math.round(320f * activity.getResources().getDisplayMetrics().density),
-                content.getMeasuredHeight());
-        assertEquals(5, dockTop - (panelTop + content.getMeasuredHeight()));
+        assertEquals(Math.round(340.5f * density), availableHeight);
+        View decor = dialog.getWindow().getDecorView();
+        ViewGroup contentParent = (ViewGroup) content.getParent();
+        assertEquals("330dp content must survive Dialog decor measurement"
+                + " [content=" + content.getMeasuredHeight()
+                + ", contentLayoutHeight=" + content.getLayoutParams().height
+                + ", parent=" + contentParent.getClass().getName()
+                + ", parentHeight=" + contentParent.getMeasuredHeight()
+                + ", parentPadding=" + contentParent.getPaddingTop() + "/" + contentParent.getPaddingBottom()
+                + ", decorHeight=" + decor.getMeasuredHeight()
+                + ", decorPadding=" + decor.getPaddingTop() + "/" + decor.getPaddingBottom()
+                + ", windowHeight=" + dialog.getWindow().getAttributes().height
+                + ", tree=" + describeViewTree(content) + "]",
+                Math.round(330f * density), content.getMeasuredHeight());
+        int[] contentAt = new int[2];
+        content.getLocationOnScreen(contentAt);
+        int actualPanelTop = contentAt[1] - hostAt[1];
+        int actualBottomGap = dockAt[1] - (contentAt[1] + content.getMeasuredHeight());
+        System.out.println("QUICK_SETTINGS_GAP_FIXED dockTop=" + dockTop + " panelTop=" + actualPanelTop
+                + " height=" + content.getMeasuredHeight() + " hostY=" + hostAt[1]
+                + " screenY=" + contentAt[1] + " gap=" + actualBottomGap + " expected=" + fiveDp);
+        assertEquals("Popup lower edge must remain exactly 5dp above the Dock"
+                + " [dockTop=" + dockTop + ", contentTop=" + actualPanelTop
+                + ", contentHeight=" + content.getMeasuredHeight() + ", hostY=" + hostAt[1]
+                + ", contentScreenY=" + contentAt[1] + "]", fiveDp, actualBottomGap);
+        assertEquals("The 10.5dp surplus must move the popup down from its minimum top",
+                Math.round(10.5f * density), actualPanelTop - panelTop);
+        assertEquals("Popup top must be derived from Dock top, measured panel height and exact clearance",
+                QuickSettingsDialog.panelTopForBottomClearance(dockTop, content.getMeasuredHeight(), fiveDp),
+                actualPanelTop);
         for (String tag : new String[] {
                 "quick_settings_gap_header_grid",
                 "quick_settings_gap_grid_wallpaper",
@@ -124,25 +291,122 @@ public class QuickSettingsDialogTest {
     }
 
     @Test
-    public void insufficientHeightRejectsPopupWithoutCompressingFixedGeometry() {
+    public void popupOpensForEverySupportedDockCapacityWithoutCompressingCapsules() {
+        for (int capacity : new int[]{4, 5, 6}) {
+            Activity activity = newActivity();
+            FrameLayout[] views = host(activity, capacity);
+            View anchor = views[0].getChildAt(0);
+            View dock = views[0].getChildAt(1);
+
+            AlertDialog dialog = QuickSettingsDialog.show(activity, views[0], anchor, dock,
+                    new RecordingActions(), QuickSettingsFocusGraph.INPUT, null);
+
+            assertNotNull("Quick Settings must open with Dock capacity " + capacity, dialog);
+            assertTrue("Quick Settings must be visible with Dock capacity " + capacity,
+                    dialog.isShowing());
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            View content = find(dialog, "quick_settings_root");
+            assertNotNull(content);
+            float density = activity.getResources().getDisplayMetrics().density;
+            int[] hostAt = new int[2], anchorAt = new int[2], dockAt = new int[2];
+            views[0].getLocationOnScreen(hostAt);
+            anchor.getLocationOnScreen(anchorAt);
+            dock.getLocationOnScreen(dockAt);
+            int top = QuickSettingsDialog.panelTopInHost(anchorAt[1], anchor.getHeight(),
+                    hostAt[1], Math.round(5f * density));
+            int available = QuickSettingsDialog.availablePanelHeight(
+                    dockAt[1] - hostAt[1], top, Math.round(5f * density));
+            assertEquals("Panel may use only the unused vertical space when needed",
+                    Math.min(Math.round(330f * density), available), content.getMeasuredHeight());
+            assertTrue("All action content must remain inside the measured panel",
+                    content.getMeasuredHeight() >= Math.round(320f * density));
+            int[] contentAt = new int[2];
+            content.getLocationOnScreen(contentAt);
+            int actualPanelTop = contentAt[1] - hostAt[1];
+            int actualBottomGap = dockAt[1] - (contentAt[1] + content.getMeasuredHeight());
+            System.out.println("QUICK_SETTINGS_GAP_CAPACITY capacity=" + capacity
+                    + " dockTop=" + (dockAt[1] - hostAt[1]) + " panelTop=" + actualPanelTop
+                    + " height=" + content.getMeasuredHeight() + " hostY=" + hostAt[1]
+                    + " screenY=" + contentAt[1] + " gap=" + actualBottomGap
+                    + " expected=" + Math.round(5f * density));
+            assertEquals("Every supported Dock capacity must preserve the exact 5dp lower gap"
+                    + " [capacity=" + capacity + ", dockTop=" + (dockAt[1] - hostAt[1])
+                    + ", contentTop=" + actualPanelTop + ", contentHeight=" + content.getMeasuredHeight()
+                    + ", hostY=" + hostAt[1] + ", contentScreenY=" + contentAt[1] + "]",
+                    Math.round(5f * density), actualBottomGap);
+            assertTrue("Popup must never overlap the Settings capsule clearance",
+                    actualPanelTop >= top);
+            dialog.dismiss();
+            activity.finish();
+        }
+    }
+
+    @Test
+    public void reducedTrailingClearanceKeepsPopupContentAndCapsulesAtApprovedSize() {
         Activity activity = newActivity();
-        FrameLayout[] views = host(activity, 410);
+        FrameLayout[] views = hostAtPx(activity, minimumDockTopForFixedPanelPx(activity) - 1);
         AlertDialog dialog = QuickSettingsDialog.show(activity, views[0], views[0].getChildAt(0),
                 views[0].getChildAt(1), new RecordingActions(), QuickSettingsFocusGraph.INPUT, null);
-        assertEquals(null, dialog);
+        assertNotNull("The dialog should use available trailing space instead of rejecting the request", dialog);
+        assertTrue(dialog.isShowing());
+        View content = find(dialog, "quick_settings_root");
+        assertNotNull(content);
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertEquals(Math.round(329.5f * density), content.getMeasuredHeight());
+        assertEquals(Math.round(36f * density), find(dialog, "quick_settings_input").getMeasuredHeight());
+        dialog.dismiss();
+    }
+
+    @Test
+    @Config(sdk = 30, qualifiers = "w960dp-h540dp-xhdpi")
+    public void quickSettingsDialogIsActuallyShownOnAndroid11Api30() {
+        Activity activity = newActivity();
+        FrameLayout[] views = host(activity);
+        AlertDialog dialog = QuickSettingsDialog.show(activity, views[0], views[0].getChildAt(0),
+                views[0].getChildAt(1), new RecordingActions(), QuickSettingsFocusGraph.INPUT, null);
+        assertNotNull("Android 11 must create the Quick Settings dialog", dialog);
+        assertTrue("Android 11 must display the Quick Settings dialog", dialog.isShowing());
+        assertNotNull(find(dialog, "quick_settings_root"));
+        assertEquals(Math.round(330f * activity.getResources().getDisplayMetrics().density),
+                find(dialog, "quick_settings_root").getMeasuredHeight());
+        dialog.dismiss();
+    }
+
+    @Test
+    public void verticalDockUsesBottomSafeEdgeInsteadOfItsFullHeightTopEdge() {
+        Activity activity = newActivity();
+        FrameLayout[] views = hostWithVerticalDock(activity);
+        View anchor = views[0].getChildAt(0);
+        View verticalDock = views[0].getChildAt(1);
+
+        AlertDialog dialog = QuickSettingsDialog.show(activity, views[0], anchor, verticalDock,
+                new RecordingActions(), QuickSettingsFocusGraph.INPUT, null);
+
+        assertNotNull("Vertical Dock must not be mistaken for a bottom Dock boundary", dialog);
+        assertTrue("Quick Settings dialog must actually be shown", dialog.isShowing());
+        float density = activity.getResources().getDisplayMetrics().density;
+        int safeBottom = DockGeometry.safeBottomInsetPx(density);
+        int panelTop = dialog.getWindow().getAttributes().y;
+        int panelHeight = find(dialog, "quick_settings_root").getMeasuredHeight();
+        assertTrue("Fixed panel must remain above the Home bottom safe edge",
+                panelTop + panelHeight <= views[0].getHeight() - safeBottom);
+        dialog.dismiss();
     }
 
     @Test
     public void fixedCapsuleGeometryIsPreserved() {
         Activity activity = newActivity();
-        FrameLayout[] views = host(activity, 420);
+        FrameLayout[] views = hostAtDp(activity, 420);
         AlertDialog dialog = QuickSettingsDialog.show(activity, views[0], views[0].getChildAt(0),
                 views[0].getChildAt(1), new RecordingActions(), QuickSettingsFocusGraph.INPUT, null);
         assertNotNull(dialog);
-        assertEquals(320, find(dialog, "quick_settings_root").getMeasuredHeight());
+        assertEquals(Math.round(330f * activity.getResources().getDisplayMetrics().density),
+                find(dialog, "quick_settings_root").getMeasuredHeight());
+        assertEquals(Math.round(245f * activity.getResources().getDisplayMetrics().density),
+                find(dialog, "quick_settings_root").getMeasuredWidth());
         float density = activity.getResources().getDisplayMetrics().density;
-        int halfWidth = Math.round(115f * density);
-        int wideWidth = Math.round(235f * density);
+        int halfWidth = Math.round(110f * density);
+        int wideWidth = Math.round(225f * density);
         int mainHeight = Math.round(36f * density);
         int manageHeight = Math.round(20f * density);
         assertEquals(mainHeight, find(dialog, "quick_settings_input").getMeasuredHeight());
@@ -173,7 +437,7 @@ public class QuickSettingsDialogTest {
     @Test
     public void wallpaperHeadingPaintedLeftEdgeMatchesNextPhotoCapsuleLeftEdge() {
         Activity activity = newActivity();
-        FrameLayout[] views = host(activity, 420);
+        FrameLayout[] views = hostAtDp(activity, 420);
         AlertDialog dialog = QuickSettingsDialog.show(activity, views[0], views[0].getChildAt(0),
                 views[0].getChildAt(1), new RecordingActions(), QuickSettingsFocusGraph.INPUT, null);
         assertNotNull(dialog);

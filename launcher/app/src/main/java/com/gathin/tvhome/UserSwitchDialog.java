@@ -511,6 +511,9 @@ public final class UserSwitchDialog {
             TvFeedback.show(activity, activity.getString(R.string.profile_created, name), Toast.LENGTH_SHORT);
             if (dHolder[0] != null) dHolder[0].dismiss();
             if (onAdded != null) onAdded.run();
+            if (cbChild.isChecked() && ChildModeManager.isDefaultPin(activity)) {
+                ModernSettingsDialog.showNewPinDialog(activity, density, R.string.new_pin_required_message, null, null);
+            }
         });
 
         LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (40 * density));
