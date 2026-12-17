@@ -4,8 +4,10 @@ import static com.gathin.tvhome.SettingsRows.*;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.content.ClipData;
-import android.content.ClipboardManager;
+import android.view.WindowManager;
+import android.view.Window;
+import android.widget.TextClock;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -73,16 +75,13 @@ public final class ModernSettingsDialog {
     private static WeakReference<MainActivity> sSettingsHost;
     private static WeakReference<AlertDialog> sSettingsDialog;
     private static WeakReference<TextView> sSettingsNetworkStatus;
+    private static WeakReference<View> sSettingsPage;
     private static WeakReference<LinearLayout> sSettingsRightContent;
     private static WeakReference<ScrollView> sSettingsRightScroll;
     private static WeakReference<Runnable> sSettingsPaneRefresh;
     private static WeakReference<int[]> sSettingsActiveTab;
     private static WeakReference<View[]> sSettingsActiveSidebarView;
     private static final String PREF_SETTINGS_LEFT_SCROLL = "settings_left_scroll";
-
-    private static String rightScrollKey(int tab) {
-        return "settings_right_scroll_" + NavigationState.normalizeSettingsTab(tab);
-    }
 
     private static boolean isDescendantOf(ViewGroup ancestor, View view) {
         if (ancestor == null || view == null) return false;
@@ -176,94 +175,66 @@ public final class ModernSettingsDialog {
         root.setGravity(Gravity.CENTER);
         root.setClipChildren(false);
         root.setClipToPadding(false);
-        root.setPadding((int) (12 * density), (int) (8 * density), (int) (12 * density), (int) (8 * density));
+        int edge = (int) (TvUiTokens.SETTINGS_POPUP_PADDING_DP * density);
+        root.setPadding(edge, edge, edge, (int) (14 * density));
 
-        // Glass-only shell update. Existing geometry and all original white typography stay intact.
-        root.setBackground(UniversalGlassMaterial.panel(activity, root, density, 24f,
-                TvUiTokens.SHELL, TvUiTokens.BORDER));
+        // One sheet of glass: nothing inside it draws a second panel.
+        root.setBackground(SettingsRows.panel(activity, root, density));
         root.setClipToOutline(true);
         // Short pages must not shorten the popup.
-        root.setMinimumHeight(TvDialogStyle.resolveHeightPx(dm.heightPixels, density, 580));
+        root.setMinimumHeight(TvDialogStyle.resolveHeightPx(dm.heightPixels, density,
+                TvUiTokens.SETTINGS_POPUP_HEIGHT_DP));
 
         // --- LEFT COLUMN: Sidebar ---
         LinearLayout leftCol = new LinearLayout(activity);
         leftCol.setOrientation(LinearLayout.VERTICAL);
-        int leftWidth = (int) (232 * density);
+        int leftWidth = (int) (TvUiTokens.SETTINGS_SIDEBAR_WIDTH_DP * density);
         LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.MATCH_PARENT);
         leftCol.setLayoutParams(leftLp);
-        leftCol.setPadding((int) (10 * density), (int) (6 * density), (int) (10 * density), (int) (6 * density));
         leftCol.setClipChildren(false);
         leftCol.setClipToPadding(false);
-
-        leftCol.setBackground(settingsPanel(density));
 
         final LinearLayout profileCard = new LinearLayout(activity);
         final LinearLayout rightContent = new LinearLayout(activity);
         LinearLayout header = new LinearLayout(activity);
 
-        // 1. Search Bar (Optimized height & margins to prevent clipping)
-        LinearLayout searchBox = new LinearLayout(activity);
-        searchBox.setOrientation(LinearLayout.HORIZONTAL);
-        searchBox.setGravity(Gravity.CENTER_VERTICAL);
-        searchBox.setPadding((int) (16 * density), 0, (int) (16 * density), 0);
-        searchBox.setContentDescription(activity.getString(R.string.settings_search_title));
-        searchBox.setFocusable(true);
-        searchBox.setClickable(true);
-
-        ImageView searchIcon = new ImageView(activity);
-        searchIcon.setImageResource(R.drawable.ic_search);
-        searchIcon.setColorFilter(TvUiTokens.TEXT_SECONDARY);
-        LinearLayout.LayoutParams sIconLp = new LinearLayout.LayoutParams((int) (18 * density), (int) (18 * density));
-        sIconLp.setMarginEnd((int) (10 * density));
-        searchBox.addView(searchIcon, sIconLp);
-
-        TextView searchPrompt = new TextView(activity);
+        // 1. The header's two capsules, shaped like the ones on the home screen
+        LinearLayout searchBox = headerCapsule(activity, density, "settings.search",
+                activity.getString(R.string.settings_search_title), R.drawable.ic_search);
+        TextView searchPrompt = capsuleText(activity, outfit, TvUiTokens.TEXT_SECONDARY);
         searchPrompt.setText(R.string.settings_search_prompt);
-        searchPrompt.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
-        searchPrompt.setSingleLine(true);
-        searchPrompt.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        searchPrompt.setTypeface(outfit, Typeface.NORMAL);
         searchBox.addView(searchPrompt);
-
-        searchBox.setBackground(TvFocusIndicator.createRoundedStateBackground(
-                density, TvUiTokens.NAV_ROW_RADIUS_DP, TvUiTokens.INPUT_SURFACE, TvUiTokens.SURFACE_FOCUSED,
-                TvUiTokens.BORDER, TvUiTokens.SETTINGS_CURSOR));
-        searchBox.setOnFocusChangeListener((v, hasFocus) -> {
-            searchPrompt.setTextColor(hasFocus ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
-            searchIcon.setColorFilter(hasFocus ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
-        });
+        LinearLayout wifiBox = headerCapsule(activity, density, "settings.wifi",
+                activity.getString(R.string.wifi), R.drawable.ic_wifi);
 
         // The real search action is attached after the settings tabs are registered.
 
-        searchBox.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    profileCard.requestFocus();
-                    return true;
-                }
-                // Search leads down to the categories and nowhere else.
-                return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_DPAD_LEFT
-                        || keyCode == KeyEvent.KEYCODE_DPAD_UP;
-            }
-            return false;
-        });
-
-        // Search is inserted after the brand block is built, preserving the V06 header order.
+        // Search and Wi-Fi lead down to the categories, and to each other.
+        View.OnKeyListener headerKeys = (v, keyCode, event) -> {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            int direction = focusDirection(keyCode);
+            if (direction == View.FOCUS_DOWN) profileCard.requestFocus();
+            else if (direction == View.FOCUS_RIGHT) wifiBox.requestFocus();
+            else if (direction == View.FOCUS_LEFT) searchBox.requestFocus();
+            return direction != 0;
+        };
+        searchBox.setOnKeyListener(headerKeys);
+        wifiBox.setOnKeyListener(headerKeys);
 
         // --- RIGHT COLUMN: Content Area ---
         FrameLayout rightCol = new FrameLayout(activity);
         LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        rightLp.setMarginStart((int) (10 * density));
+        rightLp.setMarginStart((int) (TvUiTokens.SETTINGS_COLUMN_GAP_DP * density));
         rightCol.setLayoutParams(rightLp);
-        rightCol.setPadding((int) (8 * density), (int) (6 * density), (int) (8 * density), (int) (6 * density));
-        rightCol.setBackground(settingsPanel(density));
-        // A scrolled page ends inside its panel.
+        // A scrolled page ends at its own edges, and fades where there is more of it.
         rightCol.setClipChildren(true);
         rightCol.setClipToPadding(false);
 
         ScrollView rightScroll = new ScrollView(activity);
         rightScroll.setFillViewport(true);
         rightScroll.setVerticalScrollBarEnabled(false);
+        rightScroll.setVerticalFadingEdgeEnabled(true);
+        rightScroll.setFadingEdgeLength((int) (20 * density));
         rightScroll.setClipChildren(false);
         rightScroll.setClipToPadding(false);
         rightScroll.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -271,7 +242,6 @@ public final class ModernSettingsDialog {
         rightContent.setOrientation(LinearLayout.VERTICAL);
         rightContent.setClipChildren(false);
         rightContent.setClipToPadding(false);
-        rightContent.setPadding((int) (8 * density), (int) (4 * density), (int) (8 * density), (int) (4 * density));
         rightScroll.addView(rightContent, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         rightCol.addView(rightScroll);
 
@@ -291,33 +261,30 @@ public final class ModernSettingsDialog {
             final int tabId;
             final String label;
             final int iconRes;
-            final int squircleBg;
             View rowView;
 
-            NavItem(int tabId, String label, int iconRes, int squircleBg) {
+            NavItem(int tabId, String label, int iconRes) {
                 this.tabId = tabId;
                 this.label = label;
                 this.iconRes = iconRes;
-                this.squircleBg = squircleBg;
             }
         }
 
         List<NavItem> navItems = new ArrayList<>();
-        navItems.add(new NavItem(TAB_PROFILE, activity.getString(R.string.settings_tab_profile), R.drawable.ic_person, TvUiTokens.SURFACE_IDLE));
-        navItems.add(new NavItem(TAB_HOME_SCREEN, activity.getString(R.string.settings_tab_home), R.drawable.ic_header_home, TvUiTokens.SURFACE_IDLE));
-        navItems.add(new NavItem(TAB_APPEARANCE, activity.getString(R.string.settings_tab_appearance), R.drawable.ic_appearance, TvUiTokens.SURFACE_IDLE));
-        navItems.add(new NavItem(TAB_PRAYER, activity.getString(R.string.settings_tab_prayer), R.drawable.ic_mosque, TvUiTokens.SURFACE_IDLE));
-        navItems.add(new NavItem(TAB_STANDBY, activity.getString(R.string.settings_tab_standby), R.drawable.ic_standby_clock, TvUiTokens.SURFACE_IDLE));
-        navItems.add(new NavItem(TAB_DEVICE_SETTINGS, activity.getString(R.string.settings_tab_device), R.drawable.ic_tv_display, TvUiTokens.SURFACE_IDLE));
+        navItems.add(new NavItem(TAB_PROFILE, activity.getString(R.string.settings_tab_profile), R.drawable.ic_person));
+        navItems.add(new NavItem(TAB_HOME_SCREEN, activity.getString(R.string.settings_tab_home), R.drawable.ic_header_home));
+        navItems.add(new NavItem(TAB_APPEARANCE, activity.getString(R.string.settings_tab_appearance), R.drawable.ic_appearance));
+        navItems.add(new NavItem(TAB_PRAYER, activity.getString(R.string.settings_tab_prayer), R.drawable.ic_mosque));
+        navItems.add(new NavItem(TAB_STANDBY, activity.getString(R.string.settings_tab_standby), R.drawable.ic_standby_clock));
+        navItems.add(new NavItem(TAB_DEVICE_SETTINGS, activity.getString(R.string.settings_tab_device), R.drawable.ic_tv_display));
         String generalLabel = activity.getString(R.string.settings_tab_general);
         if (AppUpdateManager.isUpdateAvailable(activity)) generalLabel += "  ●";
-        navItems.add(new NavItem(TAB_GENERAL, generalLabel, R.drawable.ic_settings, TvUiTokens.SURFACE_IDLE));
+        navItems.add(new NavItem(TAB_GENERAL, generalLabel, R.drawable.ic_settings));
 
         Runnable[] renderRightPane = new Runnable[1];
         int[] profilePage = new int[]{PROFILE_MAIN};
         int[] lastRenderedPage = new int[]{PROFILE_MAIN};
         int[] lastRenderedTab = new int[]{activeTab[0]};
-        boolean[] hasRenderedPane = new boolean[]{false};
 
         Runnable updateSidebarSelection = () -> {
             navigationPrefs.edit().putInt(NavigationState.SETTINGS_TAB, NavigationState.normalizeSettingsTab(activeTab[0])).apply();
@@ -325,7 +292,7 @@ public final class ModernSettingsDialog {
                 if (item.rowView == null) continue;
                 boolean isSelected = (activeTab[0] == item.tabId);
                 GradientDrawable rbg = new GradientDrawable();
-                rbg.setColor(isSelected ? TvUiTokens.NAV_ITEM_SELECTED : Color.TRANSPARENT);
+                rbg.setColor(isSelected ? TvUiTokens.SETTINGS_SELECTED : Color.TRANSPARENT);
                 rbg.setCornerRadius(TvUiTokens.NAV_ROW_RADIUS_DP * density);
                 item.rowView.setBackground(rbg);
             }
@@ -341,26 +308,14 @@ public final class ModernSettingsDialog {
             row.setTag("settings.tab." + item.tabId);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding((int) (TvUiTokens.NAV_ROW_PADDING_HORIZONTAL_DP * density), (int) (TvUiTokens.NAV_ROW_PADDING_VERTICAL_DP * density), (int) (TvUiTokens.NAV_ROW_PADDING_HORIZONTAL_DP * density), (int) (TvUiTokens.NAV_ROW_PADDING_VERTICAL_DP * density));
+            row.setPadding((int) (14 * density), 0, (int) (12 * density), 0);
             row.setFocusable(true);
             row.setClickable(true);
 
-            // Squircle Icon
-            FrameLayout iconSquircle = new FrameLayout(activity);
-            GradientDrawable sqBg = new GradientDrawable();
-            sqBg.setColor(item.squircleBg);
-            sqBg.setCornerRadius(TvUiTokens.NAV_ICON_RADIUS_DP * density);
-            iconSquircle.setBackground(sqBg);
-
-            ImageView iv = new ImageView(activity);
-            iv.setImageResource(item.iconRes);
-            iv.setColorFilter(TvUiTokens.NAV_ICON_TINT);
-            FrameLayout.LayoutParams ivLp = new FrameLayout.LayoutParams((int) (TvUiTokens.NAV_ICON_GLYPH_DP * density), (int) (TvUiTokens.NAV_ICON_GLYPH_DP * density), Gravity.CENTER);
-            iconSquircle.addView(iv, ivLp);
-
-            LinearLayout.LayoutParams sqLp = new LinearLayout.LayoutParams((int) (TvUiTokens.NAV_ICON_CONTAINER_DP * density), (int) (TvUiTokens.NAV_ICON_CONTAINER_DP * density));
-            sqLp.setMarginEnd((int) (TvUiTokens.NAV_ICON_MARGIN_END_DP * density));
-            row.addView(iconSquircle, sqLp);
+            ImageView iv = glyph(activity, item.iconRes);
+            LinearLayout.LayoutParams ivLp = new LinearLayout.LayoutParams((int) (TvUiTokens.NAV_ICON_GLYPH_DP * density), (int) (TvUiTokens.NAV_ICON_GLYPH_DP * density));
+            ivLp.setMarginEnd((int) (14 * density));
+            row.addView(iv, ivLp);
 
             // Label
             TextView lbl = new TextView(activity);
@@ -405,8 +360,8 @@ public final class ModernSettingsDialog {
                 enterPage(rightContent);
             });
 
-            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (TvUiTokens.NAV_ROW_HEIGHT_DP * density));
-            rLp.bottomMargin = (int) (TvUiTokens.NAV_ROW_BOTTOM_MARGIN_DP * density);
+            LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (TvUiTokens.SETTINGS_NAV_ROW_HEIGHT_DP * density));
+            if (i > 0) rLp.topMargin = (int) (TvUiTokens.SETTINGS_NAV_ROW_GAP_DP * density);
             menuList.addView(row, rLp);
             item.rowView = row;
         }
@@ -427,11 +382,6 @@ public final class ModernSettingsDialog {
         // --- RENDER RIGHT CONTENT PANE ---
         renderRightPane[0] = () -> {
             int previousScroll = rightScroll.getScrollY();
-            if (hasRenderedPane[0] && lastRenderedPage[0] == PROFILE_MAIN) {
-                navigationPrefs.edit()
-                        .putInt(rightScrollKey(lastRenderedTab[0]), rightScroll.getScrollY())
-                        .apply();
-            }
             int tab = NavigationState.normalizeSettingsTab(activeTab[0]);
             activeTab[0] = tab;
             if (tab != TAB_PROFILE) profilePage[0] = PROFILE_MAIN;
@@ -443,11 +393,9 @@ public final class ModernSettingsDialog {
                     ? null : focusedControl.getContentDescription().toString();
             lastRenderedTab[0] = tab;
             lastRenderedPage[0] = page;
-            hasRenderedPane[0] = true;
             rightContent.removeAllViews();
-            rightScroll.post(() -> rightScroll.scrollTo(0,
-                    page == PROFILE_MAIN ? Math.max(0, navigationPrefs.getInt(rightScrollKey(tab), 0))
-                            : samePage ? previousScroll : 0));
+            // A category opens at its top, with its title in view.
+            rightScroll.post(() -> rightScroll.scrollTo(0, samePage ? previousScroll : 0));
 
             if (tab == TAB_PROFILE) {
                 // === TAB 0: PROFILES & MULTI-USER MANAGEMENT ===
@@ -547,7 +495,7 @@ public final class ModernSettingsDialog {
                         pRow.setOrientation(LinearLayout.HORIZONTAL);
                         pRow.setGravity(Gravity.CENTER_VERTICAL);
                         pRow.setPadding((int) (TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP * density), (int) (8 * density), (int) (TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP * density), (int) (8 * density));
-                        pRow.setMinimumHeight((int) (TvUiTokens.MIN_DPAD_TARGET_DP * density));
+                        pRow.setMinimumHeight((int) (TvUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP * density));
                         pRow.setFocusable(true);
                         pRow.setClickable(true);
                         pRow.setContentDescription(p.name);
@@ -585,10 +533,7 @@ public final class ModernSettingsDialog {
                         }
 
                         pRow.setSelected(isCur);
-                        pRow.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
-                                density, TvUiTokens.CARD_RADIUS_DP, TvUiTokens.SURFACE_IDLE, TvUiTokens.SURFACE_SELECTED,
-                                TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER,
-                                TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.SETTINGS_CURSOR));
+                        pRow.setBackground(capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP));
                         pRow.setOnClickListener(v -> {
                             SoundEffects.playSelect();
                             if (isCur) {
@@ -876,10 +821,7 @@ public final class ModernSettingsDialog {
                     tabView.setSelected(standbySubtab[0] == i);
                     tabView.setTag("settings.subtab");
                     tabView.setDefaultFocusHighlightEnabled(false);
-                    tabView.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
-                            density, TvUiTokens.NAV_ROW_RADIUS_DP, TvUiTokens.SURFACE_IDLE, TvUiTokens.SURFACE_SELECTED,
-                            TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER,
-                            TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.SETTINGS_CURSOR));
+                    tabView.setBackground(capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP));
                     tabView.setTextColor(standbySubtab[0] == i
                             ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
                     LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(
@@ -1033,20 +975,19 @@ public final class ModernSettingsDialog {
                         activity.getString(R.string.home_key_status_title),
                         activity.getString(R.string.home_key_status_summary),
                         () -> serviceState(activity, DeviceSettingsStatus.isAccessibilityServiceEnabled(activity, HomeKeyService.class)),
-                        () -> openDeviceSettingsOrFeedback(activity, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                                new Intent(Settings.ACTION_SETTINGS))));
+                        () -> showHomeButtonDialog(activity)));
                 rightContent.addView(buildCardRow(activity, density, outfit, "device.input-key",
                         activity.getString(R.string.input_key_status_title),
                         activity.getString(R.string.input_key_status_summary),
                         () -> serviceState(activity, DeviceSettingsStatus.isAccessibilityServiceEnabled(activity, InputKeyService.class)),
-                        () -> openDeviceSettingsOrFeedback(activity, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                                new Intent(Settings.ACTION_SETTINGS))));
+                        () -> showServiceDialog(activity, R.drawable.ic_input, R.string.input_key_status_title,
+                                R.string.input_key_steps, Settings.ACTION_ACCESSIBILITY_SETTINGS)));
                 rightContent.addView(buildCardRow(activity, density, outfit, "device.notification-access",
                         activity.getString(R.string.notification_access_title),
                         activity.getString(R.string.notification_access_summary),
                         () -> serviceState(activity, DeviceSettingsStatus.isNotificationListenerEnabled(activity, MediaNotificationListener.class)),
-                        () -> openDeviceSettingsOrFeedback(activity, new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
-                                new Intent(Settings.ACTION_SETTINGS))));
+                        () -> showServiceDialog(activity, R.drawable.ic_music, R.string.notification_access_title,
+                                R.string.notification_access_steps, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.power_maintenance_section));
                 rightContent.addView(buildCardRow(activity, density, outfit, "device.power",
@@ -1180,54 +1121,76 @@ public final class ModernSettingsDialog {
 
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, 0, 0, (int) (6 * density));
         LinearLayout brandBlock = new LinearLayout(activity);
-        brandBlock.setOrientation(LinearLayout.VERTICAL);
+        brandBlock.setGravity(Gravity.CENTER_VERTICAL);
+        brandBlock.setPadding((int) (4 * density), 0, 0, 0);
+        ImageView brandIcon = new ImageView(activity);
+        brandIcon.setImageResource(R.mipmap.ic_launcher);
+        brandIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams brandIconLp = new LinearLayout.LayoutParams((int) (36 * density), (int) (36 * density));
+        brandIconLp.setMarginEnd((int) (10 * density));
+        brandBlock.addView(brandIcon, brandIconLp);
+        LinearLayout brandWords = new LinearLayout(activity);
+        brandWords.setOrientation(LinearLayout.VERTICAL);
+        TextView popupTitle = new TextView(activity);
+        popupTitle.setText(R.string.settings_popup_title);
+        popupTitle.setTextSize(TvUiTokens.SETTINGS_BRAND_SP);
+        popupTitle.setSingleLine(true);
+        popupTitle.setIncludeFontPadding(false);
+        popupTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        popupTitle.setTypeface(outfit, Typeface.BOLD);
+        brandWords.addView(popupTitle);
         TextView brandTitle = new TextView(activity);
         brandTitle.setText(R.string.settings_brand);
-        brandTitle.setTextSize(TvUiTokens.SETTINGS_BRAND_SP);
+        brandTitle.setTextSize(TvUiTokens.SETTINGS_HINT_SP);
         brandTitle.setSingleLine(true);
-        brandTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
-        brandTitle.setTypeface(outfit, Typeface.BOLD);
-        brandBlock.addView(brandTitle);
-        TextView brandSubtitle = new TextView(activity);
-        brandSubtitle.setText(R.string.global_settings_header);
-        brandSubtitle.setTextSize(TvUiTokens.SETTINGS_ROW_SUMMARY_SP);
-        brandSubtitle.setTypeface(outfit, Typeface.NORMAL);
-        brandSubtitle.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        brandBlock.addView(brandSubtitle);
+        brandTitle.setTypeface(outfit, Typeface.NORMAL);
+        brandTitle.setTextColor(TvUiTokens.TEXT_SECONDARY);
+        brandWords.addView(brandTitle);
+        brandBlock.addView(brandWords);
         // The brand is as wide as the categories, so search begins on the page's left edge.
-        brandBlock.setPadding((int) (10 * density), 0, 0, 0);
-        header.addView(brandBlock, new LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.WRAP_CONTENT));
+        header.addView(brandBlock, new LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
-                (int) (290 * density), (int) (TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP * density));
+                (int) (232 * density), ViewGroup.LayoutParams.MATCH_PARENT);
         searchLp.setMarginStart(rightLp.getMarginStart());
-        searchBox.setTag("settings.search");
         header.addView(searchBox, searchLp);
         header.addView(new View(activity), new LinearLayout.LayoutParams(0, 0, 1f));
 
-        // Reuse the existing E01/MainActivity network-state owner; Settings is read-only here.
-        TextView wifiStatus = new TextView(activity);
-        wifiStatus.setText(activity.getString(R.string.wifi) + "  ·  "
-                + activity.getGlobalSettingsNetworkSummary());
-        wifiStatus.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
-        wifiStatus.setTypeface(outfit, Typeface.NORMAL);
-        wifiStatus.setGravity(Gravity.CENTER_VERTICAL);
-        wifiStatus.setTextColor(TvUiTokens.TEXT_PRIMARY);
-        wifiStatus.setSingleLine(true);
-        wifiStatus.setMaxWidth((int) (230 * density));
+        // The connection MainActivity already watches. OK opens the same Wi-Fi panel as on the home screen.
+        TextView wifiStatus = capsuleText(activity, outfit, TvUiTokens.TEXT_PRIMARY);
+        wifiStatus.setMaxWidth((int) (150 * density));
         wifiStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        wifiStatus.setPadding((int) (16 * density), 0, (int) (16 * density), 0);
-        GradientDrawable wifiStatusBg = new GradientDrawable();
-        wifiStatusBg.setColor(TvUiTokens.SURFACE);
-        wifiStatusBg.setCornerRadius(TvUiTokens.NAV_ROW_RADIUS_DP * density);
-        wifiStatusBg.setStroke((int) density, TvUiTokens.BORDER);
-        wifiStatus.setBackground(wifiStatusBg);
-        wifiStatus.setContentDescription(wifiStatus.getText());
-        LinearLayout.LayoutParams wifiStatusLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, (int) (TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP * density));
-        wifiStatusLp.setMarginStart((int) (12 * density));
-        header.addView(wifiStatus, wifiStatusLp);
+        wifiBox.addView(wifiStatus);
+        showNetwork(activity, wifiBox, wifiStatus);
+        wifiBox.setOnClickListener(v -> activity.showWifiPopup(() -> wifiBox.post(wifiBox::requestFocus)));
+        header.addView(wifiBox, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextClock clock = new TextClock(activity);
+        clock.setFormat12Hour("h:mm");
+        clock.setFormat24Hour("HH:mm");
+        clock.setTextSize(TvUiTokens.SETTINGS_BRAND_SP);
+        clock.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        clock.setTypeface(outfit, Typeface.BOLD);
+        LinearLayout.LayoutParams clockLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clockLp.setMarginStart((int) (16 * density));
+        clockLp.setMarginEnd((int) (4 * density));
+        header.addView(clock, clockLp);
+
+        // The footer says what the remote does from here.
+        LinearLayout footer = new LinearLayout(activity);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout hints = new LinearLayout(activity);
+        hints.setGravity(Gravity.CENTER_VERTICAL);
+        footer.addView(hints, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView version = new TextView(activity);
+        version.setText(activity.getString(R.string.version_value, activity.getAppVersionName()));
+        version.setTextSize(TvUiTokens.SETTINGS_HINT_SP);
+        version.setTextColor(TvUiTokens.TEXT_SECONDARY);
+        version.setTypeface(outfit, Typeface.NORMAL);
+        version.setPadding(0, 0, (int) (4 * density), 0);
+        footer.addView(version);
 
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.HORIZONTAL);
@@ -1238,9 +1201,13 @@ public final class ModernSettingsDialog {
         body.addView(leftCol, leftLp);
         body.addView(rightCol, rightLp);
         root.addView(header, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (54 * density)));
-        root.addView(body, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (TvUiTokens.SETTINGS_HEADER_HEIGHT_DP * density)));
+        LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        bodyLp.topMargin = (int) (14 * density);
+        bodyLp.bottomMargin = (int) (10 * density);
+        root.addView(body, bodyLp);
+        root.addView(footer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (TvUiTokens.SETTINGS_FOOTER_HEIGHT_DP * density)));
 
         WeakReference<View> originFocus = new WeakReference<>(activity.getCurrentFocus());
         AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog);
@@ -1296,6 +1263,7 @@ public final class ModernSettingsDialog {
         sSettingsHost = new WeakReference<>(activity);
         sSettingsDialog = new WeakReference<>(dialog);
         sSettingsNetworkStatus = new WeakReference<>(wifiStatus);
+        sSettingsPage = new WeakReference<>(rightCol);
         sSettingsRightContent = new WeakReference<>(rightContent);
         sSettingsRightScroll = new WeakReference<>(rightScroll);
         sSettingsPaneRefresh = new WeakReference<>(renderRightPane[0]);
@@ -1303,7 +1271,15 @@ public final class ModernSettingsDialog {
         sSettingsActiveSidebarView = new WeakReference<>(activeSidebarView);
         final ViewTreeObserver.OnGlobalFocusChangeListener[] focusListener =
                 new ViewTreeObserver.OnGlobalFocusChangeListener[1];
+        // Some TVs ignore a window's dimming, so Home is covered by a view of its own.
+        ViewGroup homeRoot = activity.findViewById(R.id.root);
+        View scrim = new View(activity);
+        scrim.setBackgroundColor(TvUiTokens.SETTINGS_HOME_SCRIM);
+        scrim.setTag("settings.scrim");
+        homeRoot.addView(scrim, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         dialog.setOnDismissListener(d -> {
+            homeRoot.removeView(scrim);
             if (focusListener[0] != null && root.getViewTreeObserver().isAlive()) {
                 root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener[0]);
             }
@@ -1324,19 +1300,113 @@ public final class ModernSettingsDialog {
         focusListener[0] = (oldFocus, newFocus) -> {
             if (movedByRemote[0] && oldFocus != null && newFocus != null) SoundEffects.playNav();
             movedByRemote[0] = false;
+            if (newFocus != null) {
+                showHints(activity, density, outfit, hints, isDescendantOf(rightContent, newFocus) ? 2
+                        : isDescendantOf(leftCol, newFocus) ? 1 : 0);
+            }
             if (isDescendantOf(leftCol, newFocus)) {
                 navigationPrefs.edit().putInt(PREF_SETTINGS_LEFT_SCROLL, leftScroll.getScrollY()).apply();
             }
         };
         root.getViewTreeObserver().addOnGlobalFocusChangeListener(focusListener[0]);
 
-        TvDialogStyle.apply(dialog, activity, 1000, 580);
+        TvDialogStyle.applyCustom(dialog, activity, TvUiTokens.SETTINGS_POPUP_WIDTH_DP,
+                TvUiTokens.SETTINGS_POPUP_HEIGHT_DP, 0f);
 
         leftScroll.post(() -> leftScroll.scrollTo(0,
                 Math.max(0, navigationPrefs.getInt(PREF_SETTINGS_LEFT_SCROLL, 0))));
         root.post(() -> {
             if (activeSidebarView[0] != null) activeSidebarView[0].requestFocus();
         });
+    }
+
+    /** A rounded capsule of the header, like the home screen's: an icon, then whatever is added to it. */
+    private static LinearLayout headerCapsule(Context ctx, float density, String tag, String description, int icon) {
+        LinearLayout capsule = new LinearLayout(ctx);
+        capsule.setTag(tag);
+        capsule.setGravity(Gravity.CENTER_VERTICAL);
+        capsule.setPadding((int) (14 * density), 0, (int) (16 * density), 0);
+        capsule.setContentDescription(description);
+        capsule.setFocusable(true);
+        capsule.setClickable(true);
+        capsule.setDefaultFocusHighlightEnabled(false);
+        capsule.setBackground(capsule(ctx, density, TvUiTokens.SETTINGS_HEADER_HEIGHT_DP / 2f));
+        ImageView glyph = glyph(ctx, icon);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (18 * density), (int) (18 * density));
+        lp.setMarginEnd((int) (10 * density));
+        capsule.addView(glyph, lp);
+        return capsule;
+    }
+
+    private static TextView capsuleText(Context ctx, Typeface font, int color) {
+        TextView text = new TextView(ctx);
+        text.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
+        text.setSingleLine(true);
+        text.setTextColor(color);
+        text.setTypeface(font, Typeface.NORMAL);
+        return text;
+    }
+
+    /** The network's own name when Android shares it, with the icon of how the TV is connected. */
+    private static void showNetwork(MainActivity activity, View capsule, TextView label) {
+        String network = activity.getGlobalSettingsNetworkSummary();
+        boolean cable = activity.getString(R.string.ethernet).equals(network);
+        boolean offline = activity.getString(R.string.offline).equals(network);
+        label.setText(activity.getString(R.string.connected).equals(network)
+                ? activity.getString(R.string.wifi_connected_label) : network);
+        ImageView icon = (ImageView) ((ViewGroup) capsule).getChildAt(0);
+        icon.setImageResource(cable ? R.drawable.ic_ethernet : R.drawable.ic_wifi);
+        icon.setAlpha(offline ? 0.45f : 1f);
+        capsule.setContentDescription(activity.getString(R.string.wifi) + ", " + label.getText());
+    }
+
+    /** {@code place}: 0 the header, 1 the categories, 2 a page. */
+    private static void showHints(Context ctx, float density, Typeface font, LinearLayout hints, int place) {
+        if (Integer.valueOf(place).equals(hints.getTag())) return;
+        hints.setTag(place);
+        hints.removeAllViews();
+        int[][] texts = place == 2 ? new int[][]{{R.string.key_up_down, R.string.hint_choose},
+                {R.string.key_ok, R.string.hint_open}, {R.string.key_left_back, R.string.hint_to_categories}}
+                : place == 1 ? new int[][]{{R.string.key_up_down, R.string.hint_category},
+                {R.string.key_ok_right, R.string.hint_enter}, {R.string.key_back, R.string.hint_close}}
+                : new int[][]{{R.string.key_ok, R.string.hint_open}, {R.string.key_down, R.string.hint_to_categories},
+                {R.string.key_back, R.string.hint_close}};
+        for (int[] pair : texts) {
+            TextView key = capsuleText(ctx, font, TvUiTokens.TEXT_PRIMARY);
+            key.setText(pair[0]);
+            key.setTextSize(TvUiTokens.SETTINGS_HINT_SP);
+            key.setIncludeFontPadding(false);
+            key.setPadding((int) (7 * density), (int) (3 * density), (int) (7 * density), (int) (3 * density));
+            GradientDrawable cap = new GradientDrawable();
+            cap.setCornerRadius(6 * density);
+            cap.setColor(TvUiTokens.SETTINGS_SELECTED);
+            key.setBackground(cap);
+            LinearLayout.LayoutParams keyLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            keyLp.setMarginStart((int) ((hints.getChildCount() == 0 ? 4 : 18) * density));
+            hints.addView(key, keyLp);
+            TextView meaning = capsuleText(ctx, font, TvUiTokens.TEXT_SECONDARY);
+            meaning.setText(pair[1]);
+            meaning.setTextSize(TvUiTokens.SETTINGS_HINT_SP);
+            meaning.setPadding((int) (7 * density), 0, 0, 0);
+            hints.addView(meaning);
+        }
+    }
+
+    /** A popup opened from a page stands in the middle of that page, so the categories stay in view. */
+    static void centreOnPage(Dialog popup) {
+        AlertDialog settings = sSettingsDialog == null ? null : sSettingsDialog.get();
+        View page = sSettingsPage == null ? null : sSettingsPage.get();
+        Window window = popup.getWindow();
+        if (settings == null || !settings.isShowing() || page == null || page.getWidth() == 0 || window == null) return;
+        int[] at = new int[2];
+        page.getLocationInWindow(at);
+        View popupRoot = page.getRootView();
+        WindowManager.LayoutParams place = window.getAttributes();
+        place.gravity = Gravity.CENTER;
+        place.x = at[0] + page.getWidth() / 2 - popupRoot.getWidth() / 2;
+        place.width = Math.min(place.width, page.getWidth());
+        window.setAttributes(place);
     }
 
     private static int focusDirection(int keyCode) {
@@ -1364,6 +1434,7 @@ public final class ModernSettingsDialog {
         sSettingsHost = null;
         sSettingsDialog = null;
         sSettingsNetworkStatus = null;
+        sSettingsPage = null;
         sSettingsRightContent = null;
         sSettingsRightScroll = null;
         sSettingsPaneRefresh = null;
@@ -1376,10 +1447,7 @@ public final class ModernSettingsDialog {
         if (activity == null || sSettingsHost == null || sSettingsHost.get() != activity) return;
         TextView status = sSettingsNetworkStatus == null ? null : sSettingsNetworkStatus.get();
         if (status == null) return;
-        CharSequence value = activity.getString(R.string.wifi) + "  ·  "
-                + activity.getGlobalSettingsNetworkSummary();
-        status.setText(value);
-        status.setContentDescription(value);
+        showNetwork(activity, (View) status.getParent(), status);
     }
 
     /** Refresh external Android device state on return without discarding the focused Settings control. */
@@ -1432,13 +1500,10 @@ public final class ModernSettingsDialog {
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER);
         hero.setPadding((int) (12 * density), (int) (12 * density), (int) (12 * density), (int) (12 * density));
-        GradientDrawable glass = new GradientDrawable();
-        glass.setColor(TvUiTokens.SETTINGS_ROW_GLASS);
-        glass.setCornerRadius(TvUiTokens.CARD_RADIUS_DP * density);
-        glass.setStroke(Math.max(1, Math.round(density)), TvUiTokens.SETTINGS_ROW_EDGE);
-        hero.setBackground(glass);
+        hero.setBackground(UniversalGlassMaterial.controlIdle(ctx, density, TvUiTokens.NAV_ROW_RADIUS_DP,
+                TvUiTokens.SURFACE_IDLE, TvUiTokens.DISABLED_BORDER));
 
-        int avatar = Math.round(112 * density);
+        int avatar = Math.round(96 * density);
         ImageView picture = new ImageView(ctx);
         picture.setImageDrawable(ProfileManager.getAvatarDrawable(ctx, profile, avatar, childMode));
         hero.addView(picture, new LinearLayout.LayoutParams(avatar, avatar));
@@ -1468,7 +1533,7 @@ public final class ModernSettingsDialog {
     private static LinearLayout avatarSamples(Context ctx, float density, ProfileManager.UserProfile profile,
                                               boolean childMode) {
         LinearLayout samples = new LinearLayout(ctx);
-        int size = Math.round(32 * density);
+        int size = Math.round(28 * density);
         int shown = 0;
         for (int i = -1; i < ProfileManager.AVATAR_NAMES.length && shown < 4; i++) {
             if (i >= 0 && ProfileManager.isBuiltInAvatarSelected(profile, i)) continue;
@@ -1949,66 +2014,142 @@ public final class ModernSettingsDialog {
     }
 
     private static String currentLauncherLabel(Context context) {
-        String label = DeviceSettingsStatus.getDisplayLabel(context.getPackageManager(),
-                DeviceSettingsStatus.getResolvedHome(context));
-        return label == null || label.isEmpty() ? context.getString(R.string.home_status_unknown) : label;
+        return HomeChoice.labelOf(context, HomeChoice.effectivePackage(context));
     }
 
-    private static boolean isDefaultLauncher(Context context) {
-        ResolveInfo home = DeviceSettingsStatus.getResolvedHome(context);
-        return home != null && home.activityInfo != null
-                && context.getPackageName().equals(home.activityInfo.packageName);
-    }
-
-    private static void showDefaultLauncherDialog(MainActivity activity) {
+    /** The installed launchers. Choosing one makes it the main launcher, by whichever way this TV allows. */
+    static void showDefaultLauncherDialog(MainActivity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         SettingsSheet sheet = new SettingsSheet(activity, R.drawable.ic_header_home,
-                activity.getString(R.string.default_launcher_status_title), null);
-        TextView state = sheet.note("");
-        Runnable readState = () -> state.setText(isDefaultLauncher(activity)
-                ? activity.getString(R.string.default_launcher_success)
-                : activity.getString(R.string.default_launcher_explanation, currentLauncherLabel(activity)));
-        readState.run();
-        // The choice is made in Android's own settings; read it again on the way back.
-        state.getViewTreeObserver().addOnWindowFocusChangeListener(hasFocus -> {
-            if (hasFocus) readState.run();
-        });
-
-        LinearLayout pick = sheet.row("launcher.pick", R.drawable.ic_settings,
-                activity.getString(R.string.open_home_picker_title),
-                activity.getString(R.string.open_home_picker_summary), null, () -> {
-                    if (!openDeviceSettings(activity, new Intent(Settings.ACTION_HOME_SETTINGS),
-                            new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))) {
-                        TvFeedback.show(activity, R.string.home_picker_unavailable, Toast.LENGTH_LONG);
-                    }
-                });
+                activity.getString(R.string.default_launcher_status_title),
+                activity.getString(R.string.default_launcher_status_summary));
+        float density = activity.getResources().getDisplayMetrics().density;
+        String current = HomeChoice.effectivePackage(activity);
+        for (ResolveInfo home : DeviceSettingsStatus.getHomeActivities(activity)) {
+            String packageName = home.activityInfo.packageName;
+            boolean inUse = packageName.equals(current);
+            LinearLayout row = sheet.choice("launcher.app." + packageName, 0,
+                    DeviceSettingsStatus.getDisplayLabel(activity.getPackageManager(), home),
+                    inUse ? activity.getString(R.string.launcher_in_use) : packageName, inUse,
+                    () -> SystemSettingsAccess.authorize(activity, () -> chooseLauncher(activity, home)));
+            ImageView picture = new ImageView(activity);
+            picture.setImageDrawable(home.loadIcon(activity.getPackageManager()));
+            LinearLayout.LayoutParams pictureLp = new LinearLayout.LayoutParams((int) (32 * density), (int) (32 * density));
+            pictureLp.setMarginEnd((int) (14 * density));
+            row.addView(picture, 0, pictureLp);
+        }
+        sheet.section(activity.getString(R.string.launcher_still_old_section));
+        sheet.row("launcher.service", R.drawable.ic_remote, activity.getString(R.string.home_key_status_title),
+                activity.getString(R.string.launcher_service_summary),
+                () -> serviceState(activity, DeviceSettingsStatus.isAccessibilityServiceEnabled(activity, HomeKeyService.class)),
+                () -> showHomeButtonDialog(activity));
         sheet.row("launcher.adb", R.drawable.ic_tv_display, activity.getString(R.string.set_home_adb_title),
                 activity.getString(R.string.adb_command_guidance), null, () -> {
-                    String command = "adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity";
-                    try {
-                        ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-                        if (clipboard == null) throw new IllegalStateException("Clipboard unavailable");
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Dempo Home HOME command", command));
-                        TvFeedback.show(activity, R.string.adb_command_copied, Toast.LENGTH_LONG);
-                    } catch (Exception unavailable) {
-                        TvFeedback.show(activity, R.string.adb_home_command_hint, Toast.LENGTH_LONG);
-                    }
+                    SettingsSheet command = new SettingsSheet(activity, R.drawable.ic_tv_display,
+                            activity.getString(R.string.set_home_adb_title), activity.getString(R.string.adb_command_steps));
+                    command.facts(activity.getString(R.string.set_home_adb_title), new String[][]{{
+                            "ADB", "adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity"}});
+                    command.show(SettingsSheet.LIST_WIDTH_DP);
                 });
-
-        List<ResolveInfo> candidates = DeviceSettingsStatus.getHomeActivities(activity);
-        if (!candidates.isEmpty()) {
-            String[][] installed = new String[candidates.size()][];
-            for (int i = 0; i < installed.length; i++) {
-                ResolveInfo candidate = candidates.get(i);
-                installed[i] = new String[]{
-                        DeviceSettingsStatus.getDisplayLabel(activity.getPackageManager(), candidate),
-                        candidate.activityInfo == null ? "" : candidate.activityInfo.packageName};
-            }
-            sheet.section(activity.getString(R.string.home_candidates_heading));
-            sheet.facts(activity.getString(R.string.home_candidates_heading), installed);
-        }
-        sheet.focus(pick);
         sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
+
+    private static void chooseLauncher(MainActivity activity, ResolveInfo home) {
+        String packageName = home.activityInfo.packageName;
+        String label = DeviceSettingsStatus.getDisplayLabel(activity.getPackageManager(), home);
+        // The Home button service follows this choice even on a TV that keeps its own launcher.
+        HomeChoice.setLauncher(activity, packageName);
+        if (packageName.equals(HomeChoice.systemPackage(activity))) {
+            TvFeedback.show(activity, activity.getString(R.string.main_launcher_now, label), Toast.LENGTH_LONG);
+            refreshPane();
+            return;
+        }
+        if (packageName.equals(activity.getPackageName())) {
+            // Android asks the person to confirm; an app can only ask this for itself.
+            openHomeSettings(activity, true);
+            return;
+        }
+        TvFeedback.show(activity, activity.getString(R.string.launcher_changing, label), Toast.LENGTH_LONG);
+        CacheCleaner.setHome(activity, new android.content.ComponentName(packageName, home.activityInfo.name), result -> {
+            if (!SettingsSheet.usable(activity)) return;
+            if (result == CacheCleaner.HomeResult.DONE && packageName.equals(HomeChoice.systemPackage(activity))) {
+                TvFeedback.show(activity, activity.getString(R.string.main_launcher_now, label), Toast.LENGTH_LONG);
+                refreshPane();
+            } else {
+                TvFeedback.show(activity, activity.getString(R.string.launcher_pick_in_list, label), Toast.LENGTH_LONG);
+                openHomeSettings(activity, false);
+            }
+        });
+    }
+
+    private static void openHomeSettings(MainActivity activity, boolean ask) {
+        activity.startActivity(HomeSettingsActivity.intent(activity, ask).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
+    /** What the Home button does, and the service that makes it so. */
+    static void showHomeButtonDialog(MainActivity activity) {
+        SettingsSheet sheet = new SettingsSheet(activity, R.drawable.ic_remote,
+                activity.getString(R.string.home_key_status_title), activity.getString(R.string.home_button_summary));
+        boolean enabled = DeviceSettingsStatus.isAccessibilityServiceEnabled(activity, HomeKeyService.class);
+        sheet.row("homekey.service", R.drawable.ic_settings,
+                activity.getString(enabled ? R.string.home_service_on_title : R.string.home_service_off_title),
+                activity.getString(enabled ? R.string.home_service_on_summary
+                        : Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? R.string.home_key_steps_restricted
+                        : R.string.home_key_steps), null,
+                () -> openDeviceSettingsOrFeedback(activity, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                        new Intent(Settings.ACTION_SETTINGS)));
+        sheet.section(activity.getString(R.string.home_button_actions_section));
+        sheet.row("homekey.single", R.drawable.ic_header_home, activity.getString(R.string.home_single_title), null,
+                () -> HomeChoice.labelOf(activity, HomeChoice.launcher(activity)), () -> showDefaultLauncherDialog(activity));
+        sheet.row("homekey.double", R.drawable.ic_layers, activity.getString(R.string.home_double_title), null,
+                () -> homeActionLabel(activity, HomeChoice.doublePress(activity)),
+                () -> showHomeActionDialog(activity, R.string.home_double_title, HomeChoice.doublePress(activity),
+                        action -> HomeChoice.setDoublePress(activity, action)));
+        sheet.row("homekey.hold", R.drawable.ic_standby_clock, activity.getString(R.string.home_hold_title), null,
+                () -> homeActionLabel(activity, HomeChoice.hold(activity)),
+                () -> showHomeActionDialog(activity, R.string.home_hold_title, HomeChoice.hold(activity),
+                        action -> HomeChoice.setHold(activity, action)));
+        sheet.toggle("homekey.replace", R.drawable.ic_restart, activity.getString(R.string.home_replace_title),
+                activity.getString(R.string.home_replace_summary), HomeChoice.replacesStock(activity),
+                on -> HomeChoice.setReplacesStock(activity, on));
+        sheet.dialog.setOnShowListener(d -> sheet.dialog.getWindow().getDecorView().getViewTreeObserver()
+                .addOnWindowFocusChangeListener(hasFocus -> {
+                    // Back from Android's page: say at once whether the service is on now.
+                    if (!hasFocus || !sheet.dialog.isShowing() || enabled
+                            == DeviceSettingsStatus.isAccessibilityServiceEnabled(activity, HomeKeyService.class)) return;
+                    sheet.dialog.dismiss();
+                    showHomeButtonDialog(activity);
+                }));
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
+
+    private static void showHomeActionDialog(MainActivity activity, int title, String current,
+                                             java.util.function.Consumer<String> chosen) {
+        SettingsSheet sheet = new SettingsSheet(activity, R.drawable.ic_remote, activity.getString(title),
+                activity.getString(R.string.home_action_summary));
+        for (String action : HomeChoice.ACTIONS) {
+            sheet.choice("homekey.action." + action, 0, homeActionLabel(activity, action), null,
+                    action.equals(current), () -> chosen.accept(action));
+        }
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
+
+    private static String homeActionLabel(Context context, String action) {
+        switch (action) {
+            case HomeChoice.LAUNCHER_SETTINGS: return context.getString(R.string.home_action_launcher_settings);
+            case HomeChoice.RECENT_APPS: return context.getString(R.string.home_action_recent);
+            case HomeChoice.ANDROID_SETTINGS: return context.getString(R.string.android_settings_title);
+            case HomeChoice.SLEEP: return context.getString(R.string.power_sleep_title);
+            default: return context.getString(R.string.home_action_nothing);
+        }
+    }
+
+    /** Android's own page has no signposts, so the way to the switch is told before it opens. */
+    private static void showServiceDialog(MainActivity activity, int icon, int title, int steps, String action) {
+        SettingsSheet.question(activity, icon, activity.getString(title), activity.getString(steps),
+                activity.getString(R.string.open_settings_action),
+                () -> openDeviceSettingsOrFeedback(activity, new Intent(action), new Intent(Settings.ACTION_SETTINGS)))
+                .show(SettingsSheet.QUESTION_WIDTH_DP);
     }
 
     private static void openDeviceSettingsOrFeedback(Context context, Intent... intents) {

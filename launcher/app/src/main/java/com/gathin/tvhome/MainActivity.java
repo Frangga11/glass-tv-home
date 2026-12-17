@@ -5623,7 +5623,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     /** Optional parent return keeps nested Quick Settings navigation deterministic. */
-    private void showWifiPopup(Runnable returnToParent) {
+    void showWifiPopup(Runnable returnToParent) {
         if (openMenu != null || isFinishing() || isDestroyed()) return;
         SoundEffects.playSelect();
         View originFocus = getCurrentFocus();
@@ -5948,10 +5948,27 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     void showTurnOffDialog() {
-        showPowerQuestion(R.drawable.ic_power, R.string.power_tv_title, R.string.power_tv_question,
-                R.string.power_tv_action, () -> TvFeedback.show(this,
-                        HomeKeyService.turnOffTv(this) ? R.string.power_menu_opened : R.string.power_menu_failed,
-                        Toast.LENGTH_LONG));
+        if (!DeviceSettingsStatus.isAccessibilityServiceEnabled(this, HomeKeyService.class)) {
+            showPowerQuestion(R.drawable.ic_power, R.string.power_tv_title, 0, 0, null);
+            return;
+        }
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_power, getString(R.string.power_tv_title),
+                getString(R.string.power_tv_summary));
+        sheet.row("power.sleep", R.drawable.ic_sleep, getString(R.string.power_sleep_title),
+                getString(R.string.power_sleep_summary), null, () -> {
+                    sheet.dialog.dismiss();
+                    if (!HomeKeyService.sleepScreen()) {
+                        TvFeedback.show(this, R.string.power_menu_failed, Toast.LENGTH_LONG);
+                    }
+                });
+        sheet.row("power.off", R.drawable.ic_power, getString(R.string.power_tv_action),
+                getString(R.string.power_tv_question), null, () -> {
+                    sheet.dialog.dismiss();
+                    if (!HomeKeyService.turnOffTv(this)) {
+                        TvFeedback.show(this, R.string.power_menu_failed, Toast.LENGTH_LONG);
+                    }
+                });
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
     /** Android lets only the accessibility service open the power menu. Without it, offer the way to turn it on. */
@@ -6894,7 +6911,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
         sheet.view(verse);
-        sheet.show(620);
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
     /** Starts a short-lived, profile-scoped QR upload session for exactly one avatar photo. */
@@ -7018,7 +7035,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         qrImageView.setBackgroundColor(0xFFFFFFFF);
         int quietZone = Math.round(12 * density);
         qrImageView.setPadding(quietZone, quietZone, quietZone, quietZone);
-        int qrSize = Math.round(240 * density);
+        int qrSize = Math.round(200 * density);
         LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(qrSize, qrSize);
         qrLp.setMarginEnd(Math.round(24 * density));
         columns.addView(qrImageView, qrLp);
@@ -7053,7 +7070,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             qrStatusText = null;
             qrUrlText = null;
         });
-        sheet.show(680);
+        sheet.show(560);
     }
 
     private TextView qrLine(Typeface font, String text, float size, int color) {

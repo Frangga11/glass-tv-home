@@ -20,7 +20,7 @@ class SettingsSearchModalContractTest(unittest.TestCase):
     def test_settings_builds_no_dialog_of_its_own(self):
         self.assertEqual(1, self.source.count("new AlertDialog.Builder("), "only the settings popup itself")
         sheet = (SOURCE.parent / "SettingsSheet.java").read_text(encoding="utf-8")
-        self.assertRegex(sheet, re.compile(r"dialog\.show\(\);\s*TvDialogStyle\.apply\(dialog, context, widthDp, 0\);"))
+        self.assertRegex(sheet, re.compile(r"dialog\.show\(\);\s*//[^\n]*\s*TvDialogStyle\.applyCustom\(dialog, context, widthDp, 0, 0\.5f\);\s*ModernSettingsDialog\.centreOnPage\(dialog\);"))
 
 
 if __name__ == "__main__":

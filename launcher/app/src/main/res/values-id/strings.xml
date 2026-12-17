@@ -24,7 +24,7 @@
     <string name="vpn_off">VPN nonaktif</string>
     <string name="home_settings">Layar utama bawaan</string>
     <string name="system_home">Beranda Sistem</string>
-    <string name="home_settings_help">Pilih layar utama di pengaturan sistem, lalu tekan tombol Home.</string>
+    <string name="home_settings_help">Pilih launcher, lalu tekan Back.</string>
     <string name="input_key_service_description">Membuka pemilih sumber TV dan mengamati perubahan aplikasi di depan agar Dempo Home dapat menyesuaikan perilaku Live TV, HDMI, dan Azan.</string>
     <string name="home_key_name">Tombol Home</string>
     <string name="home_key_description">Menangani tombol Home pada remote yang kompatibel dan membaca dialog daya atau konfirmasi sistem untuk tindakan restart, tidur, dan daya.</string>
@@ -244,7 +244,6 @@
     <string name="pin_default_not_allowed">Jangan pakai 0000, itu PIN bawaan.</string>
     <string name="pin_updated">PIN keamanan berhasil diperbarui.</string>
     <string name="launcher_settings_unsupported">Menu pengaturan peluncur tidak didukung oleh firmware ini.</string>
-    <string name="adb_home_command_hint">Perintah: adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity</string>
     <string name="installer_phone_hint">Buka glass-tv-installer.apk di ponsel pada jaringan Wi-Fi yang sama.</string>
 
     <string name="next_wallpaper_toast">Menampilkan gambar berikutnya...</string>
@@ -345,7 +344,7 @@
     <string name="interface_sound_title">Suara navigasi</string>
     <string name="interface_sound_summary">Bunyi saat kursor berpindah dan tombol dipilih.</string>
     <string name="wallpaper_collection_title">Koleksi wallpaper</string>
-    <string name="wallpaper_collection_summary">Kabut Pagi Dempo, alam, kota, laut, luar angkasa, minimalis, atau foto sendiri.</string>
+    <string name="wallpaper_collection_summary">Alam, kota, laut, luar angkasa, minimalis, atau foto sendiri.</string>
     <string name="wallpaper_interval_title">Ganti otomatis</string>
     <string name="wallpaper_interval_summary">Jeda sebelum wallpaper berikutnya tampil.</string>
     <string name="wallpaper_manage_title_card">Foto sendiri</string>
@@ -357,7 +356,7 @@
     <string name="info_actions_title_card">Pusat informasi</string>
     <string name="info_actions_summary_card">Ringkasan cuaca dan salat, serta tips memakai remote.</string>
     <string name="standby_upload_title">Unggah foto dari ponsel</string>
-    <string name="standby_upload_summary">Pindai kode QR. Maksimal 100 foto, 60 MB per foto, dan 512 MB total.</string>
+    <string name="standby_upload_summary">Pindai kode QR. Maksimal 100 foto.</string>
     <string name="standby_use_photos_title">Gunakan foto sendiri</string>
     <string name="standby_use_photos_summary">Foto berganti setiap 20 detik di belakang jam.</string>
     <string name="standby_clear_title">Hapus semua foto</string>
@@ -365,7 +364,7 @@
     <string name="standby_preview_title">Lihat sekarang</string>
     <string name="standby_preview_summary">Buka Layar Siaga dengan pengaturan saat ini.</string>
     <string name="home_key_status_title">Layanan tombol Home</string>
-    <string name="home_key_status_summary">Untuk tombol Home, mulai ulang, dan menu daya dari Dempo Home.</string>
+    <string name="home_key_status_summary">Launcher dan aksi tombol Home, serta menu daya.</string>
     <string name="input_key_status_title">Layanan tombol Input</string>
     <string name="input_key_status_summary">Membuka pilihan HDMI dan mengenali siaran TV.</string>
     <string name="notification_access_title">Akses notifikasi</string>
@@ -376,9 +375,7 @@
     <string name="screensaver_settings_summary">Pilih screensaver yang dijalankan Android, termasuk milik Dempo Home.</string>
     <string name="display_timeout_title">Waktu layar mati</string>
     <string name="display_timeout_summary">Diatur oleh Android. Nama menunya bisa berbeda di setiap TV.</string>
-    <string name="home_candidates_heading">Launcher yang terpasang</string>
     <string name="home_status_unknown">Belum dapat dipastikan</string>
-    <string name="adb_command_copied">Perintah ADB disalin. Jalankan dari komputer yang terhubung ke TV.</string>
     <string name="home_picker_unavailable">Pengaturan pemilih Home tidak tersedia pada firmware ini.</string>
     <string name="device_accessibility_section">Remote dan izin</string>
     <string name="power_maintenance_section">Daya dan perawatan</string>
@@ -425,12 +422,8 @@
     <string name="verify_parent_pin_message">Masukkan PIN orang tua untuk mengubah daftar aplikasi %1$s</string>
     <string name="hidden_apps_label">tersembunyi</string>
     <string name="locked_apps_label">terkunci</string>
-    <string name="open_home_picker_title">Pilih lewat Pengaturan Android</string>
-    <string name="open_home_picker_summary">Buka pilihan launcher jika TV menyediakannya.</string>
-    <string name="set_home_adb_title">Salin perintah ADB</string>
-    <string name="default_launcher_success">Dempo Home sudah menjadi launcher utama. Tekan tombol Home pada remote untuk memastikannya.</string>
-    <string name="default_launcher_explanation">Launcher utama saat ini: %1$s.\nBanyak TV mengunci tombol Home ke layar bawaannya. Coba cara pertama dulu.</string>
-    <string name="adb_command_guidance">Untuk komputer yang terhubung ke TV. Jangan menonaktifkan launcher bawaan secara manual.</string>
+    <string name="set_home_adb_title">Atur dari komputer</string>
+    <string name="adb_command_guidance">Tampilkan perintah ADB. Launcher bawaan tidak perlu dihapus.</string>
     <string name="disable_old_launcher_hint">
 
 Jika TV masih membatasi tombol Home, nonaktifkan peluncur lama:
@@ -443,7 +436,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_settings_label">Pengaturan Wi-Fi</string>
     <string name="restart_tv_requested">Menu daya dibuka. Jika TV tidak mulai ulang, pilih Restart secara manual.</string>
     <string name="restart_tv_failed">Tidak dapat memulai ulang. Aktifkan layanan aksesibilitas Dempo Home terlebih dahulu.</string>
-    <string name="power_menu_opened">Menu daya Android TV dibuka. Jika tidak mati otomatis, pilih Matikan / Power off pada menu sistem. Mematikan TV fisik bergantung pada HDMI-CEC.</string>
     <string name="power_menu_failed">Tidak dapat mengirim perintah daya. Periksa layanan aksesibilitas Dempo Home dan HDMI-CEC TV.</string>
     <string name="wallpaper_auto_change_off">Wallpaper tidak berganti otomatis.</string>
     <string name="wallpaper_auto_change_interval">Wallpaper berganti setiap %1$s.</string>
@@ -555,7 +547,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="weather_data_unavailable">Data cuaca tidak tersedia</string>
     <string name="weather_model_reference">Lokasi acuan model: %1$s</string>
     <string name="dock_orientation_title">Orientasi Dock</string>
-    <string name="dock_orientation_summary">Horizontal: satu baris geser. Vertikal: Dock dan daftar di bawahnya.</string>
+    <string name="dock_orientation_summary">Horizontal satu baris, atau Vertikal dengan daftar di bawahnya.</string>
     <string name="dock_orientation_horizontal">Horizontal</string>
     <string name="dock_orientation_vertical">Vertikal</string>
     <string name="dock_capacity_title">Jumlah aplikasi di Dock</string>
@@ -642,7 +634,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_signal_bars">%1$d</string>
     <string name="apps_other_label">APLIKASI LAINNYA • TAHAN OK UNTUK ATUR</string>
     <string name="app_move_hint">Pindahkan dengan tombol arah. OK: simpan. Back: batal.</string>
-    <string name="global_settings_header">Pengaturan launcher</string>
     <string name="quick_settings_language_title">Bahasa</string>
     <string name="quick_settings_input_title">Input</string>
     <string name="quick_settings_restart_title">Restart TV</string>
@@ -769,8 +760,8 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="tip_move_body">Memindahkan atau mengatur aplikasi.</string>
     <string name="tip_settings">Di dalam Pengaturan</string>
     <string name="tip_settings_body">OK atau kanan untuk masuk halaman, kiri atau Kembali untuk keluar.</string>
-    <string name="power_service_needed">Android hanya mengizinkan ini lewat layanan tombol Home, dan layanan itu belum aktif. Di Pengaturan, buka Aksesibilitas lalu aktifkan Dempo Home.</string>
-    <string name="power_tv_question">Menu daya Android akan terbuka dan Dempo Home memilih Matikan jika TV menyediakannya.</string>
+    <string name="power_service_needed">Android hanya mengizinkan ini lewat layanan tombol Home, dan layanan itu belum aktif. Di halaman Aksesibilitas, pilih Tombol Home lalu aktifkan.</string>
+    <string name="power_tv_question">Membuka menu daya Android dan memilih Matikan jika TV menyediakannya.</string>
     <string name="power_tv_action">Matikan TV</string>
     <string name="restart_tv_question">Aplikasi yang sedang berjalan akan ditutup. TV menyala lagi setelah beberapa saat.</string>
     <string name="restart_tv_action">Mulai ulang</string>
@@ -813,4 +804,46 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wallpaper_keep_title">Simpan hanya foto ini</string>
     <string name="wallpaper_keep_summary">Foto unggahan lain dihapus.</string>
     <string name="wallpaper_keep_question">Semua foto unggahan lain akan dihapus dari TV, dan foto ini menjadi wallpaper tetap.</string>
+    <string name="settings_popup_title">Pengaturan</string>
+    <string name="wifi_connected_label">Wi-Fi terhubung</string>
+    <string name="key_up_down">▲ ▼</string>
+    <string name="key_down">▼</string>
+    <string name="key_ok">OK</string>
+    <string name="key_ok_right">OK / ▶</string>
+    <string name="key_left_back">◀ / Back</string>
+    <string name="key_back">Back</string>
+    <string name="hint_category">Pindah tab</string>
+    <string name="hint_choose">Pilih</string>
+    <string name="hint_open">Buka</string>
+    <string name="hint_enter">Masuk halaman</string>
+    <string name="hint_to_categories">Ke tab</string>
+    <string name="hint_close">Tutup</string>
+    <string name="power_sleep_title">Tidurkan TV</string>
+    <string name="power_sleep_summary">Layar mati. Tekan tombol remote untuk menyalakannya lagi.</string>
+    <string name="power_menu_not_recognised">Menu daya TV ini tidak dikenali. Pilih sendiri di layar.</string>
+    <string name="main_launcher_now">Launcher utama: %1$s</string>
+    <string name="launcher_in_use">Dipakai sekarang</string>
+    <string name="launcher_changing">Mengganti launcher utama ke %1$s… Jika TV meminta izin, pilih Izinkan.</string>
+    <string name="launcher_pick_in_list">Pilih %1$s di daftar Android.</string>
+    <string name="launcher_still_old_section">Jika tombol Home masih membuka launcher lama</string>
+    <string name="launcher_service_summary">Memaksa tombol Home membuka launcher pilihan Anda.</string>
+    <string name="adb_command_steps">Jalankan di komputer yang sudah terhubung ke TV lewat ADB.</string>
+    <string name="home_button_summary">Atur apa yang terjadi saat tombol Home ditekan.</string>
+    <string name="home_service_off_title">Aktifkan layanan</string>
+    <string name="home_service_on_title">Layanan aktif</string>
+    <string name="home_service_on_summary">Tombol Home sudah mengikuti pengaturan di bawah ini.</string>
+    <string name="home_key_steps">Di halaman Aksesibilitas, pilih Tombol Home, lalu aktifkan.</string>
+    <string name="home_key_steps_restricted">Di halaman Aksesibilitas, pilih Tombol Home, lalu aktifkan. Jika ditolak, buka info aplikasi Dempo Home dan pilih Izinkan setelan terbatas.</string>
+    <string name="home_button_actions_section">Aksi tombol Home</string>
+    <string name="home_single_title">Tekan sekali</string>
+    <string name="home_double_title">Tekan dua kali</string>
+    <string name="home_hold_title">Tahan</string>
+    <string name="home_replace_title">Gantikan launcher bawaan</string>
+    <string name="home_replace_summary">Jika launcher bawaan muncul sendiri, misalnya setelah TV menyala.</string>
+    <string name="home_action_summary">Berlaku selama layanan tombol Home aktif.</string>
+    <string name="home_action_launcher_settings">Pengaturan launcher</string>
+    <string name="home_action_recent">Aplikasi terakhir</string>
+    <string name="home_action_nothing">Tidak ada</string>
+    <string name="input_key_steps">Layanan ini membuat tombol Input membuka pilihan HDMI, dan menjaga azan tetap senyap saat siaran TV.\n\nDi halaman Aksesibilitas, pilih Dempo Home, lalu aktifkan atau matikan.</string>
+    <string name="notification_access_steps">Izin ini dipakai untuk menampilkan judul musik yang sedang diputar.\n\nDi halaman berikutnya, pilih Dempo Home, lalu izinkan atau cabut.</string>
 </resources>

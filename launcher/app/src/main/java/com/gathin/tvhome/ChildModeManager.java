@@ -420,9 +420,7 @@ public final class ChildModeManager {
             key.setClickable(true);
             key.setDefaultFocusHighlightEnabled(false);
             if (k.equals("⌫")) key.setContentDescription(ctx.getString(R.string.delete_action));
-            key.setBackground(TvFocusIndicator.createRoundedStateBackground(density, TvUiTokens.NAV_ROW_RADIUS_DP,
-                    TvUiTokens.SETTINGS_ROW_GLASS, TvUiTokens.SURFACE_FOCUSED,
-                    TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR));
+            key.setBackground(SettingsRows.capsule(ctx, density, TvUiTokens.NAV_ROW_RADIUS_DP));
             key.setOnClickListener(v -> {
                 SoundEffects.playSelect();
                 // Only prevent overlapping crypto work while this PIN is being checked.

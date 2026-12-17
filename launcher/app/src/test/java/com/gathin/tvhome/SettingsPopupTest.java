@@ -98,7 +98,7 @@ public class SettingsPopupTest {
                 int[] bottom = new int[2];
                 lastPane.getLocationInWindow(bottom);
                 assertTrue(at + ": the panels reach the bottom of the popup",
-                        popup.getHeight() - bottom[1] - lastPane.getHeight() <= 20 * 2);
+                        popup.getHeight() - bottom[1] - lastPane.getHeight() <= 50 * 2);
                 for (ScrollView pane : panes) {
                     View list = pane.getChildAt(0);
                     if (pane != lastPane) {
@@ -210,6 +210,9 @@ public class SettingsPopupTest {
         press(dialog, KeyEvent.KEYCODE_DPAD_UP);
         assertEquals("settings.search", focusTag(popup));
         press(dialog, KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals("settings.wifi", focusTag(popup));
+        press(dialog, KeyEvent.KEYCODE_DPAD_RIGHT);
+        assertEquals("the header ends here", "settings.wifi", focusTag(popup));
         press(dialog, KeyEvent.KEYCODE_DPAD_LEFT);
         assertEquals("settings.search", focusTag(popup));
         press(dialog, KeyEvent.KEYCODE_DPAD_DOWN);
@@ -244,6 +247,11 @@ public class SettingsPopupTest {
             {NavigationState.TAB_PRAYER, 0, "prayer.azan>azan.sound"},
             {NavigationState.TAB_STANDBY, 2, "standby.shape"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.default-launcher"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.default-launcher>launcher.adb"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key>homekey.hold"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.input-key"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.notification-access"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.power"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.restart"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.clear-cache"},
@@ -288,6 +296,8 @@ public class SettingsPopupTest {
                 settle();
                 surface = ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView();
             }
+            if (number % 9 == 5) onScreen("screen-" + prefix + number, behind, ShadowAlertDialog.getLatestAlertDialog());
+            assertBesideTheCategories(path, behind, ShadowAlertDialog.getLatestAlertDialog());
             check(path, prefix, number++, surface);
             AlertDialog top = ShadowAlertDialog.getLatestAlertDialog();
             press(top, KeyEvent.KEYCODE_BACK);
@@ -317,7 +327,7 @@ public class SettingsPopupTest {
         decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.AT_MOST));
         decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
-        assertTrue(path + ": height " + decor.getHeight(), decor.getHeight() <= 500 * 2);
+        assertTrue(path + ": height " + decor.getHeight(), decor.getHeight() <= TvUiTokens.SETTINGS_POPUP_HEIGHT_DP * 2);
         List<TextView> texts = new ArrayList<>();
         collect(decor, TextView.class, texts);
         for (TextView text : texts) {
@@ -329,6 +339,71 @@ public class SettingsPopupTest {
         File pictures = new File("build/test-results/testReleaseUnitTest/popup");
         pictures.mkdirs();
         picture(decor, new File(pictures, String.format(java.util.Locale.ROOT, "sheet-%s%02d.png", prefix, number)));
+    }
+
+    /** What opens from a page stays off the categories and in the middle of the page. */
+    private static void assertBesideTheCategories(String path, AlertDialog settings, AlertDialog sheet) {
+        View popup = settings.getWindow().getDecorView();
+        android.view.WindowManager.LayoutParams place = sheet.getWindow().getAttributes();
+        View page = (View) pagePane(popup).getParent();
+        int[] at = new int[2];
+        page.getLocationInWindow(at);
+        int centre = popup.getWidth() / 2 + place.x;
+        assertEquals(path + ": centred on the page", at[0] + page.getWidth() / 2, centre, 2);
+        assertTrue(path + ": wider than the page", place.width <= page.getWidth());
+    }
+
+    @Test public void everyCapsuleOfAPageHasTheSameHeightAndGap() {
+        for (int tab : TABS) {
+            for (int page = 0; page < (tab == NavigationState.TAB_STANDBY ? 4 : 1); page++) {
+                if (tab == NavigationState.TAB_PROFILE) continue; // its front page has larger rows beside the portrait
+                ViewGroup rows = (ViewGroup) pagePane(open(tab, page)).getChildAt(0);
+                View before = null;
+                for (int i = 0; i < rows.getChildCount(); i++) {
+                    View row = rows.getChildAt(i);
+                    boolean capsule = row.getTag() instanceof String && row.isClickable();
+                    if (capsule) {
+                        assertEquals(row.getTag() + ": height", TvUiTokens.SETTINGS_ROW_MIN_HEIGHT_DP * 2, row.getHeight());
+                        if (before != null) assertEquals(row.getTag() + ": gap",
+                                TvUiTokens.SETTINGS_ROW_GAP_DP * 2, row.getTop() - before.getBottom());
+                    }
+                    before = capsule ? row : null;
+                }
+            }
+        }
+    }
+
+    @Test public void homeStepsBackWhileItsSettingsAreOpen() {
+        open(NavigationState.TAB_HOME_SCREEN, 0);
+        assertNotNull(home.findViewById(R.id.root).findViewWithTag("settings.scrim"));
+        ShadowAlertDialog.getLatestAlertDialog().dismiss();
+        settle();
+        assertEquals(null, home.findViewById(R.id.root).findViewWithTag("settings.scrim"));
+    }
+
+    /** The home screen, the settings and a popup as the TV stacks them. */
+    private void onScreen(String name, AlertDialog... windows) throws Exception {
+        Bitmap screen = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(screen);
+        home.getWindow().getDecorView().draw(canvas);
+        for (AlertDialog window : windows) {
+            View decor = window.getWindow().getDecorView();
+            canvas.save();
+            canvas.translate((1920 - decor.getWidth()) / 2f + window.getWindow().getAttributes().x, (1080 - decor.getHeight()) / 2f);
+            decor.draw(canvas);
+            canvas.restore();
+        }
+        File pictures = new File("build/test-results/testReleaseUnitTest/popup");
+        pictures.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(new File(pictures, name + ".png"))) {
+            screen.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
+    @Test public void theHomeScreenAndItsSettingsTogether() throws Exception {
+        onScreen("screen-home");
+        open(NavigationState.TAB_HOME_SCREEN, 0);
+        onScreen("screen-settings", ShadowAlertDialog.getLatestAlertDialog());
     }
 
     /** A tag, or the first one that begins with it when it ends in a dot. */

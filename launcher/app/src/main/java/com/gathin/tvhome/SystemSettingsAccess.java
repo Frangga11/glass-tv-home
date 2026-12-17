@@ -20,6 +20,22 @@ final class SystemSettingsAccess {
                 || Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS.equals(action);
     }
 
+    /** Runs {@code action} now, or after the parent PIN when Child Mode is on. */
+    static void authorize(Context context, Runnable action) {
+        if (!ChildModeManager.isChildModeEnabled(context)) {
+            action.run();
+            return;
+        }
+        ChildModeManager.promptPin(context, context.getString(R.string.verify_parent_pin_title),
+                context.getString(R.string.android_settings_summary), new ChildModeManager.PinCallback() {
+                    @Override public void onSuccess() {
+                        action.run();
+                    }
+
+                    @Override public void onCancelled() { }
+                });
+    }
+
     static boolean open(Context context, Intent... intents) {
         if (context == null || intents == null || intents.length == 0) return false;
         return openFrom(context, intents, 0, false);

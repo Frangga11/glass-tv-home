@@ -95,7 +95,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         sheet = (JAVA / "SettingsSheet.java").read_text(encoding="utf-8")
         rows = (JAVA / "SettingsRows.java").read_text(encoding="utf-8")
         self.assertIn("row.setSelected(true)", sheet)
-        self.assertIn("TvFocusIndicator.createRoundedStateBackground(", rows)
+        self.assertIn("static Drawable capsule(", rows)
         for source in (sheet, rows):
             self.assertNotIn("scaleX(", source)
             self.assertNotIn("scaleY(", source)
@@ -293,7 +293,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         switch = (JAVA / "UserSwitchDialog.java").read_text(encoding="utf-8")
         self.assertIn("tvTag.setTextColor(TvUiTokens.ACCENT_SECTION)", modern)
         self.assertIn("pRow.setSelected(isCur)", modern)
-        self.assertIn("TvFocusIndicator.createSelectableRoundedStateBackground(", modern)
+        self.assertIn("pRow.setBackground(capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP))", settings)
         self.assertIn("activeLabel.setTextColor(TvUiTokens.ACCENT_SECTION)", switch)
         self.assertIn("itemCol.setSelected(isActive)", switch)
         self.assertIn("TvFocusIndicator.createSelectableRoundedStateBackground(", switch)
@@ -327,7 +327,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
         # Popups take every focus surface from the shared rows; the main activity paints none itself.
         rows = (JAVA / "SettingsRows.java").read_text(encoding="utf-8")
-        self.assertIn("TvUiTokens.SURFACE_FOCUSED, TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR", rows)
+        self.assertIn("cursor ? TvUiTokens.SETTINGS_CURSOR : TvUiTokens.NAV_SELECTION_BORDER", rows)
         self.assertNotIn("setSingleChoiceItems", main)
         self.assertNotIn("new int[]{0xFF000000", main)
         settings = (JAVA / "ModernSettingsDialog.java").read_text(encoding="utf-8")

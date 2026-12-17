@@ -39,10 +39,12 @@ import java.security.spec.X509EncodedKeySpec;
  * service, the one the setup used over Wi-Fi, to run {@code pm trim-caches}. The first time, the TV
  * shows "Allow USB debugging?" once.
  *
- * Built so it cannot hurt the TV: it only ever sends that one command, which can reach nothing but
- * cache folders (no app data, sign-ins or settings); it runs only while Home is idle on screen; and
+ * Built so it cannot hurt the TV: by itself it only ever sends that one command, which can reach nothing
+ * but cache folders (no app data, sign-ins or settings); it runs only while Home is idle on screen; and
  * when debugging is off or the prompt is declined it gives up quietly, tries at most once a day, and
  * stops asking after a few declines.
+ *
+ * <p>One other command exists: {@link #setHome}, sent once when a person picks another main launcher.
  */
 final class CacheCleaner {
     private static final String TAG = "TvHome.Clean";
@@ -167,6 +169,37 @@ final class CacheCleaner {
                 running = false;
             }
         }, "cache-clean-now").start();
+    }
+
+    /** What became of {@link #setHome}. */
+    enum HomeResult { DONE, NOT_ALLOWED, UNREACHABLE }
+
+    interface HomeCallback {
+        void onResult(HomeResult result);
+    }
+
+    /** The command that makes {@code home} the main launcher, or null for a name that is not a component. */
+    static String homeCommand(String home) {
+        if (home == null || !home.matches("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")) return null;
+        return "shell:cmd package set-home-activity '" + home + "' && echo " + TRIM_SUCCESS_MARKER;
+    }
+
+    /** Makes an installed launcher the main one through the TV's own debugging service, if that is on. */
+    static void setHome(Context ctx, android.content.ComponentName home, HomeCallback callback) {
+        Context app = ctx.getApplicationContext();
+        String command = homeCommand(home.flattenToString());
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            HomeResult result;
+            try {
+                result = command != null && (shell(app, true, command) || shell(app, false, command))
+                        ? HomeResult.DONE : HomeResult.NOT_ALLOWED;
+            } catch (Exception unreachable) {
+                result = HomeResult.UNREACHABLE;
+            }
+            HomeResult answer = result;
+            main.post(() -> callback.onResult(answer));
+        }, "set-home").start();
     }
 
     /** Cleans in the background when it is due; {@code days} 0 means never. */

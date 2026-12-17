@@ -3,7 +3,10 @@ package com.gathin.tvhome;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -102,13 +105,42 @@ final class SettingsRows {
         return end;
     }
 
-    /** The frosted sheet behind the categories and behind the page: two panels, one material. */
-    static GradientDrawable settingsPanel(float density) {
-        GradientDrawable panel = new GradientDrawable();
-        panel.setColor(TvUiTokens.GLASS_VEIL_COLOR);
-        panel.setCornerRadius(TvUiTokens.CARD_RADIUS_DP * density);
-        panel.setStroke(Math.max(1, Math.round(density)), TvUiTokens.SETTINGS_ROW_EDGE);
-        return panel;
+    /**
+     * Every capsule of the popup: the home screen's own light glass when idle, the same glass lit up
+     * with the blue edge under the cursor.
+     */
+    static Drawable capsule(Context ctx, float density, float radiusDp) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, lit(ctx, density, radiusDp, true));
+        states.addState(new int[]{android.R.attr.state_selected}, lit(ctx, density, radiusDp, false));
+        states.addState(new int[0], UniversalGlassMaterial.controlIdle(ctx, density, radiusDp,
+                TvUiTokens.SURFACE_IDLE, TvUiTokens.DISABLED_BORDER));
+        return states;
+    }
+
+    private static GradientDrawable lit(Context ctx, float density, float radiusDp, boolean cursor) {
+        GradientDrawable shape = UniversalGlassMaterial.isGlassEnabled(ctx)
+                ? new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, cursor
+                        ? new int[]{0x40FFFFFF, 0x24FFFFFF} : new int[]{0x30FFFFFF, 0x1EFFFFFF})
+                : new GradientDrawable();
+        if (!UniversalGlassMaterial.isGlassEnabled(ctx)) {
+            shape.setColor(cursor ? TvUiTokens.SURFACE_FOCUSED : TvUiTokens.SURFACE_SELECTED);
+        }
+        shape.setCornerRadius(radiusDp * density);
+        shape.setStroke(Math.max(1, Math.round((cursor ? 2f : 1f) * density)),
+                cursor ? TvUiTokens.SETTINGS_CURSOR : TvUiTokens.NAV_SELECTION_BORDER);
+        return shape;
+    }
+
+    /** One sheet of glass for the popup and for everything that opens from it. */
+    static Drawable panel(Context ctx, View owner, float density) {
+        Drawable glass = UniversalGlassMaterial.panel(ctx, owner, density, TvUiTokens.POPUP_RADIUS_DP,
+                TvUiTokens.SHELL, TvUiTokens.BORDER);
+        if (!UniversalGlassMaterial.isGlassEnabled(ctx)) return glass;
+        GradientDrawable shade = new GradientDrawable();
+        shade.setColor(TvUiTokens.SETTINGS_PANEL_SHADE);
+        shade.setCornerRadius(TvUiTokens.POPUP_RADIUS_DP * density);
+        return new LayerDrawable(new Drawable[]{glass, shade});
     }
 
     static ImageView glyph(Context ctx, int iconRes) {
@@ -124,10 +156,10 @@ final class SettingsRows {
                                            String title, String summary, Runnable back) {
         LinearLayout header = new LinearLayout(ctx);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, 0, 0, (int) (6 * density));
+        header.setPadding(0, 0, 0, (int) (8 * density));
         ImageView icon = glyph(ctx, back == null ? iconRes : R.drawable.ic_chevron_left);
         int size = (int) (TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP * density);
-        int inset = (int) ((back == null ? 4 : 8) * density);
+        int inset = (int) ((back == null ? 5 : 8) * density);
         icon.setPadding(inset, inset, inset, inset);
         if (back != null) {
             icon.setTag("settings.back");
@@ -135,9 +167,7 @@ final class SettingsRows {
             icon.setClickable(true);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             icon.setContentDescription(ctx.getString(R.string.back_action));
-            icon.setBackground(TvFocusIndicator.createRoundedStateBackground(density,
-                    TvUiTokens.NAV_ROW_RADIUS_DP, TvUiTokens.SETTINGS_ROW_GLASS, TvUiTokens.SURFACE_FOCUSED,
-                    TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR));
+            icon.setBackground(capsule(ctx, density, TvUiTokens.NAV_ROW_RADIUS_DP));
             icon.setOnClickListener(v -> back.run());
         }
         LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(size, size);
@@ -171,7 +201,7 @@ final class SettingsRows {
         tv.setTextSize(TvUiTokens.SETTINGS_SECTION_SP);
         tv.setTextColor(TvUiTokens.ACCENT_SECTION);
         tv.setTypeface(font, Typeface.BOLD);
-        tv.setPadding((int) (4 * density), (int) (10 * density), 0, (int) (6 * density));
+        tv.setPadding((int) (4 * density), (int) (8 * density), 0, (int) (8 * density));
         return tv;
     }
 
@@ -217,9 +247,7 @@ final class SettingsRows {
         card.setContentDescription(title);
         card.setId(View.generateViewId());
         if (id != null) card.setTag(id);
-        card.setBackground(TvFocusIndicator.createRoundedStateBackground(
-                density, TvUiTokens.CARD_RADIUS_DP, TvUiTokens.SETTINGS_ROW_GLASS,
-                TvUiTokens.SURFACE_FOCUSED, TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR));
+        card.setBackground(capsule(ctx, density, TvUiTokens.NAV_ROW_RADIUS_DP));
 
         addIcon(card, density, iconFor(id));
         LinearLayout textCol = new LinearLayout(ctx);
@@ -236,7 +264,12 @@ final class SettingsRows {
             tvSub.setTextSize(TvUiTokens.SETTINGS_ROW_SUMMARY_SP);
             tvSub.setTextColor(TvUiTokens.TEXT_SECONDARY);
             tvSub.setTypeface(font, Typeface.NORMAL);
-            tvSub.setPadding(0, (int) (2 * density), 0, 0);
+            tvSub.setPadding(0, (int) (1 * density), 0, 0);
+            if (id != null) {
+                // On a page every capsule is as tall as its neighbours; popups may explain more.
+                tvSub.setSingleLine(true);
+                tvSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            }
             textCol.addView(tvSub);
         }
         card.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -247,7 +280,6 @@ final class SettingsRows {
             trailingLp.setMarginStart((int) (14 * density));
             card.addView(trailing, trailingLp);
         }
-
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = (int) (TvUiTokens.SETTINGS_ROW_GAP_DP * density);

@@ -42,6 +42,7 @@ public class HomeKeyService extends AccessibilityService {
     private final Runnable powerActionTimeout = () -> {
         if (pendingPowerAction != POWER_ACTION_NONE) {
             Log.w(TAG, "System power menu did not expose a recognized action; leaving it for manual selection");
+            TvFeedback.show(LocaleContext.wrap(this), R.string.power_menu_not_recognised, android.widget.Toast.LENGTH_LONG);
             pendingPowerAction = POWER_ACTION_NONE;
         }
     };
@@ -267,6 +268,9 @@ public class HomeKeyService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            replaceUnwantedLauncher(event.getPackageName());
+        }
         if (pendingPowerAction != POWER_ACTION_NONE) {
             if (scanPowerWindow(getRootInActiveWindow(), -1)) return;
             // Android TV vendors may expose the power sheet in a non-active system window.
@@ -365,8 +369,7 @@ public class HomeKeyService extends AccessibilityService {
             secondHomeTapInProgress = false;
             homePressTracker.cancel();
             cancelPendingSingleHomeAction();
-            Log.i(TAG, "Hold Home button detected -> Opening Settings Popup globally");
-            openSettingsPopupGlobal();
+            perform(HomeChoice.hold(HomeKeyService.this));
         }
     };
 
@@ -396,12 +399,9 @@ public class HomeKeyService extends AccessibilityService {
             RecentAppsActivity.dismissFromGlobal();
             return;
         }
-        Intent home = new Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME)
-                .setPackage(getPackageName())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
-            startActivity(home);
+            // ACTION_MAIN with Intent.CATEGORY_HOME, for the launcher the person chose.
+            startActivity(HomeChoice.openLauncher(this));
         } catch (Exception e) {
             Log.w(TAG, "Failed to return to Home after a single press", e);
         }
@@ -412,6 +412,57 @@ public class HomeKeyService extends AccessibilityService {
             RecentAppsActivity.triggerCloseAllFromGlobal();
             return;
         }
+        perform(HomeChoice.doublePress(this));
+    }
+
+    /** One of the actions a person can give to a double press or a hold. */
+    private void perform(String action) {
+        Log.i(TAG, "Home button action: " + action);
+        switch (action) {
+            case HomeChoice.LAUNCHER_SETTINGS:
+                openSettingsPopupGlobal();
+                break;
+            case HomeChoice.RECENT_APPS:
+                openRecentApps();
+                break;
+            case HomeChoice.ANDROID_SETTINGS:
+                openAndroidSettings();
+                break;
+            case HomeChoice.SLEEP:
+                sleepScreen();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void openAndroidSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException unavailable) {
+            Log.w(TAG, "Android settings unavailable", unavailable);
+        }
+    }
+
+    private long replacedAt;
+    private int replacedInARow;
+
+    /**
+     * Some TVs show their own launcher after waking up, or whatever Android's choice says. Put the
+     * chosen one in front, but never fight a TV that keeps bringing its own back.
+     */
+    private void replaceUnwantedLauncher(CharSequence front) {
+        if (front == null || !HomeChoice.replacesStock(this)
+                || !HomeChoice.isUnwanted(front.toString(), HomeChoice.systemPackage(this), HomeChoice.launcher(this))) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - replacedAt < 1000) return;
+        replacedInARow = now - replacedAt < 5000 ? replacedInARow + 1 : 1;
+        replacedAt = now;
+        if (replacedInARow > 3) return;
+        performSingleHomeAction();
+    }
+
+    private void openRecentApps() {
         Intent recentApps = new Intent(this, RecentAppsActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         try {
@@ -453,9 +504,7 @@ public class HomeKeyService extends AccessibilityService {
                 secondHomeTapInProgress = false;
                 isHomeLongPressed = false;
             }
-            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
-                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            }
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) openAndroidSettings();
             return true;
         }
 
@@ -474,7 +523,7 @@ public class HomeKeyService extends AccessibilityService {
                     homeHandler.removeCallbacks(longPressHomeRunnable);
                     homePressTracker.cancel();
                     cancelPendingSingleHomeAction();
-                    openSettingsPopupGlobal();
+                    perform(HomeChoice.hold(this));
                 }
                 return true;
             }
@@ -509,6 +558,13 @@ public class HomeKeyService extends AccessibilityService {
             }
 
             secondHomeTapInProgress = false;
+            if (HomeChoice.NOTHING.equals(HomeChoice.doublePress(this)) && !RecentAppsActivity.isForeground()) {
+                // No second press to wait for: Home answers at once.
+                homePressTracker.cancel();
+                cancelPendingSingleHomeAction();
+                performSingleHomeAction();
+                return true;
+            }
             HomeKeyPressTracker.ReleaseResult result = homePressTracker.registerShortRelease(now);
             if (result == HomeKeyPressTracker.ReleaseResult.DOUBLE_PRESS) {
                 cancelPendingSingleHomeAction();

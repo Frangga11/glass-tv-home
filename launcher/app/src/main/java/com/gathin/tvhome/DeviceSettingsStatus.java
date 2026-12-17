@@ -28,7 +28,10 @@ final class DeviceSettingsStatus {
             for (ResolveInfo info : queried) {
                 if (info == null || info.activityInfo == null) continue;
                 String packageName = info.activityInfo.packageName;
-                if (packageName != null && packages.add(packageName)) unique.add(info);
+                // Android's stand-in while no launcher is ready lives in its settings app. It is not a choice.
+                if (packageName == null || packageName.endsWith(".settings")
+                        || String.valueOf(info.activityInfo.name).endsWith("FallbackHome")) continue;
+                if (packages.add(packageName)) unique.add(info);
             }
         }
         return unique;

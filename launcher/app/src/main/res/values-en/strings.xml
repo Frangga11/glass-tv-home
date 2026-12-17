@@ -24,7 +24,7 @@
     <string name="vpn_off">VPN off</string>
     <string name="home_settings">Default home screen</string>
     <string name="system_home">System Home</string>
-    <string name="home_settings_help">Choose a home screen in system settings, then press Home.</string>
+    <string name="home_settings_help">Choose a launcher, then press Back.</string>
     <string name="input_key_service_description">Opens the TV input switcher and observes foreground-app changes so Dempo Home can adapt its Live TV, HDMI and Azan behavior.</string>
     <string name="home_key_name">Home button</string>
     <string name="home_key_description">Handles the Home key on compatible remotes and reads system power or confirmation dialogs for restart, sleep and power actions.</string>
@@ -244,7 +244,6 @@
     <string name="pin_default_not_allowed">Do not use 0000, it is the default PIN.</string>
     <string name="pin_updated">Security PIN updated successfully.</string>
     <string name="launcher_settings_unsupported">Launcher selection settings are not supported by this firmware.</string>
-    <string name="adb_home_command_hint">Command: adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity</string>
     <string name="installer_phone_hint">Open glass-tv-installer.apk on a phone connected to the same Wi-Fi network.</string>
 
     <string name="next_wallpaper_toast">Showing the next wallpaper...</string>
@@ -345,7 +344,7 @@
     <string name="interface_sound_title">Navigation sound</string>
     <string name="interface_sound_summary">The sound when the cursor moves and a button is chosen.</string>
     <string name="wallpaper_collection_title">Wallpaper collection</string>
-    <string name="wallpaper_collection_summary">Dempo Morning Mist, nature, city, ocean, space, minimalist or your own photos.</string>
+    <string name="wallpaper_collection_summary">Nature, city, ocean, space, minimalist or your photos.</string>
     <string name="wallpaper_interval_title">Change automatically</string>
     <string name="wallpaper_interval_summary">How long before the next wallpaper appears.</string>
     <string name="wallpaper_manage_title_card">Your own photos</string>
@@ -357,7 +356,7 @@
     <string name="info_actions_title_card">Information centre</string>
     <string name="info_actions_summary_card">A summary of weather and prayers, and tips for the remote.</string>
     <string name="standby_upload_title">Upload photos from a phone</string>
-    <string name="standby_upload_summary">Scan the QR code. Up to 100 photos, 60 MB each and 512 MB in all.</string>
+    <string name="standby_upload_summary">Scan the QR code. Up to 100 photos.</string>
     <string name="standby_use_photos_title">Use your own photos</string>
     <string name="standby_use_photos_summary">Photos change every 20 seconds behind the clock.</string>
     <string name="standby_clear_title">Delete all photos</string>
@@ -365,7 +364,7 @@
     <string name="standby_preview_title">Preview now</string>
     <string name="standby_preview_summary">Open StandBy with the current settings.</string>
     <string name="home_key_status_title">Home button service</string>
-    <string name="home_key_status_summary">For the Home button, restart and the power menu from Dempo Home.</string>
+    <string name="home_key_status_summary">The Home button\'s launcher and actions, and power.</string>
     <string name="input_key_status_title">Input button service</string>
     <string name="input_key_status_summary">Opens the HDMI picker and notices TV broadcasts.</string>
     <string name="notification_access_title">Notification access</string>
@@ -376,9 +375,7 @@
     <string name="screensaver_settings_summary">Choose the screensaver Android runs, including the one from Dempo Home.</string>
     <string name="display_timeout_title">Screen-off time</string>
     <string name="display_timeout_summary">Set by Android. The menu name differs between TVs.</string>
-    <string name="home_candidates_heading">Installed launchers</string>
     <string name="home_status_unknown">Could not determine</string>
-    <string name="adb_command_copied">ADB command copied. Run it from a computer connected to the TV.</string>
     <string name="home_picker_unavailable">Home picker settings are not available on this firmware.</string>
     <string name="device_accessibility_section">Remote and permissions</string>
     <string name="power_maintenance_section">Power and care</string>
@@ -425,12 +422,8 @@
     <string name="verify_parent_pin_message">Enter the parent PIN to change the list of %1$s apps</string>
     <string name="hidden_apps_label">hidden</string>
     <string name="locked_apps_label">locked</string>
-    <string name="open_home_picker_title">Choose in Android settings</string>
-    <string name="open_home_picker_summary">Opens the launcher choice if the TV has one.</string>
-    <string name="set_home_adb_title">Copy the ADB command</string>
-    <string name="default_launcher_success">Dempo Home is the default launcher. Press Home on the remote to make sure.</string>
-    <string name="default_launcher_explanation">Current default launcher: %1$s.\nMany TVs lock the Home button to their own screen. Try the first way first.</string>
-    <string name="adb_command_guidance">For a computer connected to the TV. Do not disable the built-in launcher by hand.</string>
+    <string name="set_home_adb_title">Set it from a computer</string>
+    <string name="adb_command_guidance">Show the ADB command. The built-in launcher can stay.</string>
     <string name="disable_old_launcher_hint">
 
 If the TV still restricts the Home button, disable the previous launcher:
@@ -443,7 +436,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_settings_label">Wi-Fi Settings</string>
     <string name="restart_tv_requested">Power menu opened. If the TV does not restart, select Restart manually.</string>
     <string name="restart_tv_failed">Could not restart. Enable the Dempo Home accessibility service first.</string>
-    <string name="power_menu_opened">Android TV power menu opened. If the TV does not turn off automatically, choose Power off in the system menu. Turning off the physical TV depends on HDMI-CEC.</string>
     <string name="power_menu_failed">Could not send the power command. Check the Dempo Home accessibility service and the TV\'s HDMI-CEC setting.</string>
     <string name="wallpaper_auto_change_off">The wallpaper no longer changes by itself.</string>
     <string name="wallpaper_auto_change_interval">The wallpaper changes every %1$s.</string>
@@ -556,7 +548,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="weather_model_reference">Model reference: %1$s</string>
 
     <string name="dock_orientation_title">Dock orientation</string>
-    <string name="dock_orientation_summary">Horizontal: one sliding row. Vertical: the Dock and a list below it.</string>
+    <string name="dock_orientation_summary">Horizontal in one row, or Vertical with a list below.</string>
     <string name="dock_orientation_horizontal">Horizontal</string>
     <string name="dock_orientation_vertical">Vertical</string>
     <string name="dock_capacity_title">Apps in the Dock</string>
@@ -644,7 +636,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_signal_bars">%1$d</string>
     <string name="apps_other_label">APLIKASI LAINNYA • TAHAN OK UNTUK ATUR</string>
     <string name="app_move_hint">Move with the arrow keys. OK: save. Back: cancel.</string>
-    <string name="global_settings_header">Launcher settings</string>
     <string name="quick_settings_language_title">Language</string>
     <string name="quick_settings_input_title">Input</string>
     <string name="quick_settings_restart_title">Restart TV</string>
@@ -772,8 +763,8 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="tip_move_body">Moves or manages the app.</string>
     <string name="tip_settings">Inside Settings</string>
     <string name="tip_settings_body">OK or right enters a page, left or Back leaves it.</string>
-    <string name="power_service_needed">Android allows this only through the Home button service, which is still off. In Settings, open Accessibility and turn on Dempo Home.</string>
-    <string name="power_tv_question">Android\'s power menu will open and Dempo Home picks Power off if the TV offers it.</string>
+    <string name="power_service_needed">Android allows this only through the Home button service, which is still off. On the Accessibility page, choose Home button and turn it on.</string>
+    <string name="power_tv_question">Opens Android\'s power menu and picks Power off if the TV offers it.</string>
     <string name="power_tv_action">Turn off TV</string>
     <string name="restart_tv_question">Running apps will close. The TV comes back on after a moment.</string>
     <string name="restart_tv_action">Restart</string>
@@ -816,4 +807,46 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wallpaper_keep_title">Keep only this photo</string>
     <string name="wallpaper_keep_summary">The other uploaded photos are deleted.</string>
     <string name="wallpaper_keep_question">Every other uploaded photo will be deleted from the TV, and this one becomes the wallpaper.</string>
+    <string name="settings_popup_title">Settings</string>
+    <string name="wifi_connected_label">Wi-Fi connected</string>
+    <string name="key_up_down">▲ ▼</string>
+    <string name="key_down">▼</string>
+    <string name="key_ok">OK</string>
+    <string name="key_ok_right">OK / ▶</string>
+    <string name="key_left_back">◀ / Back</string>
+    <string name="key_back">Back</string>
+    <string name="hint_category">Switch tab</string>
+    <string name="hint_choose">Choose</string>
+    <string name="hint_open">Open</string>
+    <string name="hint_enter">Enter page</string>
+    <string name="hint_to_categories">To the tabs</string>
+    <string name="hint_close">Close</string>
+    <string name="power_sleep_title">Put the TV to sleep</string>
+    <string name="power_sleep_summary">The screen turns off. Press a remote button to wake it.</string>
+    <string name="power_menu_not_recognised">This TV\'s power menu was not recognised. Choose on screen yourself.</string>
+    <string name="main_launcher_now">Main launcher: %1$s</string>
+    <string name="launcher_in_use">In use now</string>
+    <string name="launcher_changing">Changing the main launcher to %1$s… If the TV asks, choose Allow.</string>
+    <string name="launcher_pick_in_list">Choose %1$s in Android\'s list.</string>
+    <string name="launcher_still_old_section">If the Home button still opens the old launcher</string>
+    <string name="launcher_service_summary">Makes the Home button open the launcher you chose.</string>
+    <string name="adb_command_steps">Run it on a computer connected to the TV over ADB.</string>
+    <string name="home_button_summary">Set what happens when the Home button is pressed.</string>
+    <string name="home_service_off_title">Turn the service on</string>
+    <string name="home_service_on_title">The service is on</string>
+    <string name="home_service_on_summary">The Home button follows the settings below.</string>
+    <string name="home_key_steps">On the Accessibility page, choose Home button, then turn it on.</string>
+    <string name="home_key_steps_restricted">On the Accessibility page, choose Home button, then turn it on. If refused, open Dempo Home\'s app info and choose Allow restricted settings.</string>
+    <string name="home_button_actions_section">Home button actions</string>
+    <string name="home_single_title">Press once</string>
+    <string name="home_double_title">Press twice</string>
+    <string name="home_hold_title">Hold</string>
+    <string name="home_replace_title">Replace the built-in launcher</string>
+    <string name="home_replace_summary">When it appears by itself, such as after the TV wakes.</string>
+    <string name="home_action_summary">Applies while the Home button service is on.</string>
+    <string name="home_action_launcher_settings">Launcher settings</string>
+    <string name="home_action_recent">Recent apps</string>
+    <string name="home_action_nothing">Nothing</string>
+    <string name="input_key_steps">This service lets the Input button open the HDMI choices and keeps the adhan quiet over live TV.\n\nOn the Accessibility page, choose Dempo Home, then turn it on or off.</string>
+    <string name="notification_access_steps">This permission shows the title of the music that is playing.\n\nOn the next page, choose Dempo Home, then allow or remove it.</string>
 </resources>

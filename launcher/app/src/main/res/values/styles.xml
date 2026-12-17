@@ -10,6 +10,11 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
+    <!-- Plain and opaque, behind the Android screens that bring no background of their own. -->
+    <style name="Theme.TvHome.Backdrop">
+        <item name="android:windowBackground">@color/tv_ui_backdrop</item>
+    </style>
+
     <style name="Theme.TvHome.Translucent" parent="android:Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

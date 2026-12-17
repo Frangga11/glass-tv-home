@@ -27,9 +27,9 @@ import java.util.function.Supplier;
  * its icon, and Back means Cancel.
  */
 final class SettingsSheet {
-    static final int LIST_WIDTH_DP = 560;
-    static final int QUESTION_WIDTH_DP = 500;
-    private static final int MAX_HEIGHT_DP = 480;
+    static final int LIST_WIDTH_DP = 540;
+    static final int QUESTION_WIDTH_DP = 480;
+    private static final int MAX_HEIGHT_DP = 440;
 
     final AlertDialog dialog;
     private final Context context;
@@ -66,6 +66,7 @@ final class SettingsSheet {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(px(20), px(18), px(20), px(16));
         root.setTag("settings.sheet");
+        root.setBackground(SettingsRows.panel(context, root, density));
 
         list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -163,8 +164,7 @@ final class SettingsSheet {
         input.setTypeface(font, Typeface.NORMAL);
         input.setPadding(px(TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP), 0,
                 px(TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP), 0);
-        input.setBackground(TvFocusIndicator.createRoundedStateBackground(density, TvUiTokens.NAV_ROW_RADIUS_DP,
-                TvUiTokens.INPUT_SURFACE, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER, TvUiTokens.SETTINGS_CURSOR));
+        input.setBackground(SettingsRows.capsule(context, density, TvUiTokens.NAV_ROW_RADIUS_DP));
         input.setImeOptions(EditorInfo.IME_ACTION_DONE);
         input.setOnEditorActionListener((v, action, event) -> {
             if (action != EditorInfo.IME_ACTION_DONE || primary == null) return false;
@@ -172,7 +172,7 @@ final class SettingsSheet {
             return true;
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, px(52));
+                ViewGroup.LayoutParams.MATCH_PARENT, px(48));
         lp.bottomMargin = px(TvUiTokens.SETTINGS_ROW_GAP_DP + 2);
         list.addView(input, lp);
         if (firstFocus == null) firstFocus = input;
@@ -209,9 +209,7 @@ final class SettingsSheet {
         button.setFocusable(true);
         button.setClickable(true);
         button.setDefaultFocusHighlightEnabled(false);
-        button.setBackground(TvFocusIndicator.createRoundedStateBackground(density, TvUiTokens.NAV_ROW_RADIUS_DP,
-                TvUiTokens.SETTINGS_ROW_GLASS, TvUiTokens.SURFACE_FOCUSED,
-                TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR));
+        button.setBackground(SettingsRows.capsule(context, density, TvUiTokens.NAV_ROW_RADIUS_DP));
         button.setOnClickListener(v -> {
             SoundEffects.playSelect();
             action.run();
@@ -285,7 +283,9 @@ final class SettingsSheet {
             if (hasFocus) SettingsRows.refreshValues(list);
         });
         dialog.show();
-        TvDialogStyle.apply(dialog, context, widthDp, 0);
+        // The window itself is clear: the popup's glass is painted once, by the sheet.
+        TvDialogStyle.applyCustom(dialog, context, widthDp, 0, 0.5f);
+        ModernSettingsDialog.centreOnPage(dialog);
 
         View target = firstFocus;
         if (target == null && primary != null) target = primary;
