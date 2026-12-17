@@ -80,11 +80,12 @@ final class TvUiTokens {
 
     // The launcher's settings popup. Seven categories fit a 540dp-high TV without scrolling.
     static final int SETTINGS_CURSOR = 0xFF5CC8FF; // the only blue in the popup: where the remote is
+    static final int SETTINGS_SWITCH_OFF = 0xFF8B98A5;
     static final int SETTINGS_ROW_GLASS = 0xA6313C47;
     static final int SETTINGS_ROW_EDGE = 0x669EABB8;
     static final int SETTINGS_FRONT_ROW_HEIGHT_DP = 68;
     static final float SETTINGS_PAGE_TITLE_SP = 24f;
-    static final float SETTINGS_BRAND_SP = 20f;
+    static final float SETTINGS_BRAND_SP = 18f;
     static final float SETTINGS_ROW_TITLE_SP = 16f;
     static final float SETTINGS_VALUE_SP = 14f;
     static final float SETTINGS_SECTION_SP = 13f;

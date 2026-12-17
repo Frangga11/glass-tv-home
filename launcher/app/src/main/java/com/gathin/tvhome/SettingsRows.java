@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -123,7 +124,7 @@ final class SettingsRows {
                                            String title, String summary, Runnable back) {
         LinearLayout header = new LinearLayout(ctx);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, 0, 0, (int) (12 * density));
+        header.setPadding(0, 0, 0, (int) (6 * density));
         ImageView icon = glyph(ctx, back == null ? iconRes : R.drawable.ic_chevron_left);
         int size = (int) (TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP * density);
         int inset = (int) ((back == null ? 4 : 8) * density);
@@ -261,7 +262,7 @@ final class SettingsRows {
         label.setTypeface(font, Typeface.BOLD);
         label.setSingleLine(true);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        label.setMaxWidth((int) (170 * ctx.getResources().getDisplayMetrics().density));
+        label.setMaxWidth((int) (190 * ctx.getResources().getDisplayMetrics().density));
         return label;
     }
 
@@ -283,6 +284,10 @@ final class SettingsRows {
         sw.setChecked(isChecked);
         sw.setFocusable(false);
         sw.setClickable(false);
+        // White is on, grey is off; blue stays the cursor's.
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        sw.setThumbTintList(new ColorStateList(states, new int[]{TvUiTokens.TEXT_PRIMARY, TvUiTokens.SETTINGS_SWITCH_OFF}));
+        sw.setTrackTintList(new ColorStateList(states, new int[]{TvUiTokens.ACCENT_SECTION, TvUiTokens.SETTINGS_SWITCH_OFF}));
         LinearLayout card = buildRow(ctx, density, font, id, title, subtitle, sw);
         card.setOnClickListener(v -> {
             SoundEffects.playSelect();
@@ -301,7 +306,7 @@ final class SettingsRows {
         LinearLayout card = buildRow(ctx, density, font, id, description, null, null);
         card.removeAllViews();
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.NO_GRAVITY);
+        card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(padH, padV, padH, padV);
         card.setClickable(false);
         for (String[] fact : facts) {

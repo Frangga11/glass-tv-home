@@ -6875,7 +6875,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25f);
         arabic.setTypeface(getResources().getFont(R.font.amiri_quran));
         arabic.setTextDirection(View.TEXT_DIRECTION_RTL);
-        arabic.setGravity(Gravity.END);
+        arabic.setGravity(Gravity.RIGHT);
         arabic.setLineSpacing(Math.round(5 * density), 1.12f);
         verse.addView(arabic, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

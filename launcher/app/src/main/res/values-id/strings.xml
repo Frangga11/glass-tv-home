@@ -131,7 +131,7 @@
     <string name="switch_user_section">PILIH PENGGUNA (PROFIL)</string>
     <string name="add_user_label">Tambah</string>
     <string name="profile_already_active">Profil %1$s sudah aktif</string>
-    <string name="parent_pin_delete_title">Verifikasi PIN Orang Tua</string>
+    <string name="parent_pin_delete_title">PIN orang tua</string>
     <string name="parent_pin_delete_message">Masukkan PIN orang tua untuk menghapus profil %1$s</string>
     <string name="delete_profile_title">Hapus profil %1$s?</string>
     <string name="delete_profile_message">Semua pengaturan dan foto milik profil ini akan dihapus. Tindakan ini tidak dapat dibatalkan.</string>
@@ -417,11 +417,11 @@
     <string name="search_tab_standby">Layar Siaga</string>
     <string name="search_tab_parental">Pengawasan Orang Tua (di Profil)</string>
     <string name="search_tab_device">Pengaturan Perangkat</string>
-    <string name="verify_current_pin_title">Verifikasi PIN Saat Ini</string>
-    <string name="verify_current_pin_message">Masukkan PIN keamanan 4 digit saat ini</string>
+    <string name="verify_current_pin_title">PIN saat ini</string>
+    <string name="verify_current_pin_message">Masukkan PIN 4 angka yang dipakai sekarang.</string>
     <string name="pin_exactly_four_digits">PIN harus tepat 4 angka</string>
     <string name="pin_mismatch">PIN tidak sama</string>
-    <string name="verify_parent_pin_title">Verifikasi PIN Orang Tua</string>
+    <string name="verify_parent_pin_title">PIN orang tua</string>
     <string name="verify_parent_pin_message">Masukkan PIN orang tua untuk mengubah daftar aplikasi %1$s</string>
     <string name="hidden_apps_label">tersembunyi</string>
     <string name="locked_apps_label">terkunci</string>

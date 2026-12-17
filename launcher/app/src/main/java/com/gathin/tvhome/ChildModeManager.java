@@ -10,6 +10,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -390,7 +391,8 @@ public final class ChildModeManager {
             dotLp.setMargins((int) (9 * density), 0, (int) (9 * density), 0);
             dotsRow.addView(dots[i], dotLp);
         }
-        pad.addView(dotsRow);
+        pad.addView(dotsRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Runnable updateDots = () -> {
             for (int i = 0; i < dots.length; i++) {
                 GradientDrawable dot = new GradientDrawable();
@@ -451,7 +453,8 @@ public final class ChildModeManager {
             grid.addView(key, keyLp);
             if (firstKey == null) firstKey = key;
         }
-        pad.addView(grid);
+        pad.addView(grid, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         sheet.view(pad);
         sheet.cancel(ctx.getString(R.string.cancel_action));
         sheet.focus(firstKey);

@@ -117,6 +117,8 @@ public class SettingsPopupTest {
                 collect(popup, TextView.class, texts);
                 for (TextView text : texts) {
                     if (!text.isShown() || text.getLayout() == null) continue;
+                    assertTrue(at + ": clipped \"" + text.getText() + "\"", text.getLayout().getLineWidth(0)
+                            <= text.getWidth() - text.getPaddingLeft() - text.getPaddingRight() + 1);
                     int lines = text.getLineCount();
                     assertEquals(at + ": cut off \"" + text.getText() + "\"", 0,
                             lines == 0 ? 0 : text.getLayout().getEllipsisCount(lines - 1));
@@ -136,7 +138,7 @@ public class SettingsPopupTest {
         assertEquals("standby.enabled", after.getTag());
         assertFalse("the page was rebuilt", after == control);
 
-        assertTrue(after.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)));
+        press(ShadowAlertDialog.getLatestAlertDialog(), KeyEvent.KEYCODE_DPAD_LEFT);
         assertTrue("left returns to the categories", popup.findFocus() != after);
     }
 

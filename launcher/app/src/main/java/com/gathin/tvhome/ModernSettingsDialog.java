@@ -271,7 +271,7 @@ public final class ModernSettingsDialog {
         rightContent.setOrientation(LinearLayout.VERTICAL);
         rightContent.setClipChildren(false);
         rightContent.setClipToPadding(false);
-        rightContent.setPadding((int) (8 * density), (int) (4 * density), (int) (8 * density), (int) (16 * density));
+        rightContent.setPadding((int) (8 * density), (int) (4 * density), (int) (8 * density), (int) (4 * density));
         rightScroll.addView(rightContent, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         rightCol.addView(rightScroll);
 

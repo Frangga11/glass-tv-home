@@ -131,7 +131,7 @@
     <string name="switch_user_section">CHOOSE USER (PROFILES)</string>
     <string name="add_user_label">Add</string>
     <string name="profile_already_active">Profile %1$s is already active</string>
-    <string name="parent_pin_delete_title">Verify Parent PIN</string>
+    <string name="parent_pin_delete_title">Parent PIN</string>
     <string name="parent_pin_delete_message">Enter the parent PIN to delete profile %1$s</string>
     <string name="delete_profile_title">Delete profile %1$s?</string>
     <string name="delete_profile_message">All settings and photos for this profile will be deleted. This action cannot be undone.</string>
@@ -417,11 +417,11 @@
     <string name="search_tab_standby">Standby</string>
     <string name="search_tab_parental">Parental Controls (in Profile)</string>
     <string name="search_tab_device">Device Settings</string>
-    <string name="verify_current_pin_title">Verify Current PIN</string>
-    <string name="verify_current_pin_message">Enter the current 4-digit security PIN</string>
+    <string name="verify_current_pin_title">Current PIN</string>
+    <string name="verify_current_pin_message">Enter the 4-digit PIN in use now.</string>
     <string name="pin_exactly_four_digits">PIN must contain exactly 4 digits</string>
     <string name="pin_mismatch">PINs do not match</string>
-    <string name="verify_parent_pin_title">Verify Parent PIN</string>
+    <string name="verify_parent_pin_title">Parent PIN</string>
     <string name="verify_parent_pin_message">Enter the parent PIN to change the list of %1$s apps</string>
     <string name="hidden_apps_label">hidden</string>
     <string name="locked_apps_label">locked</string>
