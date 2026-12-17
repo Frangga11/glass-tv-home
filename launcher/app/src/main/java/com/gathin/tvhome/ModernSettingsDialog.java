@@ -301,6 +301,8 @@ public final class ModernSettingsDialog {
         root.setBackground(UniversalGlassMaterial.panel(activity, root, density, 24f,
                 TvUiTokens.SHELL, TvUiTokens.BORDER));
         root.setClipToOutline(true);
+        // Short pages must not shorten the popup.
+        root.setMinimumHeight(TvDialogStyle.resolveHeightPx(dm.heightPixels, density, 580));
 
         // --- LEFT COLUMN: Sidebar ---
         LinearLayout leftCol = new LinearLayout(activity);
@@ -506,6 +508,7 @@ public final class ModernSettingsDialog {
             }
         };
 
+        profileCard.setDefaultFocusHighlightEnabled(false);
         profileCard.setForeground(new SettingsFocusCursorDrawable(density, TvUiTokens.CARD_RADIUS_DP));
 
         profileCard.setOnFocusChangeListener((v, hasFocus) -> {
@@ -580,6 +583,7 @@ public final class ModernSettingsDialog {
             lbl.setTypeface(outfit, Typeface.NORMAL);
             row.addView(lbl);
 
+            row.setDefaultFocusHighlightEnabled(false);
             row.setForeground(new SettingsFocusCursorDrawable(density, TvUiTokens.NAV_ROW_RADIUS_DP));
             row.setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus) {
@@ -976,7 +980,8 @@ public final class ModernSettingsDialog {
                     }));
                     frontRows.addView(frontRow(activity, density, outfit, PROFILE_PAGE_ROWS[PROFILE_LIST],
                             R.drawable.ic_people, activity.getString(R.string.profile_list_title),
-                            valueLabel(activity, outfit, () -> activity.getString(R.string.profile_count_value, allProfiles.size())),
+                            valueLabel(activity, outfit, () -> activity.getResources().getQuantityString(
+                                    R.plurals.profile_count_value, allProfiles.size(), allProfiles.size())),
                             () -> openProfilePage.accept(PROFILE_LIST)));
                     frontRows.addView(frontRow(activity, density, outfit, PROFILE_PAGE_ROWS[PROFILE_PARENTAL],
                             R.drawable.ic_shield_child, activity.getString(R.string.parent_controls_section),
@@ -1815,6 +1820,7 @@ public final class ModernSettingsDialog {
         state.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
         state.setTextColor(childMode ? TvUiTokens.WARNING : TvUiTokens.SUCCESS);
         state.setTypeface(font, Typeface.BOLD);
+        state.setGravity(Gravity.CENTER);
         hero.addView(state);
         return hero;
     }

@@ -765,5 +765,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="profile_avatars_title">Avatar profil</string>
     <string name="profile_list_title">Daftar profil</string>
     <string name="profile_list_summary">Beralih, tambah, atau hapus profil.</string>
-    <string name="profile_count_value">%1$d profil</string>
+    <plurals name="profile_count_value">
+        <item quantity="other">%1$d profil</item>
+    </plurals>
 </resources>

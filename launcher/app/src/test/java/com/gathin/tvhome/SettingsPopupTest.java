@@ -95,6 +95,10 @@ public class SettingsPopupTest {
                 panes.removeIf(pane -> pane.getHeight() == 0 || !pane.isShown());
                 assertEquals(at + ": categories and page", 2, panes.size());
                 View lastPane = panes.get(panes.size() - 1);
+                int[] bottom = new int[2];
+                lastPane.getLocationInWindow(bottom);
+                assertTrue(at + ": the panels reach the bottom of the popup",
+                        popup.getHeight() - bottom[1] - lastPane.getHeight() <= 20 * 2);
                 for (ScrollView pane : panes) {
                     View list = pane.getChildAt(0);
                     if (pane != lastPane) {
