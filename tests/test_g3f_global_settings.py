@@ -53,14 +53,12 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
             with self.subTest(control_id=control_id):
                 self.assertIn('"' + control_id + '"', source)
 
-    def test_profile_identity_summary_follows_page_title(self):
+    def test_profile_front_page_has_four_rows_and_three_pages_behind_it(self):
         source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsDialog.java").read_text()
-        profile = source[source.index("if (tab == TAB_PROFILE)"):source.index("} else if (tab == TAB_HOME_SCREEN)", source.index("if (tab == TAB_PROFILE)"))]
-        title = profile.index("rightContent.addView(tvTitle);")
-        summary = profile.index("rightContent.addView(profileSummary, 1, profileSummaryLp);")
-        avatars = profile.index("rightContent.addView(tvAvatars);")
-        self.assertLess(title, summary)
-        self.assertLess(summary, avatars)
+        profile = source[source.index("if (tab == TAB_PROFILE)"):source.index("// === TAB 1: HOME SCREEN ===")]
+        self.assertEqual(profile.count("frontRows.addView(frontRow("), 4)
+        self.assertEqual(profile.count("openProfilePage.accept(PROFILE_"), 4)
+        self.assertIn("profileHero(activity, density, outfit, activeP, activeChildMode)", profile)
 
     def test_external_android_settings_return_refreshes_without_new_network_owner(self):
         main = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java").read_text()
@@ -73,7 +71,6 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
         self.assertIn("WeakReference<View> originFocus", settings)
         self.assertIn("origin.post(origin::requestFocus)", settings)
         self.assertIn("legacyFocusSignature(current)", settings)
-        self.assertGreaterEqual(settings.count("summaryAvatar.setImageDrawable"), 3)
         self.assertIn("resolveLegacySidebarFocusPath(leftCol, searchBox", settings)
         self.assertIn("resolveLegacyRightFocusPath(rightContent, activeTab[0]", settings)
 

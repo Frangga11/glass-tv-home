@@ -39,6 +39,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 
 /**
@@ -63,7 +64,21 @@ public final class ModernSettingsDialog {
     private static final int STANDBY_LAYOUT = 2;
     private static final int STANDBY_ANDROID = 3;
 
+    /** The Profile category is a front page with three pages behind it; Back returns to the front. */
+    private static final int PROFILE_MAIN = 0;
+    private static final int PROFILE_AVATAR = 1;
+    private static final int PROFILE_LIST = 2;
+    private static final int PROFILE_PARENTAL = 3;
+    /** The front-page row that leads to each page. */
+    static final String[] PROFILE_PAGE_ROWS = {null, "profile.avatars", "profile.list", "profile.parental"};
+
     private static Runnable sDpadLeftTarget;
+    private static final View.OnKeyListener LEFT_TO_CATEGORIES = (v, keyCode, event) -> {
+        if (event.getAction() != KeyEvent.ACTION_DOWN || keyCode != KeyEvent.KEYCODE_DPAD_LEFT
+                || sDpadLeftTarget == null) return false;
+        sDpadLeftTarget.run();
+        return true;
+    };
     private static WeakReference<MainActivity> sSettingsHost;
     private static WeakReference<AlertDialog> sSettingsDialog;
     private static WeakReference<TextView> sSettingsNetworkStatus;
@@ -290,18 +305,14 @@ public final class ModernSettingsDialog {
         // --- LEFT COLUMN: Sidebar ---
         LinearLayout leftCol = new LinearLayout(activity);
         leftCol.setOrientation(LinearLayout.VERTICAL);
-        int leftWidth = (int) (236 * density);
+        int leftWidth = (int) (232 * density);
         LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.MATCH_PARENT);
         leftCol.setLayoutParams(leftLp);
         leftCol.setPadding((int) (10 * density), (int) (6 * density), (int) (10 * density), (int) (6 * density));
         leftCol.setClipChildren(false);
         leftCol.setClipToPadding(false);
 
-        // Subtle dark translucent background for left pane
-        GradientDrawable leftBg = new GradientDrawable();
-        leftBg.setColor(TvUiTokens.GLASS_VEIL_COLOR);
-        leftBg.setCornerRadius(TvUiTokens.CARD_RADIUS_DP * density);
-        leftCol.setBackground(leftBg);
+        leftCol.setBackground(settingsPanel(density));
 
         final LinearLayout profileCard = new LinearLayout(activity);
         final LinearLayout rightContent = new LinearLayout(activity);
@@ -333,7 +344,7 @@ public final class ModernSettingsDialog {
 
         searchBox.setBackground(TvFocusIndicator.createRoundedStateBackground(
                 density, TvUiTokens.NAV_ROW_RADIUS_DP, TvUiTokens.INPUT_SURFACE, TvUiTokens.SURFACE_FOCUSED,
-                TvUiTokens.BORDER, TvUiTokens.FOCUS_BORDER));
+                TvUiTokens.BORDER, TvUiTokens.SETTINGS_CURSOR));
         searchBox.setOnFocusChangeListener((v, hasFocus) -> {
             searchPrompt.setTextColor(hasFocus ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
             searchIcon.setColorFilter(hasFocus ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
@@ -396,17 +407,15 @@ public final class ModernSettingsDialog {
         pcLp.bottomMargin = (int) (6 * density);
         leftCol.addView(profileCard, pcLp);
 
-        // Vertical divider between Left and Right
-        View verticalDivider = new View(activity);
-        verticalDivider.setBackgroundColor(TvUiTokens.BORDER);
-        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams((int) (1 * density), ViewGroup.LayoutParams.MATCH_PARENT);
-
         // --- RIGHT COLUMN: Content Area ---
         FrameLayout rightCol = new FrameLayout(activity);
         LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        rightLp.setMarginStart((int) (10 * density));
         rightCol.setLayoutParams(rightLp);
-        rightCol.setPadding((int) (14 * density), (int) (6 * density), (int) (8 * density), (int) (6 * density));
-        rightCol.setClipChildren(false);
+        rightCol.setPadding((int) (8 * density), (int) (6 * density), (int) (8 * density), (int) (6 * density));
+        rightCol.setBackground(settingsPanel(density));
+        // A scrolled page ends inside its panel.
+        rightCol.setClipChildren(true);
         rightCol.setClipToPadding(false);
 
         ScrollView rightScroll = new ScrollView(activity);
@@ -461,6 +470,8 @@ public final class ModernSettingsDialog {
         navItems.add(new NavItem(TAB_GENERAL, generalLabel, R.drawable.ic_settings, TvUiTokens.SURFACE_IDLE));
 
         Runnable[] renderRightPane = new Runnable[1];
+        int[] profilePage = new int[]{PROFILE_MAIN};
+        int[] lastRenderedPage = new int[]{PROFILE_MAIN};
         int[] lastRenderedTab = new int[]{activeTab[0]};
         boolean[] hasRenderedPane = new boolean[]{false};
 
@@ -501,6 +512,7 @@ public final class ModernSettingsDialog {
             if (hasFocus) {
                 activeSidebarView[0] = profileCard;
                 activeTab[0] = TAB_PROFILE;
+                profilePage[0] = PROFILE_MAIN;
                 updateSidebarSelection.run();
                 if (renderRightPane[0] != null) renderRightPane[0].run();
             }
@@ -617,132 +629,193 @@ public final class ModernSettingsDialog {
             }
         }
 
+        IntConsumer openProfilePage = page -> {
+            int from = profilePage[0];
+            profilePage[0] = page;
+            renderRightPane[0].run();
+            View target = page == PROFILE_MAIN ? rightContent.findViewWithTag(PROFILE_PAGE_ROWS[from])
+                    : findFirstFocusableAfter(rightContent, rightContent.getChildAt(0));
+            if (target != null) target.requestFocus();
+        };
+
         // --- RENDER RIGHT CONTENT PANE ---
         renderRightPane[0] = () -> {
-            if (hasRenderedPane[0]) {
+            int previousScroll = rightScroll.getScrollY();
+            if (hasRenderedPane[0] && lastRenderedPage[0] == PROFILE_MAIN) {
                 navigationPrefs.edit()
                         .putInt(rightScrollKey(lastRenderedTab[0]), rightScroll.getScrollY())
                         .apply();
             }
             int tab = NavigationState.normalizeSettingsTab(activeTab[0]);
             activeTab[0] = tab;
+            if (tab != TAB_PROFILE) profilePage[0] = PROFILE_MAIN;
+            int page = profilePage[0];
+            boolean samePage = lastRenderedTab[0] == tab && lastRenderedPage[0] == page;
             // Rebuilding the pane drops its views; the cursor goes back to the control it was on.
-            View focusedControl = lastRenderedTab[0] == tab ? rightContent.findFocus() : null;
+            View focusedControl = samePage ? rightContent.findFocus() : null;
             String focusedDescription = focusedControl == null || focusedControl.getContentDescription() == null
                     ? null : focusedControl.getContentDescription().toString();
             lastRenderedTab[0] = tab;
+            lastRenderedPage[0] = page;
             hasRenderedPane[0] = true;
             rightContent.removeAllViews();
             rightScroll.post(() -> rightScroll.scrollTo(0,
-                    Math.max(0, navigationPrefs.getInt(rightScrollKey(tab), 0))));
+                    page == PROFILE_MAIN ? Math.max(0, navigationPrefs.getInt(rightScrollKey(tab), 0))
+                            : samePage ? previousScroll : 0));
 
             if (tab == TAB_PROFILE) {
                 // === TAB 0: PROFILES & MULTI-USER MANAGEMENT ===
-                TextView tvTitle = new TextView(activity);
-                tvTitle.setText(activity.getString(R.string.settings_tab_profile));
-                tvTitle.setTextSize(TvUiTokens.SETTINGS_PAGE_TITLE_SP);
-                tvTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
-                tvTitle.setTypeface(outfit, Typeface.BOLD);
-                tvTitle.setPadding(0, 0, 0, (int) (10 * density));
-                rightContent.addView(tvTitle);
-
                 ProfileManager.UserProfile activeP = ProfileManager.getActiveProfile(activity);
-                ImageView[] activeProfileListAvatar = new ImageView[1];
+                boolean activeChildMode = ChildModeManager.isChildModeEnabled(activity, activeP.id);
+                List<ProfileManager.UserProfile> allProfiles = ProfileManager.getAllProfiles(activity);
+                Runnable avatarChanged = () -> {
+                    activity.updateTopBarUserIcon();
+                    updateSidebarSelection.run();
+                    if (renderRightPane[0] != null) renderRightPane[0].run();
+                };
+                Runnable back = () -> {
+                    SoundEffects.playSelect();
+                    openProfilePage.accept(PROFILE_MAIN);
+                };
 
-                // V06 identity/status summary; profile storage and avatar remain owned by ProfileManager.
-                boolean summaryChildMode = ChildModeManager.isChildModeEnabled(activity, activeP.id);
-                LinearLayout profileSummary = new LinearLayout(activity);
-                profileSummary.setOrientation(LinearLayout.HORIZONTAL);
-                profileSummary.setGravity(Gravity.CENTER_VERTICAL);
-                profileSummary.setPadding((int) (TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP * density), (int) (TvUiTokens.SETTINGS_ROW_PADDING_VERTICAL_DP * density),
-                        (int) (TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP * density), (int) (TvUiTokens.SETTINGS_ROW_PADDING_VERTICAL_DP * density));
-                GradientDrawable profileSummaryBg = new GradientDrawable();
-                profileSummaryBg.setColor(TvUiTokens.SURFACE_SELECTED);
-                profileSummaryBg.setCornerRadius(TvUiTokens.CARD_RADIUS_DP * density);
-                profileSummaryBg.setStroke(Math.max(1, (int) density), TvUiTokens.BORDER);
-                profileSummary.setBackground(profileSummaryBg);
-                ImageView summaryAvatar = new ImageView(activity);
-                summaryAvatar.setImageDrawable(ProfileManager.getAvatarDrawable(activity, activeP,
-                        Math.round(52 * density), summaryChildMode));
-                LinearLayout.LayoutParams summaryAvatarLp = new LinearLayout.LayoutParams(
-                        (int) (52 * density), (int) (52 * density));
-                summaryAvatarLp.setMarginEnd((int) (14 * density));
-                profileSummary.addView(summaryAvatar, summaryAvatarLp);
-                LinearLayout summaryText = new LinearLayout(activity);
-                summaryText.setOrientation(LinearLayout.VERTICAL);
-                TextView summaryName = new TextView(activity);
-                summaryName.setText(activeP.name);
-                summaryName.setTextSize(TvUiTokens.SETTINGS_BRAND_SP);
-                summaryName.setTextColor(TvUiTokens.TEXT_PRIMARY);
-                summaryName.setTypeface(outfit, Typeface.BOLD);
-                summaryText.addView(summaryName);
-                TextView summaryState = new TextView(activity);
-                summaryState.setText(activity.getString(R.string.active_label)
-                        + (summaryChildMode ? activity.getString(R.string.child_mode_suffix) : ""));
-                summaryState.setTextSize(TvUiTokens.SETTINGS_ROW_SUMMARY_SP);
-                summaryState.setTextColor(summaryChildMode ? TvUiTokens.WARNING : TvUiTokens.SUCCESS);
-                summaryText.addView(summaryState);
-                profileSummary.addView(summaryText, new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                LinearLayout.LayoutParams profileSummaryLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                profileSummaryLp.bottomMargin = (int) (2 * density);
-                rightContent.addView(profileSummary, 1, profileSummaryLp);
+                if (page == PROFILE_AVATAR) {
+                    rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_wallpaper,
+                            activity.getString(R.string.profile_avatars_title),
+                            activity.getString(R.string.active_profile_avatar_header, activeP.name), back));
 
-                // Section 1: Active Profile Avatars
-                TextView tvAvatars = sectionLabel(activity, outfit,
-                        activity.getString(R.string.active_profile_avatar_header, activeP.name));
-                rightContent.addView(tvAvatars);
+                    LinearLayout avatarRow = new LinearLayout(activity);
+                    avatarRow.setOrientation(LinearLayout.HORIZONTAL);
+                    avatarRow.setGravity(Gravity.CENTER_VERTICAL);
+                    avatarRow.setPadding(0, (int) (4 * density), 0, (int) (14 * density));
+                    avatarRow.setClipChildren(false);
+                    avatarRow.setClipToPadding(false);
+                    for (int i = 0; i < 7; i++) {
+                        final int idx = i;
+                        FrameLayout frame = new FrameLayout(activity);
+                        frame.setFocusable(true);
+                        frame.setClickable(true);
+                        frame.setContentDescription(ProfileManager.AVATAR_NAMES[idx]);
+                        frame.setTag("profile.avatar.builtin." + idx);
 
-                // Horizontal Row of 7 Animal Avatars
-                LinearLayout avatarRow = new LinearLayout(activity);
-                avatarRow.setOrientation(LinearLayout.HORIZONTAL);
-                avatarRow.setGravity(Gravity.CENTER_VERTICAL);
-                avatarRow.setPadding(0, (int) (2 * density), 0, (int) (10 * density));
-                avatarRow.setClipChildren(false);
-                avatarRow.setClipToPadding(false);
+                        int frameDim = (int) (56 * density);
+                        LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(frameDim, frameDim);
+                        fLp.setMarginEnd((int) (12 * density));
+                        frame.setLayoutParams(fLp);
 
-                FrameLayout[] avatarFrames = new FrameLayout[7];
-                View[] avatarRings = new View[7];
+                        // Outer White Ring for Selected Avatar
+                        View ring = new View(activity);
+                        GradientDrawable ringBg = new GradientDrawable();
+                        ringBg.setShape(GradientDrawable.OVAL);
+                        ringBg.setColor(Color.TRANSPARENT);
+                        ringBg.setStroke((int) (3f * density), TvUiTokens.NAV_SELECTION_BORDER);
+                        ring.setBackground(ringBg);
+                        ring.setVisibility(ProfileManager.isBuiltInAvatarSelected(activeP, idx) ? View.VISIBLE : View.GONE);
+                        frame.addView(ring, new FrameLayout.LayoutParams(frameDim, frameDim));
+                        // Inner Avatar Circle ImageView
+                        ImageView img = new ImageView(activity);
+                        img.setImageResource(ProfileManager.getAvatarResId(idx));
+                        int innerDim = (int) (46 * density);
+                        FrameLayout.LayoutParams imgLp = new FrameLayout.LayoutParams(innerDim, innerDim, Gravity.CENTER);
+                        frame.addView(img, imgLp);
+                        // Draw above the avatar image so the focus ring cannot be clipped by it.
+                        TvFocusIndicator.attachAvatarFocusRing(frame, frameDim, density);
 
-                int activeAvatar = activeP.avatarIndex;
+                        if (idx == 0) {
+                            frame.setOnKeyListener((v, keyCode, event) -> {
+                                if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                                    if (sDpadLeftTarget != null) {
+                                        sDpadLeftTarget.run();
+                                        return true;
+                                    }
+                                }
+                                return false;
+                            });
+                        }
 
-                for (int i = 0; i < 7; i++) {
-                    final int idx = i;
-                    FrameLayout frame = new FrameLayout(activity);
-                    frame.setFocusable(true);
-                    frame.setClickable(true);
-                    frame.setContentDescription(ProfileManager.AVATAR_NAMES[idx]);
-                    frame.setTag("profile.avatar.builtin." + idx);
+                        frame.setOnClickListener(v -> {
+                            SoundEffects.playSelect();
+                            // Commit the built-in index and custom-photo reset as one profile transaction.
+                            if (!ProfileManager.selectBuiltInAvatar(activity, activeP.id, idx)) {
+                                TvFeedback.show(activity, R.string.avatar_delete_failed, Toast.LENGTH_LONG);
+                                return;
+                            }
+                            avatarChanged.run();
+                            TvFeedback.show(activity, activity.getString(R.string.avatar_selected_toast, ProfileManager.AVATAR_NAMES[idx]), Toast.LENGTH_SHORT);
+                        });
 
-                    int frameDim = (int) (56 * density);
-                    LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(frameDim, frameDim);
-                    fLp.setMarginEnd((int) (12 * density));
-                    frame.setLayoutParams(fLp);
+                        avatarRow.addView(frame);
+                    }
+                    rightContent.addView(avatarRow);
 
-                    // Outer White Ring for Selected Avatar
-                    View ring = new View(activity);
-                    GradientDrawable ringBg = new GradientDrawable();
-                    ringBg.setShape(GradientDrawable.OVAL);
-                    ringBg.setColor(Color.TRANSPARENT);
-                    ringBg.setStroke((int) (3f * density), TvUiTokens.NAV_SELECTION_BORDER);
-                    ring.setBackground(ringBg);
-                    ring.setVisibility(ProfileManager.isBuiltInAvatarSelected(activeP, idx) ? View.VISIBLE : View.GONE);
-                    frame.addView(ring, new FrameLayout.LayoutParams(frameDim, frameDim));
-                    // Inner Avatar Circle ImageView
-                    ImageView img = new ImageView(activity);
-                    img.setImageResource(ProfileManager.getAvatarResId(idx));
-                    int innerDim = (int) (46 * density);
-                    FrameLayout.LayoutParams imgLp = new FrameLayout.LayoutParams(innerDim, innerDim, Gravity.CENTER);
-                    frame.addView(img, imgLp);
-                    // Draw above the avatar image so the focus ring cannot be clipped by it.
-                    TvFocusIndicator.attachAvatarFocusRing(frame, frameDim, density);
+                    rightContent.addView(buildCardRow(activity, density, outfit, "profile.avatar.upload",
+                            activity.getString(R.string.avatar_upload_qr_action),
+                            activity.getString(R.string.avatar_upload_qr_summary), null,
+                            () -> activity.showAvatarUploadQrDialog(activeP.id, avatarChanged)));
+                    rightContent.addView(buildCardRow(activity, density, outfit, "profile.avatar.default",
+                            activity.getString(R.string.avatar_use_default_action),
+                            activity.getString(R.string.avatar_use_default_summary), null, () -> {
+                        if (!ProfileManager.clearCustomAvatar(activity, activeP.id)) {
+                            TvFeedback.show(activity, R.string.avatar_delete_failed, Toast.LENGTH_LONG);
+                            return;
+                        }
+                        avatarChanged.run();
+                        TvFeedback.show(activity, R.string.avatar_default_restored, Toast.LENGTH_SHORT);
+                    }));
+                } else if (page == PROFILE_LIST) {
+                    rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_people,
+                            activity.getString(R.string.profile_list_title),
+                            activity.getString(R.string.profile_list_summary), back));
 
-                    avatarFrames[idx] = frame;
-                    avatarRings[idx] = ring;
+                    for (ProfileManager.UserProfile p : allProfiles) {
+                        boolean isCur = p.id.equals(activeP.id);
 
-                    if (idx == 0) {
-                        frame.setOnKeyListener((v, keyCode, event) -> {
+                        LinearLayout pRow = new LinearLayout(activity);
+                        pRow.setOrientation(LinearLayout.HORIZONTAL);
+                        pRow.setGravity(Gravity.CENTER_VERTICAL);
+                        pRow.setPadding((int) (TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP * density), (int) (8 * density), (int) (TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP * density), (int) (8 * density));
+                        pRow.setMinimumHeight((int) (TvUiTokens.MIN_DPAD_TARGET_DP * density));
+                        pRow.setFocusable(true);
+                        pRow.setClickable(true);
+                        pRow.setContentDescription(p.name);
+                        pRow.setTag("profile.profile." + p.id);
+
+                        boolean profileChildMode = ChildModeManager.isChildModeEnabled(activity, p.id);
+                        ImageView ivP = new ImageView(activity);
+                        ivP.setImageDrawable(ProfileManager.getAvatarDrawable(activity, p,
+                                Math.round(32 * density), profileChildMode));
+                        LinearLayout.LayoutParams ivpLp2 = new LinearLayout.LayoutParams((int) (32 * density), (int) (32 * density));
+                        ivpLp2.setMarginEnd((int) (12 * density));
+                        pRow.addView(ivP, ivpLp2);
+
+                        TextView tvPName = new TextView(activity);
+                        tvPName.setText(p.name + (profileChildMode ? activity.getString(R.string.child_mode_suffix) : ""));
+                        tvPName.setTextSize(TvUiTokens.SETTINGS_ROW_TITLE_SP);
+                        tvPName.setTextColor(TvUiTokens.TEXT_PRIMARY);
+                        tvPName.setTypeface(outfit, isCur ? Typeface.BOLD : Typeface.NORMAL);
+                        pRow.addView(tvPName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                        if (isCur) {
+                            TextView tvTag = new TextView(activity);
+                            tvTag.setText(R.string.active_label);
+                            tvTag.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
+                            tvTag.setTextColor(TvUiTokens.ACCENT_SECTION);
+                            tvTag.setTypeface(outfit, Typeface.BOLD);
+                            pRow.addView(tvTag);
+                        } else if (allProfiles.size() > 1) {
+                            TextView tvDel = new TextView(activity);
+                            tvDel.setText(R.string.profile_row_options);
+                            tvDel.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
+                            tvDel.setTextColor(TvUiTokens.TEXT_SECONDARY);
+                            tvDel.setTypeface(outfit, Typeface.NORMAL);
+                            pRow.addView(tvDel);
+                        }
+
+                        pRow.setSelected(isCur);
+                        pRow.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
+                                density, TvUiTokens.CARD_RADIUS_DP, TvUiTokens.SURFACE_IDLE, TvUiTokens.SURFACE_SELECTED,
+                                TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER,
+                                TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.SETTINGS_CURSOR));
+                        pRow.setOnKeyListener((v, keyCode, event) -> {
                             if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                                 if (sDpadLeftTarget != null) {
                                     sDpadLeftTarget.run();
@@ -751,284 +824,166 @@ public final class ModernSettingsDialog {
                             }
                             return false;
                         });
-                    }
 
-                    frame.setOnClickListener(v -> {
-                        SoundEffects.playSelect();
-                        // Commit the built-in index and custom-photo reset as one profile transaction.
-                        if (!ProfileManager.selectBuiltInAvatar(activity, activeP.id, idx)) {
-                            TvFeedback.show(activity, R.string.avatar_delete_failed, Toast.LENGTH_LONG);
-                            return;
-                        }
-                        ProfileManager.UserProfile refreshedProfile = ProfileManager.getActiveProfile(activity);
-                        for (int k = 0; k < 7; k++) {
-                            if (avatarRings[k] != null) {
-                                avatarRings[k].setVisibility(ProfileManager.isBuiltInAvatarSelected(refreshedProfile, k)
-                                        ? View.VISIBLE : View.GONE);
-                            }
-                        }
-                        boolean refreshedChildMode = ChildModeManager.isChildModeEnabled(activity, refreshedProfile.id);
-                        summaryAvatar.setImageDrawable(ProfileManager.getAvatarDrawable(activity, refreshedProfile,
-                                Math.round(52 * density), refreshedChildMode));
-                        profileAvatarView.setImageDrawable(ProfileManager.getAvatarDrawable(activity, refreshedProfile,
-                                Math.round(38 * density), refreshedChildMode));
-                        if (activeProfileListAvatar[0] != null) {
-                            activeProfileListAvatar[0].setImageDrawable(ProfileManager.getAvatarDrawable(activity, refreshedProfile,
-                                    Math.round(32 * density), refreshedChildMode));
-                        }
-                        activity.updateTopBarUserIcon();
-                        TvFeedback.show(activity, activity.getString(R.string.avatar_selected_toast, ProfileManager.AVATAR_NAMES[idx]), Toast.LENGTH_SHORT);
-                    });
-
-                    avatarRow.addView(frame);
-                }
-                rightContent.addView(avatarRow);
-
-                // Personal photo avatar actions use the same profile-scoped storage as built-in avatar selection.
-                LinearLayout avatarPhotoActions = new LinearLayout(activity);
-                avatarPhotoActions.setOrientation(LinearLayout.VERTICAL);
-                
-                LinearLayout uploadAvatarButton = buildCardRow(activity, density, outfit, "profile.avatar.upload",
-                        activity.getString(R.string.avatar_upload_qr_action),
-                        activity.getString(R.string.avatar_upload_qr_summary), null,
-                        () -> activity.showAvatarUploadQrDialog(activeP.id, () -> {
-                    ProfileManager.UserProfile updated = ProfileManager.getActiveProfile(activity);
-                    boolean updatedChildMode = ChildModeManager.isChildModeEnabled(activity, updated.id);
-                    summaryAvatar.setImageDrawable(ProfileManager.getAvatarDrawable(activity, updated,
-                            Math.round(52 * density), updatedChildMode));
-                    profileAvatarView.setImageDrawable(ProfileManager.getAvatarDrawable(activity, updated,
-                            Math.round(38 * density), updatedChildMode));
-                    if (activeProfileListAvatar[0] != null) {
-                        activeProfileListAvatar[0].setImageDrawable(ProfileManager.getAvatarDrawable(activity, updated,
-                                Math.round(32 * density), updatedChildMode));
-                    }
-                    for (int k = 0; k < 7; k++) {
-                        if (avatarRings[k] != null) {
-                            avatarRings[k].setVisibility(ProfileManager.isBuiltInAvatarSelected(updated, k)
-                                    ? View.VISIBLE : View.GONE);
-                        }
-                    }
-                }));
-                avatarPhotoActions.addView(uploadAvatarButton);
-
-                LinearLayout defaultAvatarButton = buildCardRow(activity, density, outfit, "profile.avatar.default",
-                        activity.getString(R.string.avatar_use_default_action),
-                        activity.getString(R.string.avatar_use_default_summary), null, () -> {
-                    if (!ProfileManager.clearCustomAvatar(activity, activeP.id)) {
-                        TvFeedback.show(activity, R.string.avatar_delete_failed, Toast.LENGTH_LONG);
-                        return;
-                    }
-                    ProfileManager.UserProfile restored = ProfileManager.getActiveProfile(activity);
-                    boolean restoredChildMode = ChildModeManager.isChildModeEnabled(activity, restored.id);
-                    summaryAvatar.setImageDrawable(ProfileManager.getAvatarDrawable(activity, restored,
-                            Math.round(52 * density), restoredChildMode));
-                    profileAvatarView.setImageDrawable(ProfileManager.getAvatarDrawable(activity, restored,
-                            Math.round(38 * density), restoredChildMode));
-                    if (activeProfileListAvatar[0] != null) {
-                        activeProfileListAvatar[0].setImageDrawable(ProfileManager.getAvatarDrawable(activity, restored,
-                                Math.round(32 * density), restoredChildMode));
-                    }
-                    for (int k = 0; k < 7; k++) {
-                        if (avatarRings[k] != null) {
-                            avatarRings[k].setVisibility(ProfileManager.isBuiltInAvatarSelected(restored, k)
-                                    ? View.VISIBLE : View.GONE);
-                        }
-                    }
-                    activity.updateTopBarUserIcon();
-                    TvFeedback.show(activity, R.string.avatar_default_restored, Toast.LENGTH_SHORT);
-                });
-                avatarPhotoActions.addView(defaultAvatarButton);
-                rightContent.addView(avatarPhotoActions);
-
-                rightContent.addView(buildCardRow(activity, density, outfit, "profile.rename",
-                        activity.getString(R.string.profile_rename_title),
-                        activity.getString(R.string.profile_rename_summary), () -> activeP.name, () -> {
-                    SoundEffects.playSelect();
-                    showEditNameDialog(activity, density, outfit, newName -> {
-                        if (!ProfileManager.setProfileName(activity, newName)) {
-                            TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
-                            return;
-                        }
-                        activity.updateTopBarUserIcon();
-                        updateSidebarSelection.run();
-                        if (renderRightPane[0] != null) renderRightPane[0].run();
-                    });
-                }));
-
-                // Section 2: Manage All Users (Add & Delete User)
-                List<ProfileManager.UserProfile> allProfiles = ProfileManager.getAllProfiles(activity);
-                addSectionHeader(rightContent, outfit, activity.getString(R.string.profile_list_header, allProfiles.size()));
-
-                for (ProfileManager.UserProfile p : allProfiles) {
-                    boolean isCur = p.id.equals(activeP.id);
-
-                    LinearLayout pRow = new LinearLayout(activity);
-                    pRow.setOrientation(LinearLayout.HORIZONTAL);
-                    pRow.setGravity(Gravity.CENTER_VERTICAL);
-                    pRow.setPadding((int) (TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP * density), (int) (8 * density), (int) (TvUiTokens.SETTINGS_ROW_PADDING_HORIZONTAL_DP * density), (int) (8 * density));
-                    pRow.setMinimumHeight((int) (TvUiTokens.MIN_DPAD_TARGET_DP * density));
-                    pRow.setFocusable(true);
-                    pRow.setClickable(true);
-                    pRow.setContentDescription(p.name);
-                    pRow.setTag("profile.profile." + p.id);
-
-                    boolean profileChildMode = ChildModeManager.isChildModeEnabled(activity, p.id);
-                    ImageView ivP = new ImageView(activity);
-                    ivP.setImageDrawable(ProfileManager.getAvatarDrawable(activity, p,
-                            Math.round(32 * density), profileChildMode));
-                    if (isCur) activeProfileListAvatar[0] = ivP;
-                    LinearLayout.LayoutParams ivpLp2 = new LinearLayout.LayoutParams((int) (32 * density), (int) (32 * density));
-                    ivpLp2.setMarginEnd((int) (12 * density));
-                    pRow.addView(ivP, ivpLp2);
-
-                    TextView tvPName = new TextView(activity);
-                    tvPName.setText(p.name + (profileChildMode ? activity.getString(R.string.child_mode_suffix) : ""));
-                    tvPName.setTextSize(TvUiTokens.SETTINGS_ROW_TITLE_SP);
-                    tvPName.setTextColor(TvUiTokens.TEXT_PRIMARY);
-                    tvPName.setTypeface(outfit, isCur ? Typeface.BOLD : Typeface.NORMAL);
-                    pRow.addView(tvPName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                    if (isCur) {
-                        TextView tvTag = new TextView(activity);
-                        tvTag.setText(R.string.active_label);
-                        tvTag.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
-                        tvTag.setTextColor(TvUiTokens.ACCENT_SECTION);
-                        tvTag.setTypeface(outfit, Typeface.BOLD);
-                        pRow.addView(tvTag);
-                    } else if (allProfiles.size() > 1) {
-                        TextView tvDel = new TextView(activity);
-                        tvDel.setText(R.string.profile_row_options);
-                        tvDel.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
-                        tvDel.setTextColor(TvUiTokens.TEXT_SECONDARY);
-                        tvDel.setTypeface(outfit, Typeface.NORMAL);
-                        pRow.addView(tvDel);
-                    }
-
-                    pRow.setSelected(isCur);
-                    pRow.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
-                            density, TvUiTokens.CARD_RADIUS_DP, TvUiTokens.SURFACE_IDLE, TvUiTokens.SURFACE_SELECTED,
-                            TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER,
-                            TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.FOCUS_BORDER));
-                    pRow.setOnKeyListener((v, keyCode, event) -> {
-                        if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                            if (sDpadLeftTarget != null) {
-                                sDpadLeftTarget.run();
-                                return true;
-                            }
-                        }
-                        return false;
-                    });
-
-                    pRow.setOnClickListener(v -> {
-                        SoundEffects.playSelect();
-                        if (isCur) {
-                            TvFeedback.show(activity, activity.getString(R.string.profile_already_active, p.name), Toast.LENGTH_SHORT);
-                        } else {
-                            // Show options: Switch or Delete
-                            AlertDialog.Builder ob = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog);
-                            ob.setTitle(activity.getString(R.string.profile_user_title, p.name));
-                            String[] opts = allProfiles.size() > 1 ? new String[]{activity.getString(R.string.switch_profile_action), activity.getString(R.string.delete_user_action)} : new String[]{activity.getString(R.string.switch_profile_action)};
-                            ob.setItems(opts, (d, which) -> {
-                                if (which == 0) {
-                                    UserSwitchDialog.requestProfileSwitch(activity, p, null, () -> {
-                                        d.dismiss();
-                                        updateSidebarSelection.run();
-                                        if (renderRightPane[0] != null) renderRightPane[0].run();
-                                    });
-                                } else if (which == 1) {
-                                    UserSwitchDialog.requestDeleteProfile(activity, p.id, p.name, () -> {
-                                        d.dismiss();
-                                        updateSidebarSelection.run();
-                                        if (renderRightPane[0] != null) renderRightPane[0].run();
-                                    });
-                                }
-                            });
-                            AlertDialog optionsDialog = ob.create();
-                            optionsDialog.show();
-                            TvDialogStyle.apply(optionsDialog, activity, 480, 0);
-                        }
-                    });
-
-                    LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    prLp.bottomMargin = (int) (TvUiTokens.SETTINGS_ROW_GAP_DP * density);
-                    rightContent.addView(pRow, prLp);
-                }
-
-                // Add User Button
-                LinearLayout addUserBtn = buildCardRow(activity, density, outfit, "profile.add", activity.getString(R.string.add_profile_card_title), activity.getString(R.string.add_profile_card_summary), null, () -> {
-                    SoundEffects.playSelect();
-                    UserSwitchDialog.showAddProfileDialog(activity, density, outfit, () -> {
-                        updateSidebarSelection.run();
-                        if (renderRightPane[0] != null) renderRightPane[0].run();
-                    });
-                });
-                rightContent.addView(addUserBtn);
-
-                // Child Mode belongs with user/profile management, not as a separate navigation destination.
-                // === PARENTAL CONTROLS: GROUPED UNDER PROFILE ===
-                addSectionHeader(rightContent, outfit, activity.getString(R.string.parent_controls_section));
-
-                boolean isChildOn = ChildModeManager.isChildModeEnabled(activity);
-                Set<String> lockedSet = ChildModeManager.getLockedApps(activity);
-                Set<String> hiddenSet = ChildModeManager.getHiddenApps(activity);
-
-                rightContent.addView(buildSwitchRow(activity, density, outfit, "profile.child-mode",
-                        activity.getString(R.string.child_mode_switch_title),
-                        activity.getString(R.string.child_mode_switch_description),
-                        isChildOn, isChecked -> {
-                            ChildModeManager.promptPin(activity, activity.getString(R.string.child_mode_pin_confirm_title), activity.getString(R.string.child_mode_pin_confirm_message), new ChildModeManager.PinCallback() {
-                                @Override
-                                public void onSuccess() {
-                                    // Everyone knows the default; a lock that opens with it protects nothing.
-                                    if (isChecked && ChildModeManager.isDefaultPin(activity)) {
-                                        showNewPinDialog(activity, density, R.string.new_pin_required_message,
-                                                this::apply, this::onCancelled);
-                                    } else {
-                                        apply();
+                        pRow.setOnClickListener(v -> {
+                            SoundEffects.playSelect();
+                            if (isCur) {
+                                TvFeedback.show(activity, activity.getString(R.string.profile_already_active, p.name), Toast.LENGTH_SHORT);
+                            } else {
+                                // Show options: Switch or Delete
+                                AlertDialog.Builder ob = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog);
+                                ob.setTitle(activity.getString(R.string.profile_user_title, p.name));
+                                String[] opts = allProfiles.size() > 1 ? new String[]{activity.getString(R.string.switch_profile_action), activity.getString(R.string.delete_user_action)} : new String[]{activity.getString(R.string.switch_profile_action)};
+                                ob.setItems(opts, (d, which) -> {
+                                    if (which == 0) {
+                                        UserSwitchDialog.requestProfileSwitch(activity, p, null, () -> {
+                                            d.dismiss();
+                                            updateSidebarSelection.run();
+                                            if (renderRightPane[0] != null) renderRightPane[0].run();
+                                        });
+                                    } else if (which == 1) {
+                                        UserSwitchDialog.requestDeleteProfile(activity, p.id, p.name, () -> {
+                                            d.dismiss();
+                                            updateSidebarSelection.run();
+                                            if (renderRightPane[0] != null) renderRightPane[0].run();
+                                        });
                                     }
-                                }
+                                });
+                                AlertDialog optionsDialog = ob.create();
+                                optionsDialog.show();
+                                TvDialogStyle.apply(optionsDialog, activity, 480, 0);
+                            }
+                        });
 
-                                private void apply() {
-                                    if (!ChildModeManager.setChildModeEnabled(activity, isChecked)) {
-                                        TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
-                                        if (renderRightPane[0] != null) renderRightPane[0].run();
-                                        return;
+                        LinearLayout.LayoutParams prLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        prLp.bottomMargin = (int) (TvUiTokens.SETTINGS_ROW_GAP_DP * density);
+                        rightContent.addView(pRow, prLp);
+                    }
+
+                    // Add User Button
+                    LinearLayout addUserBtn = buildCardRow(activity, density, outfit, "profile.add", activity.getString(R.string.add_profile_card_title), activity.getString(R.string.add_profile_card_summary), null, () -> {
+                        SoundEffects.playSelect();
+                        UserSwitchDialog.showAddProfileDialog(activity, density, outfit, () -> {
+                            updateSidebarSelection.run();
+                            if (renderRightPane[0] != null) renderRightPane[0].run();
+                        });
+                    });
+                    rightContent.addView(addUserBtn);
+
+                } else if (page == PROFILE_PARENTAL) {
+                    rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_shield_child,
+                            activity.getString(R.string.parent_controls_section),
+                            activity.getString(R.string.profile_user_title, activeP.name), back));
+
+                    boolean isChildOn = ChildModeManager.isChildModeEnabled(activity);
+                    Set<String> lockedSet = ChildModeManager.getLockedApps(activity);
+                    Set<String> hiddenSet = ChildModeManager.getHiddenApps(activity);
+
+                    rightContent.addView(buildSwitchRow(activity, density, outfit, "profile.child-mode",
+                            activity.getString(R.string.child_mode_switch_title),
+                            activity.getString(R.string.child_mode_switch_description),
+                            isChildOn, isChecked -> {
+                                ChildModeManager.promptPin(activity, activity.getString(R.string.child_mode_pin_confirm_title), activity.getString(R.string.child_mode_pin_confirm_message), new ChildModeManager.PinCallback() {
+                                    @Override
+                                    public void onSuccess() {
+                                        // Everyone knows the default; a lock that opens with it protects nothing.
+                                        if (isChecked && ChildModeManager.isDefaultPin(activity)) {
+                                            showNewPinDialog(activity, density, R.string.new_pin_required_message,
+                                                    this::apply, this::onCancelled);
+                                        } else {
+                                            apply();
+                                        }
                                     }
-                                    activity.reloadTiles();
-                                    activity.updateTopBarUserIcon();
-                                    updateSidebarSelection.run();
-                                    TvFeedback.show(activity, isChecked ? R.string.child_mode_enabled : R.string.child_mode_disabled, Toast.LENGTH_SHORT);
-                                    if (renderRightPane[0] != null) renderRightPane[0].run();
-                                }
 
-                                @Override
-                                public void onCancelled() {
-                                    if (renderRightPane[0] != null) renderRightPane[0].run();
-                                }
-                            });
-                        }));
+                                    private void apply() {
+                                        if (!ChildModeManager.setChildModeEnabled(activity, isChecked)) {
+                                            TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
+                                            if (renderRightPane[0] != null) renderRightPane[0].run();
+                                            return;
+                                        }
+                                        activity.reloadTiles();
+                                        activity.updateTopBarUserIcon();
+                                        updateSidebarSelection.run();
+                                        TvFeedback.show(activity, isChecked ? R.string.child_mode_enabled : R.string.child_mode_disabled, Toast.LENGTH_SHORT);
+                                        if (renderRightPane[0] != null) renderRightPane[0].run();
+                                    }
 
-                rightContent.addView(buildCardRow(activity, density, outfit, "profile.lock-apps",
-                        activity.getString(R.string.lock_apps_row_title),
-                        activity.getString(R.string.lock_apps_row_summary),
-                        () -> activity.getString(R.string.app_count_value, lockedSet.size()),
-                        () -> showAppLockPicker(activity, density, outfit, false, () -> {
+                                    @Override
+                                    public void onCancelled() {
+                                        if (renderRightPane[0] != null) renderRightPane[0].run();
+                                    }
+                                });
+                            }));
+
+                    rightContent.addView(buildCardRow(activity, density, outfit, "profile.lock-apps",
+                            activity.getString(R.string.lock_apps_row_title),
+                            activity.getString(R.string.lock_apps_row_summary),
+                            () -> activity.getString(R.string.app_count_value, lockedSet.size()),
+                            () -> showAppLockPicker(activity, density, outfit, false, () -> {
+                                if (renderRightPane[0] != null) renderRightPane[0].run();
+                            })));
+
+                    rightContent.addView(buildCardRow(activity, density, outfit, "profile.hide-apps",
+                            activity.getString(R.string.hide_apps_row_title),
+                            activity.getString(R.string.hide_apps_row_summary),
+                            () -> activity.getString(R.string.app_count_value, hiddenSet.size()),
+                            () -> showAppLockPicker(activity, density, outfit, true, () -> {
+                                if (renderRightPane[0] != null) renderRightPane[0].run();
+                            })));
+
+                    rightContent.addView(buildCardRow(activity, density, outfit, "profile.pin",
+                            activity.getString(R.string.change_pin_title),
+                            activity.getString(R.string.change_pin_summary),
+                            () -> ChildModeManager.isDefaultPin(activity) ? activity.getString(R.string.default_pin_label) : "••••",
+                            () -> showChangePinDialog(activity, density, outfit)));
+                } else {
+                    rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_person,
+                            activity.getString(R.string.settings_tab_profile),
+                            activity.getString(R.string.profile_page_summary), null));
+
+                    // Who is active on the left, what can be changed on the right. No scrolling.
+                    LinearLayout front = new LinearLayout(activity);
+                    front.setOrientation(LinearLayout.HORIZONTAL);
+                    front.setClipChildren(false);
+                    LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(
+                            (int) (176 * density), ViewGroup.LayoutParams.MATCH_PARENT);
+                    heroLp.setMarginEnd((int) (12 * density));
+                    heroLp.bottomMargin = (int) (TvUiTokens.SETTINGS_ROW_GAP_DP * density);
+                    front.addView(profileHero(activity, density, outfit, activeP, activeChildMode), heroLp);
+
+                    LinearLayout frontRows = new LinearLayout(activity);
+                    frontRows.setOrientation(LinearLayout.VERTICAL);
+                    frontRows.setClipChildren(false);
+                    front.addView(frontRows, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+                    frontRows.addView(frontRow(activity, density, outfit, PROFILE_PAGE_ROWS[PROFILE_AVATAR],
+                            R.drawable.ic_wallpaper, activity.getString(R.string.profile_avatars_title),
+                            avatarSamples(activity, density, activeP, activeChildMode),
+                            () -> openProfilePage.accept(PROFILE_AVATAR)));
+                    frontRows.addView(frontRow(activity, density, outfit, "profile.rename",
+                            R.drawable.ic_pencil, activity.getString(R.string.profile_rename_title),
+                            valueLabel(activity, outfit, () -> activeP.name), () -> {
+                        SoundEffects.playSelect();
+                        showEditNameDialog(activity, density, outfit, newName -> {
+                            if (!ProfileManager.setProfileName(activity, newName)) {
+                                TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
+                                return;
+                            }
+                            activity.updateTopBarUserIcon();
+                            updateSidebarSelection.run();
                             if (renderRightPane[0] != null) renderRightPane[0].run();
-                        })));
-
-                rightContent.addView(buildCardRow(activity, density, outfit, "profile.hide-apps",
-                        activity.getString(R.string.hide_apps_row_title),
-                        activity.getString(R.string.hide_apps_row_summary),
-                        () -> activity.getString(R.string.app_count_value, hiddenSet.size()),
-                        () -> showAppLockPicker(activity, density, outfit, true, () -> {
-                            if (renderRightPane[0] != null) renderRightPane[0].run();
-                        })));
-
-                rightContent.addView(buildCardRow(activity, density, outfit, "profile.pin",
-                        activity.getString(R.string.change_pin_title),
-                        activity.getString(R.string.change_pin_summary),
-                        () -> ChildModeManager.isDefaultPin(activity) ? activity.getString(R.string.default_pin_label) : "••••",
-                        () -> showChangePinDialog(activity, density, outfit)));
+                        });
+                    }));
+                    frontRows.addView(frontRow(activity, density, outfit, PROFILE_PAGE_ROWS[PROFILE_LIST],
+                            R.drawable.ic_people, activity.getString(R.string.profile_list_title),
+                            valueLabel(activity, outfit, () -> activity.getString(R.string.profile_count_value, allProfiles.size())),
+                            () -> openProfilePage.accept(PROFILE_LIST)));
+                    frontRows.addView(frontRow(activity, density, outfit, PROFILE_PAGE_ROWS[PROFILE_PARENTAL],
+                            R.drawable.ic_shield_child, activity.getString(R.string.parent_controls_section),
+                            valueLabel(activity, outfit, () -> serviceState(activity, activeChildMode)),
+                            () -> openProfilePage.accept(PROFILE_PARENTAL)));
+                    rightContent.addView(front);
+                }
 
             } else if (tab == TAB_HOME_SCREEN) {
                 // === TAB 1: HOME SCREEN ===
@@ -1171,7 +1126,7 @@ public final class ModernSettingsDialog {
                     tabView.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
                             density, TvUiTokens.NAV_ROW_RADIUS_DP, TvUiTokens.SURFACE_IDLE, TvUiTokens.SURFACE_SELECTED,
                             TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER,
-                            TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.FOCUS_BORDER));
+                            TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.SETTINGS_CURSOR));
                     tabView.setTextColor(standbySubtab[0] == i
                             ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
                     LinearLayout.LayoutParams tabLp = new LinearLayout.LayoutParams(
@@ -1436,8 +1391,12 @@ public final class ModernSettingsDialog {
             if (focusedDescription != null) {
                 View same = findControlByDescription(rightContent, focusedDescription);
                 if (same != null && same.isFocusable()) same.requestFocus();
-                else if (activeSidebarView[0] != null) activeSidebarView[0].requestFocus();
+                else if (page != PROFILE_MAIN) {
+                    View first = findFirstFocusableAfter(rightContent, rightContent.getChildAt(0));
+                    if (first != null) first.requestFocus();
+                } else if (activeSidebarView[0] != null) activeSidebarView[0].requestFocus();
             }
+            applyPopupTextShadow(rightContent, density);
         };
 
         searchBox.setOnClickListener(v -> {
@@ -1487,7 +1446,8 @@ public final class ModernSettingsDialog {
                                 .setItems(choices, (resultDialog, index) -> {
                                     SearchEntry selected = matches.get(index);
                                     activeTab[0] = selected.tabId;
-                                    if (selected.standbySubtab >= 0) standbySubtab[0] = selected.standbySubtab;
+                                    if (selected.tabId == TAB_STANDBY) standbySubtab[0] = selected.page;
+                                    profilePage[0] = selected.tabId == TAB_PROFILE ? selected.page : PROFILE_MAIN;
                                     if (selected.tabId == TAB_PROFILE) {
                                         activeSidebarView[0] = profileCard;
                                     } else {
@@ -1575,7 +1535,6 @@ public final class ModernSettingsDialog {
         body.setClipChildren(true);
         body.setClipToPadding(false);
         body.addView(leftCol, leftLp);
-        body.addView(verticalDivider, divLp);
         body.addView(rightCol, rightLp);
         root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (54 * density)));
@@ -1587,6 +1546,14 @@ public final class ModernSettingsDialog {
         builder.setView(root);
         AlertDialog dialog = builder.create();
         dialogHolder[0] = dialog;
+        dialog.setOnKeyListener((d, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_BACK || profilePage[0] == PROFILE_MAIN) return false;
+            // The page closes on release; the press is ours too, or the popup would close with it.
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                openProfilePage.accept(PROFILE_MAIN);
+            }
+            return true;
+        });
         sSettingsHost = new WeakReference<>(activity);
         sSettingsDialog = new WeakReference<>(dialog);
         sSettingsNetworkStatus = new WeakReference<>(wifiStatus);
@@ -1753,6 +1720,156 @@ public final class ModernSettingsDialog {
         clearHostReferences(activity);
     }
 
+    /** The frosted sheet behind the categories and behind the page: two panels, one material. */
+    private static GradientDrawable settingsPanel(float density) {
+        GradientDrawable panel = new GradientDrawable();
+        panel.setColor(TvUiTokens.GLASS_VEIL_COLOR);
+        panel.setCornerRadius(TvUiTokens.CARD_RADIUS_DP * density);
+        panel.setStroke(Math.max(1, Math.round(density)), TvUiTokens.SETTINGS_ROW_EDGE);
+        return panel;
+    }
+
+    private static ImageView glyph(Context ctx, int iconRes) {
+        ImageView icon = new ImageView(ctx);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(TvUiTokens.TEXT_PRIMARY);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return icon;
+    }
+
+    /** Icon, name and purpose of a page. A page behind another one starts with a way back. */
+    private static LinearLayout pageHeader(Context ctx, float density, Typeface font, int iconRes,
+                                           String title, String summary, Runnable back) {
+        LinearLayout header = new LinearLayout(ctx);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(0, 0, 0, (int) (12 * density));
+        ImageView icon = glyph(ctx, back == null ? iconRes : R.drawable.ic_chevron_left);
+        int size = (int) (TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP * density);
+        int inset = (int) ((back == null ? 4 : 8) * density);
+        icon.setPadding(inset, inset, inset, inset);
+        if (back != null) {
+            icon.setTag("settings.back");
+            icon.setFocusable(true);
+            icon.setClickable(true);
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            icon.setContentDescription(ctx.getString(R.string.back_action));
+            icon.setBackground(TvFocusIndicator.createRoundedStateBackground(density,
+                    TvUiTokens.NAV_ROW_RADIUS_DP, TvUiTokens.SETTINGS_ROW_GLASS, TvUiTokens.SURFACE_FOCUSED,
+                    TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR));
+            icon.setOnClickListener(v -> back.run());
+            icon.setOnKeyListener(LEFT_TO_CATEGORIES);
+        }
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(size, size);
+        iconLp.setMarginEnd((int) (12 * density));
+        header.addView(icon, iconLp);
+
+        LinearLayout words = new LinearLayout(ctx);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView name = new TextView(ctx);
+        name.setText(title);
+        name.setTextSize(TvUiTokens.SETTINGS_PAGE_TITLE_SP);
+        name.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        name.setTypeface(font, Typeface.BOLD);
+        words.addView(name);
+        TextView purpose = new TextView(ctx);
+        purpose.setText(summary);
+        purpose.setTextSize(TvUiTokens.SETTINGS_ROW_SUMMARY_SP);
+        purpose.setTextColor(TvUiTokens.TEXT_SECONDARY);
+        purpose.setTypeface(font, Typeface.NORMAL);
+        words.addView(purpose);
+        header.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return header;
+    }
+
+    /** The active profile at a glance. It shows; the rows beside it change. */
+    private static LinearLayout profileHero(Context ctx, float density, Typeface font,
+                                            ProfileManager.UserProfile profile, boolean childMode) {
+        LinearLayout hero = new LinearLayout(ctx);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding((int) (12 * density), (int) (12 * density), (int) (12 * density), (int) (12 * density));
+        GradientDrawable glass = new GradientDrawable();
+        glass.setColor(TvUiTokens.SETTINGS_ROW_GLASS);
+        glass.setCornerRadius(TvUiTokens.CARD_RADIUS_DP * density);
+        glass.setStroke(Math.max(1, Math.round(density)), TvUiTokens.SETTINGS_ROW_EDGE);
+        hero.setBackground(glass);
+
+        int avatar = Math.round(112 * density);
+        ImageView picture = new ImageView(ctx);
+        picture.setImageDrawable(ProfileManager.getAvatarDrawable(ctx, profile, avatar, childMode));
+        hero.addView(picture, new LinearLayout.LayoutParams(avatar, avatar));
+
+        TextView name = new TextView(ctx);
+        name.setText(profile.name);
+        name.setTextSize(TvUiTokens.SETTINGS_BRAND_SP);
+        name.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        name.setTypeface(font, Typeface.BOLD);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(0, (int) (12 * density), 0, (int) (4 * density));
+        hero.addView(name);
+
+        TextView state = new TextView(ctx);
+        state.setText("●  " + ctx.getString(childMode ? R.string.child_mode_switch_title : R.string.active_label));
+        state.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
+        state.setTextColor(childMode ? TvUiTokens.WARNING : TvUiTokens.SUCCESS);
+        state.setTypeface(font, Typeface.BOLD);
+        hero.addView(state);
+        return hero;
+    }
+
+    /** The picture in use and a few others: what the avatar row leads to. */
+    private static LinearLayout avatarSamples(Context ctx, float density, ProfileManager.UserProfile profile,
+                                              boolean childMode) {
+        LinearLayout samples = new LinearLayout(ctx);
+        int size = Math.round(32 * density);
+        int shown = 0;
+        for (int i = -1; i < ProfileManager.AVATAR_NAMES.length && shown < 4; i++) {
+            if (i >= 0 && ProfileManager.isBuiltInAvatarSelected(profile, i)) continue;
+            ImageView sample = new ImageView(ctx);
+            if (i < 0) sample.setImageDrawable(ProfileManager.getAvatarDrawable(ctx, profile, size, childMode));
+            else sample.setImageResource(ProfileManager.getAvatarResId(i));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            if (shown++ > 0) lp.setMarginStart((int) (8 * density));
+            samples.addView(sample, lp);
+        }
+        return samples;
+    }
+
+    private static ValueView valueLabel(Context ctx, Typeface font, Supplier<String> value) {
+        ValueView label = new ValueView(ctx, value);
+        label.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
+        label.setTextColor(TvUiTokens.ACCENT_SECTION);
+        label.setTypeface(font, Typeface.BOLD);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setMaxWidth((int) (150 * ctx.getResources().getDisplayMetrics().density));
+        return label;
+    }
+
+    /** A front-page row: what it is, how it stands, and an arrow because it opens something. */
+    private static LinearLayout frontRow(Context ctx, float density, Typeface font, String id, int iconRes,
+                                         String title, View value, Runnable action) {
+        LinearLayout end = new LinearLayout(ctx);
+        end.setGravity(Gravity.CENTER_VERTICAL);
+        end.addView(value);
+        LinearLayout.LayoutParams arrowLp = new LinearLayout.LayoutParams((int) (20 * density), (int) (20 * density));
+        arrowLp.setMarginStart((int) (8 * density));
+        end.addView(glyph(ctx, R.drawable.ic_chevron_right), arrowLp);
+
+        LinearLayout row = buildRow(ctx, density, font, id, title, null, end);
+        row.setMinimumHeight((int) (TvUiTokens.SETTINGS_FRONT_ROW_HEIGHT_DP * density));
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams((int) (24 * density), (int) (24 * density));
+        iconLp.setMarginEnd((int) (14 * density));
+        row.addView(glyph(ctx, iconRes), 0, iconLp);
+        row.setOnClickListener(v -> {
+            SoundEffects.playSelect();
+            action.run();
+        });
+        return row;
+    }
+
     private static TextView sectionLabel(Context ctx, Typeface font, String title) {
         float density = ctx.getResources().getDisplayMetrics().density;
         TextView tv = new TextView(ctx);
@@ -1785,15 +1902,15 @@ public final class ModernSettingsDialog {
     static final class SearchEntry {
         final String id;
         final int tabId;
-        /** The StandBy subtab that holds the control, or -1 elsewhere. */
-        final int standbySubtab;
+        /** The StandBy subtab or Profile page that holds the control; 0 elsewhere. */
+        final int page;
         final String title;
         final String summary;
 
-        SearchEntry(String id, int tabId, int standbySubtab, String title, String summary) {
+        SearchEntry(String id, int tabId, int page, String title, String summary) {
             this.id = id;
             this.tabId = tabId;
-            this.standbySubtab = standbySubtab;
+            this.page = page;
             this.title = title;
             this.summary = summary == null ? "" : summary;
         }
@@ -1801,42 +1918,48 @@ public final class ModernSettingsDialog {
 
     private static void addSearchEntry(List<SearchEntry> entries, String id, int tabId,
                                        String title, String summary) {
-        addSearchEntry(entries, id, tabId, -1, title, summary);
+        addSearchEntry(entries, id, tabId, 0, title, summary);
     }
 
-    private static void addSearchEntry(List<SearchEntry> entries, String id, int tabId, int standbySubtab,
+    private static void addSearchEntry(List<SearchEntry> entries, String id, int tabId, int page,
                                        String title, String summary) {
-        entries.add(new SearchEntry(id, tabId, standbySubtab, title, summary));
+        entries.add(new SearchEntry(id, tabId, page, title, summary));
     }
 
     /** Every control the search can open: same id, title and summary as the row itself. */
     static List<SearchEntry> buildSearchEntries(MainActivity activity) {
         ArrayList<SearchEntry> entries = new ArrayList<>();
-        addSearchEntry(entries, "profile.avatar.upload", TAB_PROFILE,
+        addSearchEntry(entries, "profile.avatar.upload", TAB_PROFILE, PROFILE_AVATAR,
                 activity.getString(R.string.avatar_upload_qr_action), activity.getString(R.string.avatar_upload_qr_summary));
-        addSearchEntry(entries, "profile.avatar.default", TAB_PROFILE,
+        addSearchEntry(entries, "profile.avatar.default", TAB_PROFILE, PROFILE_AVATAR,
                 activity.getString(R.string.avatar_use_default_action), activity.getString(R.string.avatar_use_default_summary));
+        addSearchEntry(entries, PROFILE_PAGE_ROWS[PROFILE_AVATAR], TAB_PROFILE,
+                activity.getString(R.string.profile_avatars_title), activity.getString(R.string.avatar_upload_qr_summary));
+        addSearchEntry(entries, PROFILE_PAGE_ROWS[PROFILE_LIST], TAB_PROFILE,
+                activity.getString(R.string.profile_list_title), activity.getString(R.string.profile_list_summary));
+        addSearchEntry(entries, PROFILE_PAGE_ROWS[PROFILE_PARENTAL], TAB_PROFILE,
+                activity.getString(R.string.parent_controls_section), activity.getString(R.string.child_mode_switch_description));
         addSearchEntry(entries, "profile.rename", TAB_PROFILE,
                 activity.getString(R.string.profile_rename_title), activity.getString(R.string.profile_rename_summary));
         ProfileManager.UserProfile activeProfile = ProfileManager.getActiveProfile(activity);
         for (int i = 0; i < ProfileManager.AVATAR_NAMES.length; i++) {
-            addSearchEntry(entries, "profile.avatar.builtin." + i, TAB_PROFILE,
+            addSearchEntry(entries, "profile.avatar.builtin." + i, TAB_PROFILE, PROFILE_AVATAR,
                     ProfileManager.AVATAR_NAMES[i],
                     activity.getString(R.string.active_profile_avatar_header, activeProfile.name));
         }
         for (ProfileManager.UserProfile profile : ProfileManager.getAllProfiles(activity)) {
-            addSearchEntry(entries, "profile.profile." + profile.id, TAB_PROFILE,
+            addSearchEntry(entries, "profile.profile." + profile.id, TAB_PROFILE, PROFILE_LIST,
                     profile.name, activity.getString(R.string.profile_user_title, profile.name));
         }
-        addSearchEntry(entries, "profile.add", TAB_PROFILE,
+        addSearchEntry(entries, "profile.add", TAB_PROFILE, PROFILE_LIST,
                 activity.getString(R.string.add_profile_card_title), activity.getString(R.string.add_profile_card_summary));
-        addSearchEntry(entries, "profile.child-mode", TAB_PROFILE,
+        addSearchEntry(entries, "profile.child-mode", TAB_PROFILE, PROFILE_PARENTAL,
                 activity.getString(R.string.child_mode_switch_title), activity.getString(R.string.child_mode_switch_description));
-        addSearchEntry(entries, "profile.lock-apps", TAB_PROFILE,
+        addSearchEntry(entries, "profile.lock-apps", TAB_PROFILE, PROFILE_PARENTAL,
                 activity.getString(R.string.lock_apps_row_title), activity.getString(R.string.lock_apps_row_summary));
-        addSearchEntry(entries, "profile.hide-apps", TAB_PROFILE,
+        addSearchEntry(entries, "profile.hide-apps", TAB_PROFILE, PROFILE_PARENTAL,
                 activity.getString(R.string.hide_apps_row_title), activity.getString(R.string.hide_apps_row_summary));
-        addSearchEntry(entries, "profile.pin", TAB_PROFILE,
+        addSearchEntry(entries, "profile.pin", TAB_PROFILE, PROFILE_PARENTAL,
                 activity.getString(R.string.change_pin_title), activity.getString(R.string.change_pin_summary));
 
         addSearchEntry(entries, "home.dock-orientation", TAB_HOME_SCREEN,
@@ -2006,8 +2129,8 @@ public final class ModernSettingsDialog {
         card.setId(View.generateViewId());
         if (id != null) card.setTag(id);
         card.setBackground(TvFocusIndicator.createRoundedStateBackground(
-                density, TvUiTokens.CARD_RADIUS_DP, TvUiTokens.SURFACE,
-                TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER, TvUiTokens.FOCUS_BORDER));
+                density, TvUiTokens.CARD_RADIUS_DP, TvUiTokens.SETTINGS_ROW_GLASS,
+                TvUiTokens.SURFACE_FOCUSED, TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR));
 
         LinearLayout textCol = new LinearLayout(ctx);
         textCol.setOrientation(LinearLayout.VERTICAL);
@@ -2035,14 +2158,7 @@ public final class ModernSettingsDialog {
             card.addView(trailing, trailingLp);
         }
 
-        card.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_LEFT
-                    && sDpadLeftTarget != null) {
-                sDpadLeftTarget.run();
-                return true;
-            }
-            return false;
-        });
+        card.setOnKeyListener(LEFT_TO_CATEGORIES);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = (int) (TvUiTokens.SETTINGS_ROW_GAP_DP * density);

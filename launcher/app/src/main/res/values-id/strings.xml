@@ -242,7 +242,6 @@
     <string name="avatar_upload_qr_action">Ganti foto avatar</string>
     <string name="avatar_use_default_action">Gunakan avatar bawaan</string>
     <string name="avatar_default_restored">Avatar bawaan dipulihkan.</string>
-    <string name="profile_list_header">Daftar profil (%1$d)</string>
     <string name="active_label">Aktif</string>
     <string name="profile_user_title">Profil: %1$s</string>
     <string name="switch_profile_action">Beralih ke profil ini</string>
@@ -762,4 +761,9 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="android_state_none">Belum ada</string>
     <string name="android_state_never">Tidak dibatasi</string>
     <string name="device_information_keywords">Model, versi Android, resolusi, penyimpanan</string>
+    <string name="profile_page_summary">Avatar, nama, daftar profil, dan pengawasan orang tua.</string>
+    <string name="profile_avatars_title">Avatar profil</string>
+    <string name="profile_list_title">Daftar profil</string>
+    <string name="profile_list_summary">Beralih, tambah, atau hapus profil.</string>
+    <string name="profile_count_value">%1$d profil</string>
 </resources>

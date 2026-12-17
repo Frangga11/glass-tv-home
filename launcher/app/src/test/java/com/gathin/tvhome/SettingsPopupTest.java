@@ -62,7 +62,7 @@ public class SettingsPopupTest {
 
     @Test public void everySearchResultLeadsToItsOwnControl() {
         for (ModernSettingsDialog.SearchEntry entry : ModernSettingsDialog.buildSearchEntries(home)) {
-            View popup = open(entry.tabId, Math.max(0, entry.standbySubtab));
+            View popup = open(entry.tabId, entry.page);
             View control = popup.findViewWithTag(entry.id);
             assertNotNull(entry.id + " is in the search but not on its page", control);
             assertTrue(entry.id + " must take the cursor", control.isFocusable());
@@ -86,7 +86,7 @@ public class SettingsPopupTest {
         File pictures = new File("build/test-results/testReleaseUnitTest/popup");
         pictures.mkdirs();
         for (int tab : TABS) {
-            for (int subtab = 0; subtab < (tab == NavigationState.TAB_STANDBY ? 4 : 1); subtab++) {
+            for (int subtab = 0; subtab < (tab == NavigationState.TAB_STANDBY || tab == NavigationState.TAB_PROFILE ? 4 : 1); subtab++) {
                 View popup = open(tab, subtab);
                 String at = "tab " + tab + "." + subtab;
                 picture(popup, new File(pictures, "tab-" + prefix + tab + "-" + subtab + ".png"));
@@ -100,6 +100,9 @@ public class SettingsPopupTest {
                     if (pane != lastPane) {
                         assertTrue(at + ": the categories must fit without scrolling, " + list.getHeight()
                                 + " in " + pane.getHeight(), list.getHeight() <= pane.getHeight());
+                    } else if (tab == NavigationState.TAB_PROFILE && subtab == 0) {
+                        assertTrue(at + ": the front page never scrolls, " + list.getHeight() + " in " + pane.getHeight(),
+                                list.getHeight() <= pane.getHeight());
                     } else if (list.getHeight() > pane.getHeight()) {
                         pane.scrollTo(0, list.getHeight());
                         picture(popup, new File(pictures, "tab-" + prefix + tab + "-" + subtab + "-bottom.png"));
@@ -133,16 +136,40 @@ public class SettingsPopupTest {
         assertTrue("left returns to the categories", popup.findFocus() != after);
     }
 
-    private View open(int tab, int standbySubtab) {
+    @Test public void backLeavesAProfilePageOnTheRowThatOpenedIt() {
+        for (int page = 1; page < ModernSettingsDialog.PROFILE_PAGE_ROWS.length; page++) {
+            String row = ModernSettingsDialog.PROFILE_PAGE_ROWS[page];
+            View popup = open(NavigationState.TAB_PROFILE, page);
+            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull(row + " opens a page", popup.findViewWithTag("settings.back"));
+            assertNotNull(row + ": the page takes the cursor", popup.findFocus());
+            assertFalse(row + ": but not on the way out", "settings.back".equals(popup.findFocus().getTag()));
+
+            dialog.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+            dialog.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+            settle();
+            assertTrue("the popup stays open", dialog.isShowing());
+            assertEquals(null, popup.findViewWithTag("settings.back"));
+            assertEquals(row, popup.findFocus().getTag());
+        }
+    }
+
+    private View open(int tab, int page) {
         AlertDialog before = ShadowAlertDialog.getLatestAlertDialog();
         if (before != null) before.dismiss();
         home.getSharedPreferences(NavigationState.PREFS, Context.MODE_PRIVATE).edit().clear()
                 .putInt(NavigationState.SETTINGS_TAB, tab).commit();
         home.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE).edit()
-                .putInt("settings_subtab", standbySubtab).commit();
+                .putInt("settings_subtab", tab == NavigationState.TAB_STANDBY ? page : 0).commit();
         ModernSettingsDialog.show(home);
         settle();
         View decor = ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView();
+        if (tab == NavigationState.TAB_PROFILE && page > 0) {
+            View row = decor.findViewWithTag(ModernSettingsDialog.PROFILE_PAGE_ROWS[page]);
+            row.requestFocus();
+            row.performClick();
+            settle();
+        }
         decor.measure(View.MeasureSpec.makeMeasureSpec(TvDialogStyle.resolveWidthPx(1920, 2f, 1000), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(TvDialogStyle.resolveHeightPx(1080, 2f, 580), View.MeasureSpec.EXACTLY));
         decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
