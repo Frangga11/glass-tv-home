@@ -71,13 +71,25 @@ public class SettingsPopupTest {
     }
 
     @Test public void theWholePopupFitsAndReadsInFull() throws Exception {
+        walkEveryPage("");
+    }
+
+    @Test public void englishFitsToo() throws Exception {
+        closeHome();
+        AppLanguage.setLanguage(home, AppLanguage.LANG_EN);
+        launchHome();
+        assertEquals("Home Screen", home.getString(R.string.settings_tab_home));
+        walkEveryPage("en-");
+    }
+
+    private void walkEveryPage(String prefix) throws Exception {
         File pictures = new File("build/test-results/testReleaseUnitTest/popup");
         pictures.mkdirs();
         for (int tab : TABS) {
             for (int subtab = 0; subtab < (tab == NavigationState.TAB_STANDBY ? 4 : 1); subtab++) {
                 View popup = open(tab, subtab);
                 String at = "tab " + tab + "." + subtab;
-                picture(popup, new File(pictures, "tab-" + tab + "-" + subtab + ".png"));
+                picture(popup, new File(pictures, "tab-" + prefix + tab + "-" + subtab + ".png"));
                 List<ScrollView> panes = new ArrayList<>();
                 collect(popup, ScrollView.class, panes);
                 panes.removeIf(pane -> pane.getHeight() == 0 || !pane.isShown());
@@ -90,7 +102,7 @@ public class SettingsPopupTest {
                                 + " in " + pane.getHeight(), list.getHeight() <= pane.getHeight());
                     } else if (list.getHeight() > pane.getHeight()) {
                         pane.scrollTo(0, list.getHeight());
-                        picture(popup, new File(pictures, "tab-" + tab + "-" + subtab + "-bottom.png"));
+                        picture(popup, new File(pictures, "tab-" + prefix + tab + "-" + subtab + "-bottom.png"));
                         pane.scrollTo(0, 0);
                     }
                 }

@@ -354,15 +354,15 @@
 
     <string name="parent_controls_section">Pengawasan orang tua</string>
     <string name="child_mode_switch_title">Mode Anak</string>
-    <string name="child_mode_switch_description">Terapkan kunci dan daftar sembunyi di bawah. Mengubahnya memerlukan PIN.</string>
+    <string name="child_mode_switch_description">Terapkan kunci dan daftar sembunyi di bawah. Perlu PIN.</string>
     <string name="child_mode_pin_confirm_title">Sahkan PIN Keamanan</string>
     <string name="child_mode_pin_confirm_message">Masukkan PIN 4 digit untuk mengubah mode ini.</string>
     <string name="icon_animation_setting_title">Animasi ikon</string>
     <string name="icon_animation_setting_description">Ikon membesar halus saat kursor berada di atasnya.</string>
     <string name="glass_effect_setting_title">Efek kaca</string>
-    <string name="glass_effect_setting_description">Latar kaca buram pada Dock, tombol, dan popup. Matikan jika TV terasa berat.</string>
+    <string name="glass_effect_setting_description">Latar kaca buram. Matikan jika TV terasa berat.</string>
     <string name="weather_animation_setting_title">Animasi cuaca</string>
-    <string name="weather_animation_setting_description">Gerimis, hujan, dan petir di atas wallpaper saat cuacanya begitu.</string>
+    <string name="weather_animation_setting_description">Gerimis, hujan, dan petir mengikuti cuaca saat ini.</string>
     <string name="icon_glow_setting_title">Cahaya warna aplikasi</string>
     <string name="icon_glow_setting_description">Latar ikut berwarna sesuai aplikasi yang dipilih.</string>
 
@@ -409,7 +409,7 @@
     <string name="home_key_status_title">Layanan tombol Home</string>
     <string name="home_key_status_summary">Untuk tombol Home, mulai ulang, dan menu daya dari Dempo Home.</string>
     <string name="input_key_status_title">Layanan tombol Input</string>
-    <string name="input_key_status_summary">Membuka pilihan HDMI dan mengenali saat TV sedang menampilkan siaran.</string>
+    <string name="input_key_status_summary">Membuka pilihan HDMI dan mengenali siaran TV.</string>
     <string name="notification_access_title">Akses notifikasi</string>
     <string name="notification_access_summary">Untuk menampilkan musik yang sedang diputar.</string>
     <string name="device_service_enabled">Aktif</string>
@@ -611,7 +611,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="weather_model_reference">Lokasi acuan model: %1$s</string>
 
     <string name="dock_orientation_title">Orientasi Dock</string>
-    <string name="dock_orientation_summary">Horizontal: semua aplikasi dalam satu baris geser. Vertikal: Dock dan daftar aplikasi di bawahnya.</string>
+    <string name="dock_orientation_summary">Horizontal: satu baris geser. Vertikal: Dock dan daftar di bawahnya.</string>
     <string name="dock_orientation_horizontal">Horizontal</string>
     <string name="dock_orientation_vertical">Vertikal</string>
     <string name="dock_capacity_title">Jumlah aplikasi di Dock</string>

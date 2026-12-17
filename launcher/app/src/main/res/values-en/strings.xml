@@ -352,15 +352,15 @@
 
     <string name="parent_controls_section">Parental controls</string>
     <string name="child_mode_switch_title">Child Mode</string>
-    <string name="child_mode_switch_description">Applies the locks and hidden apps below. Changing it needs the PIN.</string>
+    <string name="child_mode_switch_description">Applies the locks and hidden apps below. Needs the PIN.</string>
     <string name="child_mode_pin_confirm_title">Confirm Security PIN</string>
     <string name="child_mode_pin_confirm_message">Enter the 4-digit PIN to change this mode.</string>
     <string name="icon_animation_setting_title">Icon animation</string>
     <string name="icon_animation_setting_description">Icons grow smoothly while the cursor is on them.</string>
     <string name="glass_effect_setting_title">Glass effect</string>
-    <string name="glass_effect_setting_description">Frosted glass behind the Dock, buttons and popups. Turn it off if the TV feels slow.</string>
+    <string name="glass_effect_setting_description">Frosted glass backgrounds. Turn off if the TV feels slow.</string>
     <string name="weather_animation_setting_title">Weather animation</string>
-    <string name="weather_animation_setting_description">Drizzle, rain and lightning over the wallpaper when that is the weather.</string>
+    <string name="weather_animation_setting_description">Drizzle, rain and lightning that follow the current weather.</string>
     <string name="icon_glow_setting_title">App colour glow</string>
     <string name="icon_glow_setting_description">The background takes on the colour of the selected app.</string>
 
@@ -407,7 +407,7 @@
     <string name="home_key_status_title">Home button service</string>
     <string name="home_key_status_summary">For the Home button, restart and the power menu from Dempo Home.</string>
     <string name="input_key_status_title">Input button service</string>
-    <string name="input_key_status_summary">Opens the HDMI picker and notices when the TV is showing a broadcast.</string>
+    <string name="input_key_status_summary">Opens the HDMI picker and notices TV broadcasts.</string>
     <string name="notification_access_title">Notification access</string>
     <string name="notification_access_summary">To show the music that is playing.</string>
     <string name="device_service_enabled">On</string>
@@ -609,7 +609,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="weather_model_reference">Model reference: %1$s</string>
 
     <string name="dock_orientation_title">Dock orientation</string>
-    <string name="dock_orientation_summary">Horizontal: every app in one sliding row. Vertical: the Dock with the app list below it.</string>
+    <string name="dock_orientation_summary">Horizontal: one sliding row. Vertical: the Dock and a list below it.</string>
     <string name="dock_orientation_horizontal">Horizontal</string>
     <string name="dock_orientation_vertical">Vertical</string>
     <string name="dock_capacity_title">Apps in the Dock</string>

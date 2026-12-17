@@ -451,7 +451,7 @@ public final class ModernSettingsDialog {
         }
 
         List<NavItem> navItems = new ArrayList<>();
-        navItems.add(new NavItem(TAB_HOME_SCREEN, activity.getString(R.string.settings_tab_home), R.drawable.ic_home_screen, TvUiTokens.SURFACE_IDLE));
+        navItems.add(new NavItem(TAB_HOME_SCREEN, activity.getString(R.string.settings_tab_home), R.drawable.ic_header_home, TvUiTokens.SURFACE_IDLE));
         navItems.add(new NavItem(TAB_APPEARANCE, activity.getString(R.string.settings_tab_appearance), R.drawable.ic_appearance, TvUiTokens.SURFACE_IDLE));
         navItems.add(new NavItem(TAB_PRAYER, activity.getString(R.string.settings_tab_prayer), R.drawable.ic_mosque, TvUiTokens.SURFACE_IDLE));
         navItems.add(new NavItem(TAB_STANDBY, activity.getString(R.string.settings_tab_standby), R.drawable.ic_standby_clock, TvUiTokens.SURFACE_IDLE));
@@ -1144,7 +1144,7 @@ public final class ModernSettingsDialog {
                 LinearLayout subtabBar = new LinearLayout(activity);
                 subtabBar.setOrientation(LinearLayout.HORIZONTAL);
                 subtabBar.setGravity(Gravity.CENTER_VERTICAL);
-                subtabBar.setPadding(0, 0, 0, (int) (4 * density));
+                subtabBar.setPadding(0, (int) (4 * density), 0, (int) (10 * density));
                 subtabBar.setClipChildren(false);
                 subtabBar.setClipToPadding(false);
                 String[] subtabLabels = {
@@ -1317,6 +1317,7 @@ public final class ModernSettingsDialog {
                             () -> openDeviceSettingsOrFeedback(activity,
                                     new Intent(Settings.ACTION_DISPLAY_SETTINGS),
                                     new Intent(Settings.ACTION_SETTINGS))));
+                    addSectionHeader(rightContent, outfit, activity.getString(R.string.android_screensaver_status_title));
                     rightContent.addView(buildStandbyDiagnosticsCard(activity, density, outfit));
                 }
                 int selectedIndex = standbySubtab[0] >= 0 && standbySubtab[0] < subtabViews.length
@@ -1570,7 +1571,8 @@ public final class ModernSettingsDialog {
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.HORIZONTAL);
         body.setGravity(Gravity.CENTER);
-        body.setClipChildren(false);
+        // A page that scrolls must end at the header, not slide over the search box.
+        body.setClipChildren(true);
         body.setClipToPadding(false);
         body.addView(leftCol, leftLp);
         body.addView(verticalDivider, divLp);
