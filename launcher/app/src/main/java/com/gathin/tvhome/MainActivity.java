@@ -1399,11 +1399,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         return getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).getInt("wallpaper_interval_minutes", 5);
     }
 
-    private String getWallpaperIntervalSummary() {
+    String getWallpaperIntervalSummary() {
         int min = getWallpaperIntervalMinutes();
-        if (min == 0) return "Manual";
-        if (min == 60) return "1 Jam";
-        return min + " Min";
+        if (min == 0) return getString(R.string.wallpaper_interval_manual);
+        return min == 60 ? getString(R.string.one_hour_label) : getString(R.string.minutes_label, min);
     }
 
     private long getWallpaperIntervalMs() {

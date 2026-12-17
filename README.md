@@ -7,7 +7,7 @@ satu tampilan kaca yang tenang. Dibuat di Pagar Alam, di kaki Gunung Dempo.**
 |---|---|
 | Nama di TV | Dempo Home |
 | ID aplikasi | `id.dempo.home` |
-| Versi | 1.0.0 (belum dirilis) |
+| Versi | 0.5.0 (masih pengembangan, belum dirilis) |
 | Kebutuhan | Android 8.0 atau lebih baru |
 
 **Belum ada APK resmi Dempo Home.** Tautan unduhan di bagian "Glass TV Home" di bawah mengarah ke aplikasi

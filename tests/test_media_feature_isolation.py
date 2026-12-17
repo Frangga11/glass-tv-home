@@ -220,7 +220,7 @@ class MediaFeatureIsolationTest(unittest.TestCase):
         appearance = self.settings.split(
             "// === TAB 2: APPEARANCE ===", 1
         )[1].split(
-            "} else if (tab == TAB_STATUS_WEATHER)", 1
+            "} else if (tab == TAB_PRAYER)", 1
         )[0]
         self.assertIn("WallpaperSettingsDialog.show(this", quick)
         self.assertIn("openCollection()", quick)

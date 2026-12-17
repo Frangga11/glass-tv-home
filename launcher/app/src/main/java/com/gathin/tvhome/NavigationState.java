@@ -15,8 +15,8 @@ final class NavigationState {
     static final int TAB_PROFILE = 0;
     static final int TAB_HOME_SCREEN = 1;
     static final int TAB_APPEARANCE = 2;
-    static final int TAB_STATUS_WEATHER = 3;
-    static final int TAB_EFFECTS = 4;
+    static final int TAB_PRAYER = 3;
+    static final int TAB_GENERAL = 4;
     static final int TAB_STANDBY = 5;
     static final int TAB_DEVICE_SETTINGS = 7;
     static final int DEFAULT_SETTINGS_TAB = TAB_PROFILE;
@@ -47,8 +47,8 @@ final class NavigationState {
             case TAB_PROFILE:
             case TAB_HOME_SCREEN:
             case TAB_APPEARANCE:
-            case TAB_STATUS_WEATHER:
-            case TAB_EFFECTS:
+            case TAB_PRAYER:
+            case TAB_GENERAL:
             case TAB_STANDBY:
             case TAB_DEVICE_SETTINGS:
                 return tab;

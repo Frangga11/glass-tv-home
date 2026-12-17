@@ -62,7 +62,7 @@ final class TvUiTokens {
     static final float ROW_RADIUS_DP = 14f;
     static final float NAV_ROW_RADIUS_DP = 14f;
     static final float NAV_ICON_RADIUS_DP = 10f;
-    static final float NAV_ROW_HEIGHT_DP = 56f;
+    static final float NAV_ROW_HEIGHT_DP = 52f;
     static final float NAV_ROW_BOTTOM_MARGIN_DP = 4f;
     static final float NAV_FOCUS_SCALE = 1.0f;
     static final float CARD_FOCUS_SCALE = 1.0f;
@@ -77,6 +77,19 @@ final class TvUiTokens {
     static final int CARD_PADDING_VERTICAL_DP = 14;
     static final int CARD_BOTTOM_MARGIN_DP = 10;
     static final int MIN_DPAD_TARGET_DP = 56;
+
+    // The launcher's settings popup. Seven categories fit a 540dp-high TV without scrolling.
+    static final float SETTINGS_PAGE_TITLE_SP = 24f;
+    static final float SETTINGS_BRAND_SP = 20f;
+    static final float SETTINGS_ROW_TITLE_SP = 16f;
+    static final float SETTINGS_VALUE_SP = 14f;
+    static final float SETTINGS_SECTION_SP = 13f;
+    static final float SETTINGS_ROW_SUMMARY_SP = 13f;
+    static final int SETTINGS_CONTROL_HEIGHT_DP = 44;
+    static final int SETTINGS_ROW_MIN_HEIGHT_DP = 60;
+    static final int SETTINGS_ROW_PADDING_HORIZONTAL_DP = 18;
+    static final int SETTINGS_ROW_PADDING_VERTICAL_DP = 9;
+    static final int SETTINGS_ROW_GAP_DP = 8;
 
     private TvUiTokens() { }
 }
