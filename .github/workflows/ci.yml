@@ -56,6 +56,9 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10950
       - name: Unit tests and release build (validation only)
         working-directory: launcher
+        env:
+          # The runner points Gradle elsewhere for its debug key; use the kept one.
+          ANDROID_USER_HOME: /home/runner/.android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testReleaseUnitTest assembleRelease
@@ -117,6 +120,9 @@ jobs:
           tools="$ANDROID_HOME/build-tools/34.0.0"
           "$tools/zipalign" -c -p 4 Dempo-Home-*.apk
           "$tools/apksigner" verify --verbose --print-certs Dempo-Home-*.apk | grep -E "^Verifie|SHA-256"
+          kept=$(keytool -exportcert -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | sha256sum | cut -d" " -f1)
+          "$tools/apksigner" verify --print-certs Dempo-Home-*.apk | grep -q "$kept" || { echo "::error::The APK is not signed with the kept test key"; exit 1; }
+          echo "Signed with the kept test key $kept"
           "$tools/aapt2" dump badging Dempo-Home-*.apk | grep -E "^package|sdkVersion|targetSdk|testOnly|native-code"
       # One file, not zipped: the link downloads the APK itself, named as above.
       - name: Publish the test APK

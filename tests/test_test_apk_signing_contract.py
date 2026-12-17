@@ -17,6 +17,10 @@ class TestApkSigningContractTest(unittest.TestCase):
     def test_apk_is_verified_before_it_is_published(self):
         self.assertLess(CI.index('apksigner" verify'), CI.index("Publish the test APK"))
 
+    def test_gradle_uses_the_kept_key(self):
+        self.assertIn("ANDROID_USER_HOME: /home/runner/.android", CI)
+        self.assertIn("The APK is not signed with the kept test key", CI)
+
     def test_no_key_file_in_the_repository(self):
         found = [p for ext in ("*.jks", "*.keystore", "*.p12") for p in ROOT.rglob(ext)]
         self.assertEqual([], found)
