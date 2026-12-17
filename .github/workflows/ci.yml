@@ -41,6 +41,19 @@ jobs:
         with:
           packages: platforms;android-34 build-tools;34.0.0
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      # Android only updates an app signed with the same key, and every fresh runner would make its own.
+      # A throwaway key for test builds, kept between runs; never the release key.
+      - name: Keep the test signing key
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.android/debug.keystore
+          key: test-signing-key-v1
+      - name: Make the test signing key when there is none
+        run: |
+          mkdir -p ~/.android
+          test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storetype PKCS12 -storepass android -keypass android -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10950
       - name: Unit tests and release build (validation only)
         working-directory: launcher
         run: |
@@ -99,6 +112,12 @@ jobs:
           version=$(grep -m1 versionName launcher/app/build.gradle | grep -oE '[0-9]+(\.[0-9]+)+')
           test -n "$version"
           cp launcher/app/build/outputs/apk/release/app-release.apk "Dempo-Home-${version}-uji-${GITHUB_RUN_NUMBER}.apk"
+      - name: Check the test APK
+        run: |
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          "$tools/zipalign" -c -p 4 Dempo-Home-*.apk
+          "$tools/apksigner" verify --verbose --print-certs Dempo-Home-*.apk | grep -E "^Verifie|SHA-256"
+          "$tools/aapt2" dump badging Dempo-Home-*.apk | grep -E "^package|sdkVersion|targetSdk|testOnly|native-code"
       # One file, not zipped: the link downloads the APK itself, named as above.
       - name: Publish the test APK
         if: success()
