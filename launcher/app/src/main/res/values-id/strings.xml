@@ -110,15 +110,11 @@
     <string name="media_playing_status">▶ Sedang Diputar</string>
     <string name="media_open_spotify">Buka Spotify</string>
     <string name="media_close_stop">Tutup &amp; Hentikan</string>
-    <string name="ota_support_title">Pembaruan Sistem &amp; Dukungan</string>
+    <string name="ota_support_title">Pembaruan Sistem</string>
     <string name="ota_version_subtitle">Dempo Home • Pembaruan Manual</string>
     <string name="ota_manual_update_status">Pembaruan diperiksa dan dipasang secara manual.</string>
     <string name="ota_update_description">Pembaruan diperiksa dan dipasang hanya saat Anda memilihnya.</string>
     <string name="ota_check_now">🔄 Periksa Pembaruan Sekarang</string>
-    <string name="coffee_support">Dukung Pengembangan</string>
-    <string name="coffee_payment_method">QR Pembayaran • GXBank</string>
-    <string name="coffee_qr_description">Pindai dengan kamera ponsel atau aplikasi perbankan</string>
-    <string name="coffee_suggestion_email">📧 Saran dan masukan</string>
     <string name="close_label">Tutup</string>
     <string name="close_all_label">Tutup Semua</string>
     <string name="close_all_description">Tutup semua aplikasi terbaru</string>
@@ -303,7 +299,6 @@
 
     <string name="current_user_content_description">Pengguna saat ini: %1$s%2$s</string>
     <string name="ota_version_subtitle_dynamic">Dempo Home v%1$s • Pembaruan Manual</string>
-    <string name="coffee_thanks">☕ Terima kasih atas dukungan Anda! (@imsomangge)</string>
     <string name="sound_ps5_option">🎮 PlayStation 5 (Bunyi Default)</string>
     <string name="sound_switch_option">🕹️ Nintendo Switch (Klik &amp; Snap Pop)</string>
     <string name="sound_xbox_option">🟩 Xbox Series X/S (Bunyi Harmonis)</string>
@@ -541,8 +536,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="switch_from_child_pin_prompt">Masukkan PIN orang tua untuk keluar dari Mode Anak dan beralih ke profil %1$s.</string>
     <string name="location_setup_subtitle">Di mana posisi TV ini? Waktu salat mengikuti zona, dan cuaca mengikuti kota utama.</string>
     <string name="location_setup_hint">OK: pilih  ·  Kembali: batalkan</string>
-    <string name="ota_qr_content_description">Kode QR dukungan @imsomangge</string>
-    <string name="ota_backup_contact">📧 Cadangan: ahmad.anammat@me.com</string>
     <string name="weather_radar_illustration_label">ILUSTRASI CUACA • BUKAN RADAR LANGSUNG</string>
     <string name="sound_theme_off_display">Matikan Bunyi (Off)</string>
     <string name="avatar_error_header_too_large">Header terlalu besar.</string>

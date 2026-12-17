@@ -110,15 +110,11 @@
     <string name="media_playing_status">▶ Playing</string>
     <string name="media_open_spotify">Open Spotify</string>
     <string name="media_close_stop">Close &amp; Stop</string>
-    <string name="ota_support_title">System Updates &amp; Support</string>
+    <string name="ota_support_title">System Updates</string>
     <string name="ota_version_subtitle">Dempo Home • Manual Updates</string>
     <string name="ota_manual_update_status">Updates are checked and installed manually.</string>
     <string name="ota_update_description">Updates are checked and installed only when you choose to do so.</string>
     <string name="ota_check_now">🔄 Check for Updates Now</string>
-    <string name="coffee_support">Support Development</string>
-    <string name="coffee_payment_method">Payment QR • GXBank</string>
-    <string name="coffee_qr_description">Scan with your phone camera or banking app</string>
-    <string name="coffee_suggestion_email">📧 Suggestions and feedback</string>
     <string name="close_label">Close</string>
     <string name="close_all_label">Close All</string>
     <string name="close_all_description">Close all recent apps</string>
@@ -303,7 +299,6 @@
 
     <string name="current_user_content_description">Current user: %1$s%2$s</string>
     <string name="ota_version_subtitle_dynamic">Dempo Home v%1$s • Manual Updates</string>
-    <string name="coffee_thanks">☕ Thank you for your support! (@imsomangge)</string>
     <string name="sound_ps5_option">🎮 PlayStation 5 (Default Chime)</string>
     <string name="sound_switch_option">🕹️ Nintendo Switch (Click &amp; Snap Pop)</string>
     <string name="sound_xbox_option">🟩 Xbox Series X/S (Warm Harmonic Chime)</string>
@@ -541,8 +536,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="switch_from_child_pin_prompt">Enter the parent PIN to exit Child Mode and switch to profile %1$s.</string>
     <string name="location_setup_subtitle">Where is this TV? Prayer times follow your zone, and weather follows its main town.</string>
     <string name="location_setup_hint">OK: choose  ·  Back: cancel</string>
-    <string name="ota_qr_content_description">Support payment QR code for @imsomangge</string>
-    <string name="ota_backup_contact">📧 Backup: ahmad.anammat@me.com</string>
     <string name="weather_radar_illustration_label">WEATHER ILLUSTRATION • NOT A LIVE RADAR</string>
     <string name="sound_theme_off_display">Sound Off</string>
     <string name="avatar_error_header_too_large">Request header is too large.</string>

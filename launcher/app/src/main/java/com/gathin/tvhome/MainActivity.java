@@ -6431,19 +6431,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception e) {
-            return "4.0.0";
+            return "";
         }
     }
 
     void showManualUpdateDialog() {
         SoundEffects.playSelect();
-        View view = getLayoutInflater().inflate(R.layout.dialog_ota_coffee, null);
+        View view = getLayoutInflater().inflate(R.layout.dialog_ota_update, null);
 
         TextView tvVersionSubtitle = view.findViewById(R.id.tvVersionSubtitle);
         TextView tvManualStatus = view.findViewById(R.id.tvManualStatus);
         TextView btnCheckNow = view.findViewById(R.id.btnCheckNow);
         TextView btnClose = view.findViewById(R.id.btnClose);
-        ImageView imgQrCoffee = view.findViewById(R.id.imgQrCoffee);
 
         if (tvVersionSubtitle != null) {
             tvVersionSubtitle.setText(getString(R.string.ota_version_subtitle_dynamic, getAppVersionName()));
@@ -6476,15 +6475,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 dialog.dismiss();
             });
         }
-        if (imgQrCoffee != null) {
-            imgQrCoffee.setOnClickListener(v -> {
-                SoundEffects.playSelect();
-                TvFeedback.show(this, R.string.coffee_thanks, Toast.LENGTH_SHORT);
-            });
-        }
 
         dialog.show();
-        styleDeviceSettingsPopup(dialog, 680, 0);
+        styleDeviceSettingsPopup(dialog, 460, 0);
         if (btnCheckNow != null) btnCheckNow.requestFocus();
     }
 

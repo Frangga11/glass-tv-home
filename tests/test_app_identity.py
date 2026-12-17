@@ -55,6 +55,11 @@ class AppIdentityTest(unittest.TestCase):
         for name in ("Gathin", "aqmangge", "Mihir Gupta"):
             self.assertIn(name, readme)
 
+    def test_nobody_is_asked_for_money(self):
+        for path in [*RES.rglob("*.xml"), *JAVA.glob("*.java")]:
+            self.assertNotRegex(text(path), r"(?i)coffee|gxbank|qr_donat", path)
+        self.assertEqual([p.name for p in RES.rglob("*coffee*")], [])
+
 
 if __name__ == "__main__":
     unittest.main()
