@@ -158,6 +158,9 @@ public final class ModernSettingsDialog {
     public static void show(MainActivity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         SoundEffects.playSelect();
+        // Holding Home while the popup is already open starts it afresh instead of stacking a second one.
+        AlertDialog open = sSettingsDialog == null ? null : sSettingsDialog.get();
+        if (open != null && open.isShowing()) open.dismiss();
 
         float density = activity.getResources().getDisplayMetrics().density;
         DisplayMetrics dm = activity.getResources().getDisplayMetrics();
@@ -2047,8 +2050,10 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.adb_command_guidance), null, () -> {
                     SettingsSheet command = new SettingsSheet(activity, R.drawable.ic_tv_display,
                             activity.getString(R.string.set_home_adb_title), activity.getString(R.string.adb_command_steps));
-                    command.facts(activity.getString(R.string.set_home_adb_title), new String[][]{{
-                            "ADB", "adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity"}});
+                    TextView words = command.note(
+                            "adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity");
+                    words.setTypeface(Typeface.MONOSPACE);
+                    words.setTextColor(TvUiTokens.TEXT_PRIMARY);
                     command.show(SettingsSheet.LIST_WIDTH_DP);
                 });
         sheet.show(SettingsSheet.LIST_WIDTH_DP);

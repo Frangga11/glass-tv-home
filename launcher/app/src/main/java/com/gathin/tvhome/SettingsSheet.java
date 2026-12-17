@@ -72,6 +72,8 @@ final class SettingsSheet {
         list.setOrientation(LinearLayout.VERTICAL);
         scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(px(20));
         scroll.setFocusable(false);
         scroll.addView(list, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

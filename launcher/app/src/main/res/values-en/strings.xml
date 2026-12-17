@@ -829,7 +829,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="launcher_changing">Changing the main launcher to %1$s… If the TV asks, choose Allow.</string>
     <string name="launcher_pick_in_list">Choose %1$s in Android\'s list.</string>
     <string name="launcher_still_old_section">If the Home button still opens the old launcher</string>
-    <string name="launcher_service_summary">Makes the Home button open the launcher you chose.</string>
+    <string name="launcher_service_summary">Makes the Home button follow this choice.</string>
     <string name="adb_command_steps">Run it on a computer connected to the TV over ADB.</string>
     <string name="home_button_summary">Set what happens when the Home button is pressed.</string>
     <string name="home_service_off_title">Turn the service on</string>
@@ -842,7 +842,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="home_double_title">Press twice</string>
     <string name="home_hold_title">Hold</string>
     <string name="home_replace_title">Replace the built-in launcher</string>
-    <string name="home_replace_summary">When it appears by itself, such as after the TV wakes.</string>
+    <string name="home_replace_summary">When the built-in one appears by itself.</string>
     <string name="home_action_summary">Applies while the Home button service is on.</string>
     <string name="home_action_launcher_settings">Launcher settings</string>
     <string name="home_action_recent">Recent apps</string>

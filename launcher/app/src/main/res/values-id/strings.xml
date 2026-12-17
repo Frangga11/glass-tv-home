@@ -826,7 +826,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="launcher_changing">Mengganti launcher utama ke %1$s… Jika TV meminta izin, pilih Izinkan.</string>
     <string name="launcher_pick_in_list">Pilih %1$s di daftar Android.</string>
     <string name="launcher_still_old_section">Jika tombol Home masih membuka launcher lama</string>
-    <string name="launcher_service_summary">Memaksa tombol Home membuka launcher pilihan Anda.</string>
+    <string name="launcher_service_summary">Memaksa tombol Home mengikuti pilihan ini.</string>
     <string name="adb_command_steps">Jalankan di komputer yang sudah terhubung ke TV lewat ADB.</string>
     <string name="home_button_summary">Atur apa yang terjadi saat tombol Home ditekan.</string>
     <string name="home_service_off_title">Aktifkan layanan</string>
@@ -839,7 +839,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="home_double_title">Tekan dua kali</string>
     <string name="home_hold_title">Tahan</string>
     <string name="home_replace_title">Gantikan launcher bawaan</string>
-    <string name="home_replace_summary">Jika launcher bawaan muncul sendiri, misalnya setelah TV menyala.</string>
+    <string name="home_replace_summary">Saat launcher bawaan muncul sendiri.</string>
     <string name="home_action_summary">Berlaku selama layanan tombol Home aktif.</string>
     <string name="home_action_launcher_settings">Pengaturan launcher</string>
     <string name="home_action_recent">Aplikasi terakhir</string>
