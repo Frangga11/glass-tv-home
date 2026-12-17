@@ -46,6 +46,12 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+      - name: TEMP popup pictures
+        if: always()
+        run: |
+          python3 -m pip install -q pillow
+          cd launcher/app/build/test-results/testReleaseUnitTest/popup
+          for f in tab-0*.png tab-en-0*.png tab-1*.png tab-5-0.png; do python3 -c "import sys; from PIL import Image; Image.open(sys.argv[1]).convert('RGB').resize((1300,731)).save('p.jpg', quality=72)" "$f"; echo "PIC $f"; base64 -w 2000 p.jpg | sed 's/^/B64 /'; done
       - name: Upload Android unit test reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
