@@ -96,7 +96,8 @@ jobs:
           retention-days: 7
       - name: Name the test APK
         run: |
-          version=$(sed -n 's/.*versionName[ =]*"\([^"]*\)".*/\1/p' launcher/app/build.gradle* | head -1)
+          version=$(grep -m1 versionName launcher/app/build.gradle | grep -oE '[0-9]+(\.[0-9]+)+')
+          test -n "$version"
           cp launcher/app/build/outputs/apk/release/app-release.apk "Dempo-Home-${version}-uji-${GITHUB_RUN_NUMBER}.apk"
       # One file, not zipped: the link downloads the APK itself, named as above.
       - name: Publish the test APK
