@@ -83,6 +83,7 @@ public class SettingsPopupTest {
     }
 
     private void walkEveryPage(String prefix) throws Exception {
+        List<String> cutOff = new ArrayList<>();
         File pictures = new File("build/test-results/testReleaseUnitTest/popup");
         pictures.mkdirs();
         for (int tab : TABS) {
@@ -120,11 +121,11 @@ public class SettingsPopupTest {
                     assertTrue(at + ": clipped \"" + text.getText() + "\"", text.getLayout().getLineWidth(0)
                             <= text.getWidth() - text.getPaddingLeft() - text.getPaddingRight() + 1);
                     int lines = text.getLineCount();
-                    assertEquals(at + ": cut off \"" + text.getText() + "\"", 0,
-                            lines == 0 ? 0 : text.getLayout().getEllipsisCount(lines - 1));
+                    if (lines > 0 && text.getLayout().getEllipsisCount(lines - 1) > 0) cutOff.add(at + " " + text.getText());
                 }
             }
         }
+        assertTrue("cut off: " + cutOff, cutOff.isEmpty());
     }
 
     @Test public void rebuildingAPageLeavesTheCursorWhereItWas() {

@@ -1286,7 +1286,8 @@ public final class ModernSettingsDialog {
             if (focusListener[0] != null && root.getViewTreeObserver().isAlive()) {
                 root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener[0]);
             }
-            clearHostReferences(activity);
+            // Told late: by now a newer popup may have taken its place.
+            if (sSettingsDialog != null && sSettingsDialog.get() == dialog) clearHostReferences(activity);
             View origin = originFocus.get();
             if (origin != null && origin.isFocusable() && origin.isShown()) {
                 origin.post(origin::requestFocus);
