@@ -293,8 +293,8 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertIn("if (direction == UP) return WALLPAPER_MANAGE;", interval_graph)
 
     def test_cache_result_callback_does_not_retain_or_use_destroyed_activity(self):
-        self.assertIn("new java.lang.ref.WeakReference<>(MainActivity.this)", MAIN)
-        self.assertIn("activity == null || activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()", MAIN)
+        self.assertIn("new java.lang.ref.WeakReference<>(this)", MAIN)
+        self.assertIn("activity == null || activity.isFinishing() || activity.isDestroyed()) return;\n                activity.showCacheResult(", MAIN)
 
     def test_quick_settings_network_summary_is_independent_of_optional_top_bar_pill(self):
         self.assertIn("private String getQuickSettingsNetworkSummary()", MAIN)

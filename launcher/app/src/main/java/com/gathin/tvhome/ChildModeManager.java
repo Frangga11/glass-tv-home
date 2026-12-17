@@ -6,14 +6,11 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
 import android.widget.GridLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -372,184 +369,93 @@ public final class ChildModeManager {
      */
     public static void promptPin(Context ctx, String title, String subtitle, PinCallback callback) {
         float density = ctx.getResources().getDisplayMetrics().density;
-        Typeface outfit = ctx.getResources().getFont(R.font.inter);
-
-        AlertDialog[] dialogHolder = new AlertDialog[1];
+        Typeface font = ctx.getResources().getFont(R.font.inter);
         StringBuilder pinBuilder = new StringBuilder();
+        boolean[] verificationPending = {false};
+        SettingsSheet sheet = new SettingsSheet(ctx, R.drawable.ic_lock,
+                title != null ? title : ctx.getString(R.string.security_pin_title),
+                subtitle != null ? subtitle : ctx.getString(R.string.pin_continue_prompt));
+        AlertDialog[] dialogHolder = {sheet.dialog};
 
-        LinearLayout root = new LinearLayout(ctx);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding((int) (28 * density), (int) (24 * density), (int) (28 * density), (int) (24 * density));
+        LinearLayout pad = new LinearLayout(ctx);
+        pad.setOrientation(LinearLayout.VERTICAL);
+        pad.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        // Background
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF0181A22);
-        bg.setCornerRadius(24 * density);
-        bg.setStroke((int) (1.5f * density), 0x44FFFFFF);
-        root.setBackground(bg);
-
-        // Icon
-        ImageView iconView = new ImageView(ctx);
-        iconView.setImageResource(R.drawable.ic_lock);
-        iconView.setColorFilter(0xFFF59E0B);
-        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams((int) (38 * density), (int) (38 * density));
-        icLp.bottomMargin = (int) (10 * density);
-        root.addView(iconView, icLp);
-
-        // Title
-        TextView tvTitle = new TextView(ctx);
-        tvTitle.setText(title != null ? title : ctx.getString(R.string.security_pin_title));
-        tvTitle.setTextSize(19);
-        tvTitle.setTextColor(0xFFFFFFFF);
-        tvTitle.setTypeface(outfit, Typeface.BOLD);
-        tvTitle.setGravity(Gravity.CENTER);
-        root.addView(tvTitle);
-
-        // Subtitle
-        TextView tvSub = new TextView(ctx);
-        tvSub.setText(subtitle != null ? subtitle : ctx.getString(R.string.pin_continue_prompt));
-        tvSub.setTextSize(13);
-        tvSub.setTextColor(0xB3FFFFFF);
-        tvSub.setTypeface(outfit, Typeface.NORMAL);
-        tvSub.setGravity(Gravity.CENTER);
-        tvSub.setPadding(0, (int) (4 * density), 0, (int) (16 * density));
-        root.addView(tvSub);
-
-        // PIN Dots Display
         LinearLayout dotsRow = new LinearLayout(ctx);
-        dotsRow.setOrientation(LinearLayout.HORIZONTAL);
-        dotsRow.setGravity(Gravity.CENTER);
-        dotsRow.setPadding(0, 0, 0, (int) (20 * density));
-
-        TextView[] dots = new TextView[4];
-        for (int i = 0; i < 4; i++) {
-            TextView dot = new TextView(ctx);
-            dot.setText("○");
-            dot.setTextSize(26);
-            dot.setTextColor(0x88FFFFFF);
-            dot.setPadding((int) (10 * density), 0, (int) (10 * density), 0);
-            dots[i] = dot;
-            dotsRow.addView(dot);
+        dotsRow.setPadding(0, 0, 0, (int) (10 * density));
+        View[] dots = new View[4];
+        for (int i = 0; i < dots.length; i++) {
+            dots[i] = new View(ctx);
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams((int) (14 * density), (int) (14 * density));
+            dotLp.setMargins((int) (9 * density), 0, (int) (9 * density), 0);
+            dotsRow.addView(dots[i], dotLp);
         }
-        root.addView(dotsRow);
-
+        pad.addView(dotsRow);
         Runnable updateDots = () -> {
-            for (int i = 0; i < 4; i++) {
-                if (i < pinBuilder.length()) {
-                    dots[i].setText("●");
-                    dots[i].setTextColor(0xFFF59E0B);
-                } else {
-                    dots[i].setText("○");
-                    dots[i].setTextColor(0x88FFFFFF);
-                }
+            for (int i = 0; i < dots.length; i++) {
+                GradientDrawable dot = new GradientDrawable();
+                dot.setShape(GradientDrawable.OVAL);
+                dot.setColor(i < pinBuilder.length() ? TvUiTokens.TEXT_PRIMARY : Color.TRANSPARENT);
+                dot.setStroke(Math.max(1, (int) (1.5f * density)), TvUiTokens.BORDER);
+                dots[i].setBackground(dot);
             }
         };
-        boolean[] verificationPending = {false};
+        updateDots.run();
 
-        // Keypad Grid (3 columns: 1-9, then Del, 0, OK)
+        // 1-9, then delete, 0, OK
         GridLayout grid = new GridLayout(ctx);
         grid.setColumnCount(3);
-        grid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
-
-        String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"};
         View firstKey = null;
-
-        for (String k : keys) {
-            Button btn = new Button(ctx);
-            btn.setText(k);
-            btn.setTextSize(18);
-            btn.setTypeface(outfit, Typeface.BOLD);
-            btn.setTextColor(0xFFFFFFFF);
-            btn.setFocusable(true);
-            btn.setClickable(true);
-
-            StateListDrawable sld = new StateListDrawable();
-            GradientDrawable f = new GradientDrawable();
-            f.setColor(k.equals("OK") ? 0xFF10B981 : 0xFF38BDF8);
-            f.setCornerRadius(14 * density);
-            GradientDrawable u = new GradientDrawable();
-            u.setColor(0x22FFFFFF);
-            u.setCornerRadius(14 * density);
-            u.setStroke((int) (1 * density), 0x33FFFFFF);
-            sld.addState(new int[]{android.R.attr.state_focused}, f);
-            sld.addState(new int[]{}, u);
-            btn.setBackground(sld);
-
-            btn.setOnFocusChangeListener((v, hasFocus) -> {
-                btn.setTextColor(hasFocus ? 0xFF000000 : 0xFFFFFFFF);
-                v.animate().scaleX(hasFocus ? 1.08f : 1.0f).scaleY(hasFocus ? 1.08f : 1.0f).setDuration(120).start();
-            });
-
-            btn.setOnClickListener(v -> {
+        for (String k : new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"}) {
+            TextView key = new TextView(ctx);
+            key.setText(k);
+            key.setTag("pin.key." + k);
+            key.setGravity(Gravity.CENTER);
+            key.setTextSize(TvUiTokens.NAV_ITEM_TEXT_SP);
+            key.setTypeface(font, Typeface.BOLD);
+            key.setTextColor(TvUiTokens.TEXT_PRIMARY);
+            key.setFocusable(true);
+            key.setClickable(true);
+            key.setDefaultFocusHighlightEnabled(false);
+            if (k.equals("⌫")) key.setContentDescription(ctx.getString(R.string.delete_action));
+            key.setBackground(TvFocusIndicator.createRoundedStateBackground(density, TvUiTokens.NAV_ROW_RADIUS_DP,
+                    TvUiTokens.SETTINGS_ROW_GLASS, TvUiTokens.SURFACE_FOCUSED,
+                    TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR));
+            key.setOnClickListener(v -> {
                 SoundEffects.playSelect();
                 // Only prevent overlapping crypto work while this PIN is being checked.
                 // PinAttemptLimiter decides separately when another try is allowed.
                 if (verificationPending[0]) return;
                 if (k.equals("⌫")) {
-                    if (pinBuilder.length() > 0) {
-                        pinBuilder.deleteCharAt(pinBuilder.length() - 1);
-                        updateDots.run();
-                    }
-                } else if (k.equals("OK")) {
-                    if (pinBuilder.length() == 4) {
-                        verifyPinAttempt(ctx, dialogHolder, pinBuilder, updateDots,
-                                verificationPending, callback);
-                    } else {
-                        TvFeedback.show(ctx, R.string.pin_four_digits, Toast.LENGTH_SHORT);
-                    }
+                    if (pinBuilder.length() > 0) pinBuilder.deleteCharAt(pinBuilder.length() - 1);
+                    updateDots.run();
+                    return;
+                }
+                if (!k.equals("OK") && pinBuilder.length() < 4) {
+                    pinBuilder.append(k);
+                    updateDots.run();
+                    if (pinBuilder.length() < 4) return;
+                }
+                // The fourth digit checks the PIN by itself.
+                if (pinBuilder.length() == 4) {
+                    verifyPinAttempt(ctx, dialogHolder, pinBuilder, updateDots, verificationPending, callback);
                 } else {
-                    if (pinBuilder.length() < 4) {
-                        pinBuilder.append(k);
-                        updateDots.run();
-                        if (pinBuilder.length() == 4) {
-                            // Auto-verify on 4th digit
-                            verifyPinAttempt(ctx, dialogHolder, pinBuilder, updateDots,
-                                    verificationPending, callback);
-                        }
-                    }
+                    TvFeedback.show(ctx, R.string.pin_four_digits, Toast.LENGTH_SHORT);
                 }
             });
-
-            GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
-            glp.width = (int) (68 * density);
-            glp.height = (int) (52 * density);
-            glp.setMargins((int) (6 * density), (int) (6 * density), (int) (6 * density), (int) (6 * density));
-            grid.addView(btn, glp);
-
-            if (firstKey == null) firstKey = btn;
+            GridLayout.LayoutParams keyLp = new GridLayout.LayoutParams();
+            keyLp.width = (int) (84 * density);
+            keyLp.height = (int) (TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP * density);
+            int gap = (int) (4 * density);
+            keyLp.setMargins(gap, gap, gap, gap);
+            grid.addView(key, keyLp);
+            if (firstKey == null) firstKey = key;
         }
-
-        root.addView(grid);
-
-        // Cancel Button
-        Button btnCancel = new Button(ctx);
-        btnCancel.setText(R.string.cancel_action);
-        btnCancel.setTextSize(13);
-        btnCancel.setTypeface(outfit, Typeface.NORMAL);
-        btnCancel.setTextColor(0xAAFFFFFF);
-        btnCancel.setBackgroundColor(Color.TRANSPARENT);
-        btnCancel.setFocusable(true);
-        btnCancel.setPadding(0, (int) (8 * density), 0, 0);
-        btnCancel.setOnFocusChangeListener((v, hasFocus) -> {
-            btnCancel.setTextColor(hasFocus ? 0xFFFFFFFF : 0xAAFFFFFF);
-        });
-        btnCancel.setOnClickListener(v -> {
-            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-            if (callback != null) callback.onCancelled();
-        });
-        root.addView(btnCancel);
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(ctx, R.style.Theme_TvHome_GlassDialog);
-        builder.setView(root);
-        AlertDialog dialog = builder.create();
-        dialogHolder[0] = dialog;
-        dialog.setOnCancelListener(d -> {
-            if (callback != null) callback.onCancelled();
-        });
-        dialog.show();
-        TvDialogStyle.applyCustom(dialog, ctx, 380, 0, 0.68f);
-
-        if (firstKey != null) firstKey.requestFocus();
+        pad.addView(grid);
+        sheet.view(pad);
+        sheet.cancel(ctx.getString(R.string.cancel_action));
+        sheet.focus(firstKey);
+        if (callback != null) sheet.dialog.setOnCancelListener(d -> callback.onCancelled());
+        sheet.show(SettingsSheet.QUESTION_WIDTH_DP);
     }
 }

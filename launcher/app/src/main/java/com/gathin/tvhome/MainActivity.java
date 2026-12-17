@@ -25,7 +25,6 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
@@ -41,8 +40,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
-import android.text.SpannableString;
-import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -5774,44 +5771,36 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     void showDockOrientationDialog() {
         DockPreferences current = DockPreferences.load(this);
-        String[] options = {
-                getString(R.string.dock_orientation_vertical),
-                getString(R.string.dock_orientation_horizontal)
-        };
-        int selected = current.orientation == DockPreferences.Orientation.VERTICAL ? 0 : 1;
-        new android.app.AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog)
-                .setTitle(R.string.dock_orientation_title)
-                .setSingleChoiceItems(options, selected, (dialog, which) -> {
-                    DockPreferences.Orientation orientation = which == 0
-                            ? DockPreferences.Orientation.VERTICAL : DockPreferences.Orientation.HORIZONTAL;
-                    if (!DockPreferences.save(this, orientation, current.capacity)) {
-                        TvFeedback.show(this, R.string.dock_settings_save_failed, Toast.LENGTH_SHORT);
-                        return;
-                    }
-                    dialog.dismiss();
-                    applyDockPreferenceChange();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        boolean vertical = current.orientation == DockPreferences.Orientation.VERTICAL;
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_dock, getString(R.string.dock_orientation_title),
+                getString(R.string.dock_orientation_sheet_summary));
+        sheet.choice("dock.horizontal", 0, getString(R.string.dock_orientation_horizontal),
+                getString(R.string.dock_orientation_horizontal_summary), !vertical,
+                () -> saveDockPreferences(DockPreferences.Orientation.HORIZONTAL, current.capacity));
+        sheet.choice("dock.vertical", 0, getString(R.string.dock_orientation_vertical),
+                getString(R.string.dock_orientation_vertical_summary), vertical,
+                () -> saveDockPreferences(DockPreferences.Orientation.VERTICAL, current.capacity));
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
     void showDockCapacityDialog() {
         DockPreferences current = DockPreferences.load(this);
-        String[] options = {"4", "5", "6"};
-        int selected = current.capacity == 4 ? 0 : current.capacity == 6 ? 2 : 1;
-        new android.app.AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog)
-                .setTitle(R.string.dock_capacity_title)
-                .setSingleChoiceItems(options, selected, (dialog, which) -> {
-                    int capacity = which == 0 ? 4 : which == 2 ? 6 : 5;
-                    if (!DockPreferences.save(this, current.orientation, capacity)) {
-                        TvFeedback.show(this, R.string.dock_settings_save_failed, Toast.LENGTH_SHORT);
-                        return;
-                    }
-                    dialog.dismiss();
-                    applyDockPreferenceChange();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_grid, getString(R.string.dock_capacity_title),
+                getString(R.string.dock_capacity_sheet_summary));
+        for (int capacity = 4; capacity <= 6; capacity++) {
+            final int chosen = capacity;
+            sheet.choice("dock.capacity." + capacity, 0, getString(R.string.app_count_value, capacity), null,
+                    current.capacity == capacity, () -> saveDockPreferences(current.orientation, chosen));
+        }
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
+
+    private void saveDockPreferences(DockPreferences.Orientation orientation, int capacity) {
+        if (!DockPreferences.save(this, orientation, capacity)) {
+            TvFeedback.show(this, R.string.dock_settings_save_failed, Toast.LENGTH_SHORT);
+            return;
+        }
+        applyDockPreferenceChange();
     }
 
     private void applyDockPreferenceChange() {
@@ -5831,599 +5820,184 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     void showSoundEffectsDialog() {
-        final String[] soundOptions = new String[]{
-                getString(R.string.sound_ps5_option),
-                getString(R.string.sound_switch_option),
-                getString(R.string.sound_xbox_option),
-                getString(R.string.sound_off_option)
-        };
-
-        final String[] soundKeys = new String[]{
-                SoundEffects.THEME_PS5,
-                SoundEffects.THEME_SWITCH,
-                SoundEffects.THEME_XBOX,
-                SoundEffects.THEME_OFF
-        };
-
-        String currentTheme = SoundEffects.getActiveTheme(this);
-        int selectedIndex = 0;
-        for (int i = 0; i < soundKeys.length; i++) {
-            if (soundKeys[i].equalsIgnoreCase(currentTheme)) {
-                selectedIndex = i;
-                break;
-            }
+        String[] keys = {SoundEffects.THEME_PS5, SoundEffects.THEME_SWITCH,
+                SoundEffects.THEME_XBOX, SoundEffects.THEME_OFF};
+        int[] summaries = {R.string.sound_ps5_summary, R.string.sound_switch_summary,
+                R.string.sound_xbox_summary, R.string.sound_off_summary};
+        String current = SoundEffects.getActiveTheme(this);
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_sound, getString(R.string.interface_sound_title),
+                getString(R.string.interface_sound_summary));
+        for (int i = 0; i < keys.length; i++) {
+            final String key = keys[i];
+            String name = SoundEffects.getThemeDisplayName(key, this);
+            sheet.choice("sound." + key, 0, name, getString(summaries[i]), key.equalsIgnoreCase(current), () -> {
+                SoundEffects.setTheme(this, key);
+                if (SoundEffects.THEME_OFF.equalsIgnoreCase(key)) {
+                    TvFeedback.show(this, R.string.sound_effects_off, Toast.LENGTH_SHORT);
+                } else {
+                    TvFeedback.show(this, getString(R.string.sound_effects_selected, name), Toast.LENGTH_SHORT);
+                    // Play sample of the selected theme
+                    handler.postDelayed(SoundEffects::playSelect, 120);
+                }
+            });
         }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle(R.string.sound_effects_title);
-        builder.setSingleChoiceItems(soundOptions, selectedIndex, (dialog, which) -> {
-            dialog.dismiss();
-            String chosenKey = soundKeys[which];
-            SoundEffects.setTheme(MainActivity.this, chosenKey);
-            String displayName = SoundEffects.getThemeDisplayName(chosenKey, this);
-
-            if (SoundEffects.THEME_OFF.equalsIgnoreCase(chosenKey)) {
-                TvFeedback.show(MainActivity.this, R.string.sound_effects_off, Toast.LENGTH_SHORT);
-            } else {
-                TvFeedback.show(MainActivity.this, getString(R.string.sound_effects_selected, displayName), Toast.LENGTH_SHORT);
-                // Play sample of the selected theme
-                handler.postDelayed(() -> SoundEffects.playSelect(), 120);
-            }
-        });
-        builder.setNegativeButton(R.string.close_label, (dialog, which) -> dialog.dismiss());
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleGlassDialog(dialog);
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
     void showLanguageDialog() {
         SoundEffects.playSelect();
-        final String[] langOptions = new String[]{
-                "🇮🇩 Bahasa Indonesia",
-                "🇬🇧 English"
-        };
-        final String[] langKeys = new String[]{
-                AppLanguage.LANG_ID,
-                AppLanguage.LANG_EN
-        };
+        String current = AppLanguage.getLanguage(this);
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_language, getString(R.string.app_language_title),
+                getString(R.string.app_language_summary));
+        sheet.choice("language.id", 0, "Bahasa Indonesia", null, AppLanguage.LANG_ID.equalsIgnoreCase(current),
+                () -> applyLanguage(AppLanguage.LANG_ID, current));
+        sheet.choice("language.en", 0, "English", null, AppLanguage.LANG_EN.equalsIgnoreCase(current),
+                () -> applyLanguage(AppLanguage.LANG_EN, current));
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
 
-        String currentLang = AppLanguage.getLanguage(this);
-        int selectedIndex = 0;
-        for (int i = 0; i < langKeys.length; i++) {
-            if (langKeys[i].equalsIgnoreCase(currentLang)) {
-                selectedIndex = i;
-                break;
-            }
+    private void applyLanguage(String chosenLang, String currentLang) {
+        boolean languageChanged = !chosenLang.equalsIgnoreCase(currentLang);
+        if (languageChanged && getIntent() != null) {
+            // Reopen Settings after recreation; its selected tab is persisted by B01.
+            getIntent().putExtra("open_settings", true);
         }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle("🌐 " + AppLanguage.strLanguage(this));
-        builder.setSingleChoiceItems(langOptions, selectedIndex, (dialog, which) -> {
-            dialog.dismiss();
-            String chosenLang = langKeys[which];
-            boolean languageChanged = !chosenLang.equalsIgnoreCase(currentLang);
-            if (languageChanged && getIntent() != null) {
-                // Reopen Settings after recreation; its selected tab and sidebar cursor are persisted by B01.
-                getIntent().putExtra("open_settings", true);
-            }
-            AppLanguage.setLanguage(MainActivity.this, chosenLang);
-            WeeklyAyah.setEnglish(MainActivity.this, AppLanguage.LANG_EN.equals(chosenLang));
-            WeeklyAyah.clearCache(MainActivity.this);
-            TvFeedback.show(MainActivity.this, AppLanguage.strLanguageChangedToast(MainActivity.this, chosenLang), Toast.LENGTH_SHORT);
-            if (languageChanged && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                recreate();
-            }
-        });
-        builder.setNegativeButton(AppLanguage.strClose(this), (dialog, which) -> dialog.dismiss());
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleGlassDialog(dialog);
+        AppLanguage.setLanguage(this, chosenLang);
+        WeeklyAyah.setEnglish(this, AppLanguage.LANG_EN.equals(chosenLang));
+        WeeklyAyah.clearCache(this);
+        TvFeedback.show(this, AppLanguage.strLanguageChangedToast(this, chosenLang), Toast.LENGTH_SHORT);
+        if (languageChanged && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            recreate();
+        }
     }
 
     void showAzanSettingsDialog() {
         SoundEffects.playSelect();
         Location.Zone chosenPlace = Location.chosen(this);
         String zoneCode = (chosenPlace != null) ? chosenPlace.code : "WLY01";
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        PrayerTimes.Day todayTimes = PrayerTimes.day(this, zoneCode, cal);
+        PrayerTimes.Day today = chosenPlace == null ? null
+                : PrayerTimes.day(this, zoneCode, java.util.Calendar.getInstance());
 
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        AlertDialog[] dialogHolder = new AlertDialog[1];
-
-        LinearLayout rootContainer = new LinearLayout(this);
-        rootContainer.setOrientation(LinearLayout.VERTICAL);
-        rootContainer.setPadding((int) (22 * density), (int) (16 * density), (int) (22 * density), (int) (16 * density));
-
-        // Header Title Row
-        LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout titleCol = new LinearLayout(this);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-
-        TextView titleView = new TextView(this);
-        titleView.setText(AppLanguage.strAzanSettingsHeaderTitle(this));
-        titleView.setTextSize(19);
-        titleView.setTextColor(0xFFFFFFFF);
-        titleView.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        titleView.setFontVariationSettings("'wght' 700");
-        titleView.setShadowLayer(4 * density, 0, 1 * density, 0xDD000000);
-        titleCol.addView(titleView);
-
-        TextView subView = new TextView(this);
-        subView.setText(AppLanguage.strAzanSettingsHeaderSub(this));
-        subView.setTextSize(12.5f);
-        subView.setTextColor(0xD9FFFFFF);
-        subView.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        subView.setFontVariationSettings("'wght' 600");
-        subView.setShadowLayer(3 * density, 0, 1 * density, 0xCC000000);
-        subView.setPadding(0, (int) (2 * density), 0, 0);
-        titleCol.addView(subView);
-
-        headerRow.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        rootContainer.addView(headerRow);
-
-        // Gap below header
-        View headerDivider = new View(this);
-        headerDivider.setBackgroundColor(0x22FFFFFF);
-        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, (int) (1 * density)));
-        divLp.topMargin = (int) (8 * density);
-        divLp.bottomMargin = (int) (8 * density);
-        rootContainer.addView(headerDivider, divLp);
-
-        // Content ScrollView with 2 balanced columns (16:9 widescreen layout)
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setFillViewport(true);
-
-        LinearLayout twoCols = new LinearLayout(this);
-        twoCols.setOrientation(LinearLayout.HORIZONTAL);
-
-        // --- LEFT COLUMN: A (Suis Utama) & B (Pilihan Waktu Solat) ---
-        LinearLayout leftCol = new LinearLayout(this);
-        leftCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams leftLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f);
-        leftLp.rightMargin = (int) (12 * density);
-        leftCol.setLayoutParams(leftLp);
-
-        // Bahagian A: Suis Utama
-        leftCol.addView(createDialogSectionHeader(AppLanguage.strAzanSectionMaster(this)));
-        final TextView masterStatusTag = new TextView(this);
-        LinearLayout masterRow = createDialogRow(
-                AppLanguage.strAzanMasterTitle(this),
-                AppLanguage.strAzanMasterDesc(this),
-                masterStatusTag,
-                null,
-                () -> {
-                    boolean nowOn = !Azan.isMasterEnabled(MainActivity.this);
-                    Azan.setMasterEnabled(MainActivity.this, nowOn);
-                    Azan.schedule(MainActivity.this, zoneCode);
-                    SoundEffects.playSelect();
-                    updateMasterTag(masterStatusTag, nowOn);
-                    TvFeedback.show(MainActivity.this, nowOn ? R.string.azan_popup_enabled : R.string.azan_popup_disabled, Toast.LENGTH_SHORT);
-                }
-        );
-        updateMasterTag(masterStatusTag, Azan.isMasterEnabled(this));
-        leftCol.addView(masterRow);
-
-        // Bahagian B: Pilihan Waktu Solat
-        leftCol.addView(createDialogSectionHeader(AppLanguage.strAzanSectionPrayers(this)));
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_mosque, getString(R.string.azan_settings_row_title),
+                getString(R.string.azan_sheet_summary));
         int[] prayers = {0, 2, 3, 4, 5};
-        String[] localizedPrayerNames = AppLanguage.getPrayerNames(this);
-        String[] prayerIcons = {"🌅 ", "☀️ ", "🌤️ ", "🌇 ", "🌙 "};
-
-        for (int i = 0; i < prayers.length; i++) {
-            final int pIdx = prayers[i];
-            String pName = prayerIcons[i] + localizedPrayerNames[pIdx];
-            String pTimeStr = "";
-            if (todayTimes != null && pIdx < todayTimes.minutes.length) {
-                int min = todayTimes.minutes[pIdx];
-                pTimeStr = String.format(Locale.ROOT, " • %02d:%02d", min / 60, min % 60);
+        View[] prayerRows = new View[prayers.length];
+        Runnable showWhetherPrayersApply = () -> {
+            boolean on = Azan.isMasterEnabled(this);
+            for (View row : prayerRows) {
+                row.setEnabled(on);
+                row.setFocusable(on);
+                row.setAlpha(on ? 1f : 0.45f);
             }
-
-            final TextView prayerTag = new TextView(this);
-            LinearLayout prayerRow = createDialogRow(
-                    pName + pTimeStr,
-                    null,
-                    prayerTag,
-                    null,
-                    () -> {
-                        boolean current = Azan.on(MainActivity.this, pIdx);
-                        Azan.set(MainActivity.this, pIdx, !current);
-                        Azan.schedule(MainActivity.this, zoneCode);
-                        SoundEffects.playSelect();
-                        updatePrayerTag(prayerTag, !current);
-                    }
-            );
-            updatePrayerTag(prayerTag, Azan.on(this, pIdx));
-            leftCol.addView(prayerRow);
-        }
-        twoCols.addView(leftCol);
-
-        // Subtle vertical divider between columns
-        View colDivider = new View(this);
-        colDivider.setBackgroundColor(0x1FFFFFFF);
-        LinearLayout.LayoutParams colDivLp = new LinearLayout.LayoutParams(Math.max(1, (int) (1 * density)), ViewGroup.LayoutParams.MATCH_PARENT);
-        colDivLp.leftMargin = (int) (4 * density);
-        colDivLp.rightMargin = (int) (12 * density);
-        twoCols.addView(colDivider, colDivLp);
-
-        // --- RIGHT COLUMN: C (Audio), D (Uji Popup), Panduan & Tutup ---
-        LinearLayout rightCol = new LinearLayout(this);
-        rightCol.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams rightLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-        rightCol.setLayoutParams(rightLp);
-
-        // Bahagian C: Audio
-        rightCol.addView(createDialogSectionHeader(AppLanguage.strAzanSectionAudio(this)));
-        final TextView soundTag = new TextView(this);
-        final TextView[] soundSubHolder = new TextView[1];
-        LinearLayout soundRow = createDialogRow(
-                AppLanguage.strAzanAudioCurrent(this),
-                Azan.soundLabel(Azan.getSoundChoice(this)),
-                soundTag,
-                soundSubHolder,
-                () -> {
-                    SoundEffects.playSelect();
-                    showAzanSoundChoiceSubDialog(() -> {
-                        if (soundSubHolder[0] != null) {
-                            soundSubHolder[0].setText(Azan.soundLabel(Azan.getSoundChoice(MainActivity.this)));
-                        }
-                    });
-                }
-        );
-        soundTag.setText(AppLanguage.strAzanAudioChangeBtn(this));
-        soundTag.setTextSize(12.5f);
-        soundTag.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        soundTag.setFontVariationSettings("'wght' 700");
-        soundTag.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{TvUiTokens.TEXT_PRIMARY, TvUiTokens.ACCENT_CYAN}));
-        rightCol.addView(soundRow);
-
-        // Bahagian D: Ujian Azan
-        rightCol.addView(createDialogSectionHeader(AppLanguage.strAzanSectionTest(this)));
-        final TextView testTag = new TextView(this);
-        LinearLayout testRow = createDialogRow(
-                AppLanguage.strAzanTestTitle(this),
-                AppLanguage.strAzanTestDesc(this),
-                testTag,
-                null,
-                () -> {
-                    SoundEffects.playSelect();
-                    if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-                    Intent azanIntent = new Intent(MainActivity.this, AzanActivity.class);
+        };
+        sheet.toggle("azan.master", R.drawable.ic_info, getString(R.string.azan_master_title),
+                getString(R.string.azan_master_summary), Azan.isMasterEnabled(this), on -> {
+                    Azan.setMasterEnabled(this, on);
+                    Azan.schedule(this, zoneCode);
+                    showWhetherPrayersApply.run();
+                });
+        sheet.row("azan.sound", R.drawable.ic_sound, getString(R.string.azan_sound_title), null,
+                () -> Azan.soundLabel(this, Azan.getSoundChoice(this)), this::showAzanSoundDialog);
+        sheet.row("azan.test", R.drawable.ic_play, getString(R.string.azan_test_title),
+                getString(R.string.azan_test_summary), null, () -> {
+                    Intent azanIntent = new Intent(this, AzanActivity.class);
                     azanIntent.putExtra("prayer", 4);
                     azanIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                     startActivity(azanIntent);
-                }
-        );
-        testTag.setText(AppLanguage.strAzanTestBtn(this));
-        testTag.setTextSize(13);
-        testTag.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        testTag.setFontVariationSettings("'wght' 700");
-        testTag.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{TvUiTokens.TEXT_PRIMARY, TvUiTokens.ACCENT_CYAN}));
-        rightCol.addView(testRow);
+                });
 
-        // Info Card
-        LinearLayout infoCard = new LinearLayout(this);
-        infoCard.setOrientation(LinearLayout.VERTICAL);
-        infoCard.setPadding((int) (12 * density), (int) (8 * density), (int) (12 * density), (int) (8 * density));
-        GradientDrawable infoBg = new GradientDrawable();
-        infoBg.setColor(0x12FFFFFF);
-        infoBg.setCornerRadius(9 * density);
-        infoBg.setStroke(Math.max(1, (int) (1 * density)), 0x22FFFFFF);
-        infoCard.setBackground(infoBg);
-
-        TextView infoText = new TextView(this);
-        infoText.setText(AppLanguage.strAzanInfoText(this));
-        infoText.setTextSize(11f);
-        infoText.setTextColor(0xB3FFFFFF);
-        infoText.setTypeface(getResources().getFont(R.font.inter), Typeface.NORMAL);
-        infoText.setFontVariationSettings("'wght' 500");
-        infoText.setLineSpacing(0, 1.25f);
-        infoCard.addView(infoText);
-
-        LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        infoLp.topMargin = (int) (4 * density);
-        infoLp.bottomMargin = (int) (5 * density);
-        infoCard.setLayoutParams(infoLp);
-        rightCol.addView(infoCard);
-
-        // Butang Tutup / Selesai
-        final TextView closeTag = new TextView(this);
-        LinearLayout closeRow = createDialogRow(
-                AppLanguage.strAzanCloseBtn(this),
-                null,
-                closeTag,
-                null,
-                () -> {
-                    SoundEffects.playSelect();
-                    if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-                }
-        );
-        closeTag.setText(AppLanguage.strClose(this).toUpperCase(Locale.ROOT));
-        closeTag.setTextSize(12.5f);
-        closeTag.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        closeTag.setFontVariationSettings("'wght' 700");
-        closeTag.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{TvUiTokens.TEXT_PRIMARY, TvUiTokens.TEXT_SECONDARY}));
-        rightCol.addView(closeRow);
-
-        twoCols.addView(rightCol);
-        scroll.addView(twoCols);
-        rootContainer.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        builder.setView(rootContainer);
-        AlertDialog dialog = builder.create();
-        dialogHolder[0] = dialog;
-        dialog.show();
-        styleGlassDialog(dialog);
-
-        // Set true 16:9 popup layout sizing with generous top & bottom margins
-        Window window = dialog.getWindow();
-        if (window != null) {
-            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-            int screenH = dm.heightPixels;
-            int screenW = dm.widthPixels;
-
-            // Target height: ~70% of screen height in 16:9 (e.g. 756px on 1080p, leaving 162px top & bottom margin)
-            int targetH = Math.round(screenH * 0.70f / 9f) * 9;
-            int targetW = targetH * 16 / 9;
-            if (targetW > (int) (screenW * 0.85f)) {
-                targetW = Math.round((screenW * 0.85f) / 16f) * 16;
-                targetH = targetW * 9 / 16;
+        sheet.section(getString(R.string.azan_prayers_section));
+        String[] names = AppLanguage.getPrayerNames(this);
+        for (int i = 0; i < prayers.length; i++) {
+            final int prayer = prayers[i];
+            String name = names[prayer];
+            if (today != null && prayer < today.minutes.length) {
+                int minutes = today.minutes[prayer];
+                name += String.format(Locale.ROOT, "  ·  %02d:%02d", minutes / 60, minutes % 60);
             }
-            window.setLayout(targetW, targetH);
-            window.setGravity(Gravity.CENTER);
+            prayerRows[i] = sheet.toggle("azan.prayer." + prayer, 0, name, null, Azan.on(this, prayer), on -> {
+                Azan.set(this, prayer, on);
+                Azan.schedule(this, zoneCode);
+            });
         }
+        showWhetherPrayersApply.run();
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
-    private void showAzanSoundChoiceSubDialog(Runnable onUpdated) {
-        final String[] soundKeys = new String[]{
-                Azan.SOUND_MAKKAH,
-                Azan.SOUND_MADINAH,
-                Azan.SOUND_KLCC,
-                Azan.SOUND_CHIME,
-                Azan.SOUND_SILENT
-        };
-
-        final String[] soundOptions = AppLanguage.strAzanSoundOptions(this);
-
-        String currentSound = Azan.getSoundChoice(this);
-        int selectedIndex = 0;
-        for (int i = 0; i < soundKeys.length; i++) {
-            if (soundKeys[i].equalsIgnoreCase(currentSound)) {
-                selectedIndex = i;
-                break;
-            }
+    private void showAzanSoundDialog() {
+        String[] keys = {Azan.SOUND_MAKKAH, Azan.SOUND_MADINAH, Azan.SOUND_KLCC, Azan.SOUND_CHIME, Azan.SOUND_SILENT};
+        String current = Azan.getSoundChoice(this);
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_sound, getString(R.string.azan_sound_title),
+                getString(R.string.azan_sound_summary));
+        for (String key : keys) {
+            String name = Azan.soundLabel(this, key);
+            sheet.choice("azan.sound." + key, 0, name, null, key.equalsIgnoreCase(current), () -> {
+                Azan.setSoundChoice(this, key);
+                Azan.fetch(this, key);
+                TvFeedback.show(this, getString(R.string.azan_audio_selected, name), Toast.LENGTH_SHORT);
+            });
         }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle(AppLanguage.strAzanChooseAudioTitle(this));
-        builder.setSingleChoiceItems(soundOptions, selectedIndex, (dialog, which) -> {
-            dialog.dismiss();
-            String chosen = soundKeys[which];
-            Azan.setSoundChoice(MainActivity.this, chosen);
-            SoundEffects.playSelect();
-            Azan.fetch(MainActivity.this, chosen);
-            TvFeedback.show(MainActivity.this, getString(R.string.azan_audio_selected, Azan.soundLabel(chosen)), Toast.LENGTH_SHORT);
-            if (onUpdated != null) onUpdated.run();
-        });
-        builder.setNegativeButton(AppLanguage.strBack(this), (dialog, which) -> dialog.dismiss());
-        AlertDialog d = builder.create();
-        d.show();
-        styleGlassDialog(d);
-
-        if (d.getWindow() != null) {
-            android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-            int w = Math.min((int) (540 * density), (int) (dm.widthPixels * 0.75f));
-            int h = Math.min((int) (400 * density), (int) (dm.heightPixels * 0.72f));
-            d.getWindow().setLayout(w, h);
-            d.getWindow().setGravity(Gravity.CENTER);
-        }
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
-    private void updateMasterTag(TextView tag, boolean on) {
-        tag.setText(on ? "ON" : "OFF");
-        tag.setTextSize(13);
-        tag.setTypeface(getResources().getFont(R.font.inter), Typeface.NORMAL);
-        tag.setFontVariationSettings(on ? "'wght' 700" : "'wght' 600");
-        int color = on ? TvUiTokens.ACCENT_CYAN : TvUiTokens.TEXT_SECONDARY;
-        tag.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{TvUiTokens.TEXT_PRIMARY, color}));
-    }
-
-    private void updatePrayerTag(TextView tag, boolean on) {
-        tag.setText(on ? "ON" : "OFF");
-        tag.setTextSize(13);
-        tag.setTypeface(getResources().getFont(R.font.inter), Typeface.NORMAL);
-        tag.setFontVariationSettings(on ? "'wght' 700" : "'wght' 600");
-        int color = on ? TvUiTokens.ACCENT_CYAN : TvUiTokens.TEXT_SECONDARY;
-        tag.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{TvUiTokens.TEXT_PRIMARY, color}));
-    }
-
-    private TextView createDialogSectionHeader(String title) {
-        TextView tv = new TextView(this);
-        tv.setText(title);
-        tv.setTextSize(11.5f);
-        tv.setTextColor(TvUiTokens.ACCENT_SECTION);
-        tv.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        tv.setFontVariationSettings("'wght' 700");
-        tv.setLetterSpacing(0.08f);
-        tv.setPadding(0, (int) (6 * density), 0, (int) (3 * density));
-        return tv;
-    }
-
-    private LinearLayout createDialogRow(String title, String subtitle, TextView tagView, TextView[] subHolderOut, Runnable onClick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setFocusable(true);
-        row.setClickable(true);
-        boolean hasSub = (subtitle != null && !subtitle.isEmpty());
-        int vPad = hasSub ? (int) (8 * density) : (int) (5 * density);
-        row.setPadding((int) (14 * density), vPad, (int) (14 * density), vPad);
-
-        StateListDrawable bg = new StateListDrawable();
-        GradientDrawable on = new GradientDrawable();
-        on.setColor(TvUiTokens.SURFACE_FOCUSED);
-        on.setCornerRadius(9 * density);
-        on.setStroke(Math.max(1, (int) (2 * density)), TvUiTokens.FOCUS_BORDER);
-        GradientDrawable off = new GradientDrawable();
-        off.setColor(0x223F4B56);
-        off.setCornerRadius(9 * density);
-        off.setStroke(Math.max(1, (int) density), 0x55DCE5ED);
-        bg.addState(new int[]{android.R.attr.state_focused}, on);
-        bg.addState(new int[]{}, off);
-        row.setBackground(bg);
-
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-        topRow.setDuplicateParentStateEnabled(true);
-
-        TextView rowTitle = new TextView(this);
-        rowTitle.setText(title);
-        rowTitle.setTextSize(15);
-        rowTitle.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{TvUiTokens.TEXT_PRIMARY, TvUiTokens.TEXT_PRIMARY}));
-        rowTitle.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        rowTitle.setFontVariationSettings("'wght' 700");
-        rowTitle.setShadowLayer(3 * density, 0, 1 * density, 0xCC000000);
-        rowTitle.setDuplicateParentStateEnabled(true);
-        topRow.addView(rowTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        if (tagView != null) {
-            tagView.setDuplicateParentStateEnabled(true);
-            topRow.addView(tagView);
-        }
-        row.addView(topRow);
-
-        final TextView finalRowSub;
-        if (subtitle != null && !subtitle.isEmpty()) {
-            TextView rowSub = new TextView(this);
-            rowSub.setText(subtitle);
-            rowSub.setTextSize(12.5f);
-            rowSub.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{TvUiTokens.TEXT_SECONDARY, TvUiTokens.TEXT_SECONDARY}));
-            rowSub.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-            rowSub.setFontVariationSettings("'wght' 600");
-            rowSub.setShadowLayer(2 * density, 0, 1 * density, 0xAA000000);
-            rowSub.setPadding(0, (int) (2 * density), 0, 0);
-            rowSub.setDuplicateParentStateEnabled(true);
-            row.addView(rowSub);
-            finalRowSub = rowSub;
-            if (subHolderOut != null) {
-                subHolderOut[0] = rowSub;
-            }
-        } else {
-            finalRowSub = null;
-        }
-
-        row.setOnFocusChangeListener((v, hasFocus) -> {
-            if (hasFocus) {
-                rowTitle.setShadowLayer(0, 0, 0, 0);
-                if (finalRowSub != null) finalRowSub.setShadowLayer(0, 0, 0, 0);
-            } else {
-                rowTitle.setShadowLayer(3 * density, 0, 1 * density, 0xCC000000);
-                if (finalRowSub != null) finalRowSub.setShadowLayer(2 * density, 0, 1 * density, 0xAA000000);
-            }
-        });
-
-        row.setOnClickListener(v -> {
-            if (onClick != null) onClick.run();
-        });
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = hasSub ? (int) (5 * density) : (int) (3 * density);
-        row.setLayoutParams(lp);
-
-        return row;
-    }
-
-    void showRestartDialog() {        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle(AppLanguage.strRestartTitle(this));
-        builder.setMessage(AppLanguage.strRestartMsg(this));
-        builder.setPositiveButton(AppLanguage.strRestartConfirm(this), (dialog, which) -> {
-            dialog.dismiss();
-            handler.postDelayed(() -> {
-                boolean requested = HomeKeyService.restartTv(MainActivity.this);                String message = requested
-                        ? getString(R.string.restart_tv_requested)
-                        : getString(R.string.restart_tv_failed);
-                TvFeedback.show(MainActivity.this, message, Toast.LENGTH_LONG);
-            }, 300);
-        });
-        builder.setNegativeButton(AppLanguage.strCancel(this), (dialog, which) -> dialog.dismiss());
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleGlassDialog(dialog);
-        Button positive = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
-        if (positive != null) positive.requestFocus();
+    void showRestartDialog() {
+        showPowerQuestion(R.drawable.ic_restart, R.string.restart_tv_title, R.string.restart_tv_question,
+                R.string.restart_tv_action, () -> handler.postDelayed(() -> TvFeedback.show(this,
+                        HomeKeyService.restartTv(this) ? R.string.restart_tv_requested : R.string.restart_tv_failed,
+                        Toast.LENGTH_LONG), 300));
     }
 
     void showTurnOffDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle(AppLanguage.strTurnOffTitle(this));
-        builder.setMessage(AppLanguage.strTurnOffMsg(this));
-        builder.setPositiveButton(AppLanguage.strTurnOffConfirm(this), (dialog, which) -> {
-            dialog.dismiss();
-            boolean requested = HomeKeyService.turnOffTv(MainActivity.this);
-            TvFeedback.show(MainActivity.this, requested
-                    ? getString(R.string.power_menu_opened)
-                    : getString(R.string.power_menu_failed),
-                    Toast.LENGTH_LONG);
-        });
-        builder.setNegativeButton(AppLanguage.strCancel(this), (dialog, which) -> dialog.dismiss());
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleGlassDialog(dialog);
-        Button positive = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
-        if (positive != null) positive.requestFocus();
+        showPowerQuestion(R.drawable.ic_power, R.string.power_tv_title, R.string.power_tv_question,
+                R.string.power_tv_action, () -> TvFeedback.show(this,
+                        HomeKeyService.turnOffTv(this) ? R.string.power_menu_opened : R.string.power_menu_failed,
+                        Toast.LENGTH_LONG));
+    }
+
+    /** Android lets only the accessibility service open the power menu. Without it, offer the way to turn it on. */
+    private void showPowerQuestion(int icon, int title, int question, int action, Runnable request) {
+        if (DeviceSettingsStatus.isAccessibilityServiceEnabled(this, HomeKeyService.class)) {
+            SettingsSheet.question(this, icon, getString(title), getString(question), getString(action), request)
+                    .show(SettingsSheet.QUESTION_WIDTH_DP);
+            return;
+        }
+        SettingsSheet.question(this, icon, getString(title), getString(R.string.power_service_needed),
+                getString(R.string.open_settings_action), () -> {
+                    if (!SystemSettingsAccess.open(this, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                            new Intent(Settings.ACTION_SETTINGS))) {
+                        TvFeedback.show(this, R.string.android_settings_unavailable, Toast.LENGTH_LONG);
+                    }
+                }).show(SettingsSheet.QUESTION_WIDTH_DP);
     }
 
     void showCleanTvCacheDialog() {
         SoundEffects.playSelect();
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle(AppLanguage.strCleanCacheTitle(this));
-
-        long freeBytes = CacheCleaner.getFreeStorageBytes();
-        long totalBytes = CacheCleaner.getTotalStorageBytes();
-        int usedPct = CacheCleaner.usedPercent();
-        String freeStr = android.text.format.Formatter.formatFileSize(this, freeBytes);
-        String totalStr = android.text.format.Formatter.formatFileSize(this, totalBytes);
-
-        String msg = AppLanguage.strCleanCacheMsg(this, freeStr, totalStr, 100 - usedPct, usedPct);
-        builder.setMessage(msg);
-
-        builder.setPositiveButton(AppLanguage.strCleanCacheStart(this), (dialog, which) -> {
-            dialog.dismiss();
-            TvFeedback.show(MainActivity.this, AppLanguage.strCleanCacheToast(MainActivity.this), Toast.LENGTH_SHORT);
-
-            java.lang.ref.WeakReference<MainActivity> activityRef =
-                    new java.lang.ref.WeakReference<>(MainActivity.this);
-            CacheCleaner.cleanNow(MainActivity.this, (bytesFreed, percentBefore, percentAfter, systemTrimmed) -> {
+        String free = android.text.format.Formatter.formatFileSize(this, CacheCleaner.getFreeStorageBytes());
+        String total = android.text.format.Formatter.formatFileSize(this, CacheCleaner.getTotalStorageBytes());
+        SettingsSheet.question(this, R.drawable.ic_clean, getString(R.string.clear_tv_cache_title),
+                getString(R.string.cache_question, free, total), getString(R.string.cache_action), () -> {
+            TvFeedback.show(this, R.string.cache_cleaning, Toast.LENGTH_SHORT);
+            java.lang.ref.WeakReference<MainActivity> activityRef = new java.lang.ref.WeakReference<>(this);
+            CacheCleaner.cleanNow(this, (bytesFreed, percentBefore, percentAfter, systemTrimmed) -> {
                 MainActivity activity = activityRef.get();
-                if (activity == null || activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()) return;
-
-                SoundEffects.playSelect();
-                String freedStr = android.text.format.Formatter.formatFileSize(activity, bytesFreed);
-                String resultMsg = AppLanguage.strCleanCacheDoneMsg(activity, freedStr, bytesFreed > 0);
-                String systemStatus = activity.getString(systemTrimmed
-                        ? R.string.cache_system_trim_success : R.string.cache_system_trim_skipped);
-
-                AlertDialog resDialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
-                        .setTitle(AppLanguage.strCleanCacheDoneTitle(activity))
-                        .setMessage(resultMsg + "\n\n" + systemStatus
-                                + AppLanguage.strCleanCacheUsageLine(activity, percentBefore, percentAfter))
-                        .setPositiveButton(AppLanguage.strDone(activity), (d, w) -> d.dismiss())
-                        .create();
-                resDialog.show();
-                activity.styleDeviceSettingsPopup(resDialog, 600, 0);
-                Button btnOk = resDialog.getButton(DialogInterface.BUTTON_POSITIVE);
-                if (btnOk != null) btnOk.requestFocus();
+                if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+                activity.showCacheResult(bytesFreed, percentBefore, percentAfter, systemTrimmed);
             });
-        });
-        builder.setNegativeButton(AppLanguage.strCancel(this), (dialog, which) -> dialog.dismiss());
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleDeviceSettingsPopup(dialog, 600, 0);
-        Button btnPos = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
-        if (btnPos != null) btnPos.requestFocus();
+        }).show(SettingsSheet.QUESTION_WIDTH_DP);
+    }
+
+    private void showCacheResult(long bytesFreed, int percentBefore, int percentAfter, boolean systemTrimmed) {
+        SoundEffects.playSelect();
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_clean, getString(R.string.cache_result_title), null);
+        sheet.facts(getString(R.string.cache_result_title), new String[][]{
+                {getString(R.string.cache_freed_label), bytesFreed > 0
+                        ? android.text.format.Formatter.formatFileSize(this, bytesFreed)
+                        : getString(R.string.cache_nothing_to_free)},
+                {getString(R.string.cache_used_label), percentBefore + "% → " + percentAfter + "%"},
+                {getString(R.string.cache_system_label), getString(systemTrimmed
+                        ? R.string.cache_system_done : R.string.cache_system_not_allowed)}});
+        sheet.primary(getString(R.string.close_label), sheet.dialog::dismiss);
+        sheet.show(SettingsSheet.QUESTION_WIDTH_DP);
     }
 
     String getAppVersionName() {
@@ -6436,48 +6010,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     void showManualUpdateDialog() {
         SoundEffects.playSelect();
-        View view = getLayoutInflater().inflate(R.layout.dialog_ota_update, null);
-
-        TextView tvVersionSubtitle = view.findViewById(R.id.tvVersionSubtitle);
-        TextView tvManualStatus = view.findViewById(R.id.tvManualStatus);
-        TextView btnCheckNow = view.findViewById(R.id.btnCheckNow);
-        TextView btnClose = view.findViewById(R.id.btnClose);
-
-        if (tvVersionSubtitle != null) {
-            tvVersionSubtitle.setText(getString(R.string.ota_version_subtitle_dynamic, getAppVersionName()));
-        }
-        if (tvManualStatus != null) {
-            tvManualStatus.setText(R.string.ota_manual_update_status);
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setView(view);
-        AlertDialog dialog = builder.create();
-
-        View.OnFocusChangeListener focusListener = (v, hasFocus) -> {
-            if (hasFocus) SoundEffects.playNav();
-        };
-        if (btnCheckNow != null) {
-            btnCheckNow.setTextColor(TvUiTokens.TEXT_PRIMARY);
-            btnCheckNow.setOnFocusChangeListener(focusListener);
-            btnCheckNow.setOnClickListener(v -> {
-                SoundEffects.playSelect();
-                dialog.dismiss();
+        boolean available = AppUpdateManager.UPDATE_CHANNEL_ENABLED;
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_update, getString(R.string.check_updates_title),
+                getString(R.string.version_value, getAppVersionName()));
+        sheet.note(getString(available ? R.string.ota_manual_update_status : R.string.update_no_release_yet));
+        if (available) {
+            sheet.cancel(getString(R.string.close_label));
+            sheet.primary(getString(R.string.ota_check_now), () -> {
+                sheet.dialog.dismiss();
                 AppUpdateManager.checkForUpdates(MainActivity.this, true);
             });
         }
-        if (btnClose != null) {
-            btnClose.setTextColor(TvUiTokens.TEXT_PRIMARY);
-            btnClose.setOnFocusChangeListener(focusListener);
-            btnClose.setOnClickListener(v -> {
-                SoundEffects.playSelect();
-                dialog.dismiss();
-            });
-        }
-
-        dialog.show();
-        styleDeviceSettingsPopup(dialog, 460, 0);
-        if (btnCheckNow != null) btnCheckNow.requestFocus();
+        sheet.show(SettingsSheet.QUESTION_WIDTH_DP);
     }
 
     private void updateNowPlayingUi(NowPlayingManager.MediaInfo info) {
@@ -6878,202 +6422,71 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         showWallpaperCollectionDialog(true);
     }
 
+    /** What each collection is called in the app's language; the keys are internal. */
+    private String wallpaperCollectionName(String category) {
+        int name = "Natural".equalsIgnoreCase(category) ? R.string.wallpaper_natural
+                : "Skyscraper".equalsIgnoreCase(category) ? R.string.wallpaper_skyscraper
+                : "Space".equalsIgnoreCase(category) ? R.string.wallpaper_space
+                : "Ocean".equalsIgnoreCase(category) ? R.string.wallpaper_ocean
+                : "Minimalist".equalsIgnoreCase(category) ? R.string.wallpaper_minimalist
+                : "Custom".equalsIgnoreCase(category) ? R.string.wallpaper_manage_title_card
+                : R.string.wallpaper_default;
+        return getString(name);
+    }
+
+    String getWallpaperCollectionSummary() {
+        return wallpaperCollectionName(getActiveWallpaperCategory());
+    }
+
+    private File[] uploadedWallpapers() {
+        File[] files = new File(getFilesDir(), "custom_wallpapers")
+                .listFiles((dir, name) -> UploadFilePolicy.isSafeStoredImageName(name));
+        if (files == null) return new File[0];
+        Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        return files;
+    }
+
     private void showWallpaperCollectionDialog(boolean returnToQuickControl) {
-        File customDir = new File(getFilesDir(), "custom_wallpapers");
-        File[] customFiles = customDir.listFiles((dir, name) -> UploadFilePolicy.isSafeStoredImageName(name));
-        int customCount = (customFiles != null) ? customFiles.length : 0;
-
-        String currentKey = getActiveWallpaperCategory();
-
-        class WallpaperOption {
-            final String key;
-            final String title;
-            final String subtitle;
-            WallpaperOption(String key, String title, String subtitle) {
-                this.key = key;
-                this.title = title;
-                this.subtitle = subtitle;
-            }
+        String current = getActiveWallpaperCategory();
+        String[] keys = {"Default", "Natural", "Skyscraper", "Space", "Ocean", "Minimalist"};
+        int[] summaries = {R.string.wallpaper_default_summary, R.string.wallpaper_natural_summary,
+                R.string.wallpaper_skyscraper_summary, R.string.wallpaper_space_summary,
+                R.string.wallpaper_ocean_summary, R.string.wallpaper_minimalist_summary};
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_wallpaper,
+                getString(R.string.wallpaper_collection_title), getString(R.string.wallpaper_collection_sheet_summary));
+        for (int i = 0; i < keys.length; i++) {
+            final String key = keys[i];
+            sheet.choice("wallpaper." + key, 0, wallpaperCollectionName(key), getString(summaries[i]),
+                    key.equalsIgnoreCase(current), () -> switchWallpaperCategory(key));
         }
-
-        String curLang = AppLanguage.getLanguage(this);
-        List<WallpaperOption> options = new ArrayList<>();
-
-        // Bundled default wallpaper: available offline and separate from downloadable collections.
-        String tDef = AppLanguage.LANG_EN.equals(curLang) ? "🌄 Default Wallpaper" : "🌄 Wallpaper Default";
-        String sDef = AppLanguage.LANG_EN.equals(curLang) ? "Kabut Pagi Dempo • Built-in launcher wallpaper" : "Kabut Pagi Dempo • Wallpaper bawaan launcher";
-        options.add(new WallpaperOption("Default", tDef, sDef));
-
-        // Category 2: Natural
-        String tNat = AppLanguage.LANG_EN.equals(curLang) ? "🌿 Nature & Landscapes" : (AppLanguage.LANG_ID.equals(curLang) ? "🌿 Alam Semesta & Lanskap" : "🌿 Alam Semula Jadi & Landskap");
-        String sNat = AppLanguage.LANG_EN.equals(curLang) ? "Mountains, Forests & Aurora 4K" : (AppLanguage.LANG_ID.equals(curLang) ? "Pegunungan, Hutan & Aurora 4K" : "Pergunungan, Rimba & Aurora 4K");
-        options.add(new WallpaperOption("Natural", tNat, sNat));
-
-        // Category 3: Skyscraper
-        String tSky = AppLanguage.LANG_EN.equals(curLang) ? "🏙️ Skyscrapers & Cities" : (AppLanguage.LANG_ID.equals(curLang) ? "🏙️ Pencakar Langit & Kota" : "🏙️ Pencakar Langit & Bandar Raya");
-        String sSky = AppLanguage.LANG_EN.equals(curLang) ? "Modern Metropolis & Architecture" : (AppLanguage.LANG_ID.equals(curLang) ? "Metropolis Modern & Arsitektur" : "Metropolis Moden & Seni Bina");
-        options.add(new WallpaperOption("Skyscraper", tSky, sSky));
-
-        // Category 4: Space
-        String tSpc = AppLanguage.LANG_EN.equals(curLang) ? "🌌 Space & Cosmos" : (AppLanguage.LANG_ID.equals(curLang) ? "🌌 Luar Angkasa & Kosmos" : "🌌 Angkasa & Kosmos");
-        String sSpc = AppLanguage.LANG_EN.equals(curLang) ? "Galaxies, Nebulae & Stars (Deep Space)" : (AppLanguage.LANG_ID.equals(curLang) ? "Galaksi, Nebula & Bintang (Deep Space)" : "Galaksi, Nebula & Bintang (Deep Space)");
-        options.add(new WallpaperOption("Space", tSpc, sSpc));
-
-        // Category 5: Ocean
-        String tOcn = AppLanguage.LANG_EN.equals(curLang) ? "🌊 Oceans & Coastlines" : (AppLanguage.LANG_ID.equals(curLang) ? "🌊 Lautan & Pesisir Pantai" : "🌊 Lautan & Pesisir Pantai");
-        String sOcn = AppLanguage.LANG_EN.equals(curLang) ? "Crystal Clear Waters, Reefs & Beaches" : (AppLanguage.LANG_ID.equals(curLang) ? "Air Jernih, Terumbu Karang & Pantai" : "Air Jernih, Terumbu Karang & Pantai");
-        options.add(new WallpaperOption("Ocean", tOcn, sOcn));
-
-        // Category 6: Minimalist
-        String tMin = AppLanguage.LANG_EN.equals(curLang) ? "🔲 Dark Minimalist (OLED)" : (AppLanguage.LANG_ID.equals(curLang) ? "🔲 Minimalis Gelap (OLED)" : "🔲 Minimalis Gelap (OLED)");
-        String sMin = AppLanguage.LANG_EN.equals(curLang) ? "20 Dark Wallpaper Images • Optimized for OLED" : (AppLanguage.LANG_ID.equals(curLang) ? "20 Koleksi Wallpaper Gelap • Khusus Layar OLED" : "20 Koleksi Wallpaper Gelap • Khas Skrin OLED");
-        options.add(new WallpaperOption("Minimalist", tMin, sMin));
-
-        // Category 7: Manage Custom
-        String tCst = AppLanguage.LANG_EN.equals(curLang) ? "📁 Manage Uploaded Photos" : (AppLanguage.LANG_ID.equals(curLang) ? "📁 Kelola Foto yang Diunggah" : "📁 Urus Gambar Dimuat Naik");
-        String sCst = customCount > 0
-                ? (AppLanguage.LANG_EN.equals(curLang) ? (customCount + " uploaded photos • QR / Slideshow") : (AppLanguage.LANG_ID.equals(curLang) ? (customCount + " foto diunggah • QR / Slideshow") : (customCount + " foto dimuat naik • QR / Slideshow")))
-                : (AppLanguage.LANG_EN.equals(curLang) ? "Upload personal photos via phone" : (AppLanguage.LANG_ID.equals(curLang) ? "Unggah foto pribadi lewat ponsel" : "Muat naik foto peribadi melalui telefon"));
-        options.add(new WallpaperOption("MANAGE_CUSTOM", tCst, sCst));
-
-        boolean isDescOn = isWallpaperDescEnabled();
-
-        String tDsc = (AppLanguage.LANG_EN.equals(curLang) ? "🏷️ Image Title & Info: " : (AppLanguage.LANG_ID.equals(curLang) ? "🏷️ Info & Deskripsi Gambar: " : "🏷️ Info & Deskripsi Gambar: ")) + (isDescOn ? (AppLanguage.LANG_EN.equals(curLang) ? "ON" : (AppLanguage.LANG_ID.equals(curLang) ? "Aktif (ON)" : "Dihidupkan (ON)")) : (AppLanguage.LANG_EN.equals(curLang) ? "OFF" : (AppLanguage.LANG_ID.equals(curLang) ? "Mati (OFF)" : "Dimatikan (OFF)")));
-        String sDsc = isDescOn
-                ? (AppLanguage.LANG_EN.equals(curLang) ? "Display title and description on home screen" : (AppLanguage.LANG_ID.equals(curLang) ? "Tampilkan judul dan deskripsi gambar di layar utama" : "Paparkan tajuk dan penerangan gambar di skrin utama"))
-                : (AppLanguage.LANG_EN.equals(curLang) ? "Hide text for a clean screen display" : (AppLanguage.LANG_ID.equals(curLang) ? "Sembunyikan teks untuk tampilan layar bersih" : "Sembunyikan teks untuk paparan skrin bersih (Clean Look)"));
-        options.add(new WallpaperOption("TOGGLE_DESC", tDsc, sDsc));
-
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding((int) (20 * density), (int) (16 * density), (int) (20 * density), (int) (12 * density));
-
-        // Header Title
-        TextView titleView = new TextView(this);
-        titleView.setText(AppLanguage.strWallpaperDialogTitle(this));
-        titleView.setTextSize(19);
-        titleView.setTextColor(0xFFFFFFFF);
-        titleView.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        titleView.setFontVariationSettings("'wght' 700");
-        titleView.setShadowLayer(4 * density, 0, 1 * density, 0xDD000000);
-        layout.addView(titleView);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-
-        AlertDialog[] dialogHolder = new AlertDialog[1];
-        View[] viewToFocus = new View[1];
-
-        for (int i = 0; i < options.size(); i++) {
-            WallpaperOption opt = options.get(i);
-            boolean isActive = opt.key.equalsIgnoreCase(currentKey);
-
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setFocusable(true);
-            row.setClickable(true);
-            row.setPadding((int) (TvUiTokens.CARD_PADDING_HORIZONTAL_DP * density),
-                    (int) (8 * density), (int) (TvUiTokens.CARD_PADDING_HORIZONTAL_DP * density),
-                    (int) (8 * density));
-            row.setSelected(isActive);
-
-            row.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
-                    density, TvUiTokens.CARD_RADIUS_DP, TvUiTokens.SURFACE,
-                    TvUiTokens.NAV_ITEM_SELECTED, TvUiTokens.SURFACE_FOCUSED,
-                    TvUiTokens.BORDER, TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.FOCUS_BORDER));
-
-            // Row horizontal container for Title + Active tag
-            LinearLayout topRow = new LinearLayout(this);
-            topRow.setOrientation(LinearLayout.HORIZONTAL);
-            topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-            TextView rowTitle = new TextView(this);
-            rowTitle.setText(opt.title);
-            rowTitle.setTextSize(TvUiTokens.CARD_TITLE_SP);
-            rowTitle.setSingleLine(true);
-            rowTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            rowTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
-            rowTitle.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-            rowTitle.setFontVariationSettings("'wght' 700");
-            
-            topRow.addView(rowTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView activeTag = null;
-            if (isActive) {
-                activeTag = new TextView(this);
-                activeTag.setText("✓ " + AppLanguage.strNowBadge(this));
-                activeTag.setTextSize(13);
-                activeTag.setTextColor(TvUiTokens.ACCENT_SECTION);
-                activeTag.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-                activeTag.setFontVariationSettings("'wght' 700");
-                topRow.addView(activeTag);
-            }
-            row.addView(topRow);
-
-            final String chosenKey = opt.key;
-            row.setOnClickListener(v -> {
-                if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-                SoundEffects.playSelect();
-                if ("TOGGLE_DESC".equals(chosenKey)) {
-                    boolean current = isWallpaperDescEnabled();
-                    boolean newMode = !current;
-                    setWallpaperDescEnabled(newMode);
-                    if (!newMode) {
-                        if (heroShelf != null) {
-                            heroShelf.animate().cancel();
-                            heroShelf.setAlpha(0f);
-                            heroShelf.setVisibility(View.GONE);
-                        }
-                        TvFeedback.show(MainActivity.this, R.string.wallpaper_description_disabled, Toast.LENGTH_SHORT);
-                    } else {
-                        if (heroShelf != null && !isCustomWallpaper()) {
-                            heroShelf.setVisibility(View.VISIBLE);
-                            heroShelf.setAlpha(1f);
-                            if (wallpapers != null && !wallpapers.isEmpty()) {
-                                int curIdx = getSharedPreferences("wallpaper", MODE_PRIVATE).getInt("index", 0);
-                                if (curIdx >= 0 && curIdx < wallpapers.size()) {
-                                    setPlace(wallpapers.get(curIdx));
-                                }
-                            }
-                        }
-                        TvFeedback.show(MainActivity.this, R.string.wallpaper_description_enabled, Toast.LENGTH_SHORT);
-                    }
-                    if (returnToQuickControl) showWallpaperDialog();
-                    else showWallpaperCollectionDialog(false);
-                } else if ("MANAGE_CUSTOM".equals(chosenKey)) {
+        LinearLayout own = sheet.row("wallpaper.own", R.drawable.ic_upload, getString(R.string.wallpaper_manage_title_card),
+                getString(R.string.wallpaper_manage_summary_card),
+                () -> getString(R.string.photo_count_value, uploadedWallpapers().length), () -> {
+                    sheet.dialog.dismiss();
                     showCustomWallpaperManagerDialog(returnToQuickControl);
-                } else {
-                    switchWallpaperCategory(chosenKey);
-                }
-            });
+                });
+        if ("Custom".equalsIgnoreCase(current)) sheet.focus(own);
+        sheet.section(getString(R.string.wallpaper_display_section));
+        sheet.toggle("wallpaper.description", R.drawable.ic_info, getString(R.string.wallpaper_description_title),
+                getString(R.string.wallpaper_description_summary), isWallpaperDescEnabled(), this::showWallpaperDescription);
+        if (returnToQuickControl) sheet.onBack(this::showWallpaperDialog);
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
 
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rlp.bottomMargin = (int) (5 * density);
-            list.addView(row, rlp);
-
-            if (isActive && viewToFocus[0] == null) {
-                viewToFocus[0] = row;
-
+    private void showWallpaperDescription(boolean shown) {
+        setWallpaperDescEnabled(shown);
+        if (heroShelf == null) return;
+        if (!shown) {
+            heroShelf.animate().cancel();
+            heroShelf.setAlpha(0f);
+            heroShelf.setVisibility(View.GONE);
+        } else if (!isCustomWallpaper()) {
+            heroShelf.setVisibility(View.VISIBLE);
+            heroShelf.setAlpha(1f);
+            if (wallpapers != null && !wallpapers.isEmpty()) {
+                int index = getSharedPreferences("wallpaper", MODE_PRIVATE).getInt("index", 0);
+                if (index >= 0 && index < wallpapers.size()) setPlace(wallpapers.get(index));
             }
-        }
-
-        scroll.addView(list);
-        layout.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setView(layout);
-        builder.setNegativeButton(AppLanguage.strClose(this), (d, w) -> d.dismiss());
-        AlertDialog dialog = builder.create();
-        dialogHolder[0] = dialog;
-        dialog.show();
-        styleGlassDialog(dialog, 560, 500);
-
-        if (viewToFocus[0] != null) {
-            viewToFocus[0].requestFocus();
-        } else if (list.getChildCount() > 0) {
-            list.getChildAt(0).requestFocus();
         }
     }
 
@@ -7083,157 +6496,34 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     private void showWallpaperIntervalDialog(boolean returnToQuickControl) {
         SoundEffects.playSelect();
-        class IntervalOption {
-            final int minutes;
-            final String title;
-            final String subtitle;
-            IntervalOption(int minutes, String title, String subtitle) {
-                this.minutes = minutes;
-                this.title = title;
-                this.subtitle = subtitle;
-            }
-        }
-
-        String curLang = AppLanguage.getLanguage(this);
-        List<IntervalOption> options = new ArrayList<>();
-        options.add(new IntervalOption(1,
-                AppLanguage.LANG_EN.equals(curLang) ? "⚡ 1 Minute" : (AppLanguage.LANG_ID.equals(curLang) ? "⚡ 1 Menit" : "⚡ 1 Minit"),
-                AppLanguage.LANG_EN.equals(curLang) ? "Fast • Ideal for demonstration & testing" : (AppLanguage.LANG_ID.equals(curLang) ? "Cepat • Cocok untuk demonstrasi & pengujian" : "Pantas • Sesuai untuk demonstrasi & ujian")));
-        options.add(new IntervalOption(5,
-                AppLanguage.LANG_EN.equals(curLang) ? "⭐ 5 Minutes (Recommended)" : (AppLanguage.LANG_ID.equals(curLang) ? "⭐ 5 Menit (Disarankan)" : "⭐ 5 Minit (Disyorkan)"),
-                AppLanguage.LANG_EN.equals(curLang) ? "Dynamic display, changes fresh every 5 minutes" : (AppLanguage.LANG_ID.equals(curLang) ? "Tampilan dinamis, berganti segar tiap 5 menit" : "Paparan dinamik, bertukar segar setiap 5 minit")));
-        options.add(new IntervalOption(10,
-                AppLanguage.LANG_EN.equals(curLang) ? "⭐ 10 Minutes (Recommended)" : (AppLanguage.LANG_ID.equals(curLang) ? "⭐ 10 Menit (Disarankan)" : "⭐ 10 Minit (Disyorkan)"),
-                AppLanguage.LANG_EN.equals(curLang) ? "Balanced cadence for relaxed viewing" : (AppLanguage.LANG_ID.equals(curLang) ? "Keseimbangan pas untuk kenyamanan santai" : "Keseimbangan sempurna untuk tontonan santai")));
-        options.add(new IntervalOption(15,
-                AppLanguage.LANG_EN.equals(curLang) ? "⏱️ 15 Minutes" : (AppLanguage.LANG_ID.equals(curLang) ? "⏱️ 15 Menit" : "⏱️ 15 Minit"),
-                AppLanguage.LANG_EN.equals(curLang) ? "Quarter-hour rotation" : (AppLanguage.LANG_ID.equals(curLang) ? "Rotasi santai setiap seperempat jam" : "Pertukaran santai suku jam")));
-        options.add(new IntervalOption(30,
-                AppLanguage.LANG_EN.equals(curLang) ? "⏱️ 30 Minutes" : (AppLanguage.LANG_ID.equals(curLang) ? "⏱️ 30 Menit" : "⏱️ 30 Minit"),
-                AppLanguage.LANG_EN.equals(curLang) ? "Half-hour rotation" : (AppLanguage.LANG_ID.equals(curLang) ? "Rotasi setiap setengah jam" : "Pertukaran perlahan setengah jam")));
-        options.add(new IntervalOption(60,
-                AppLanguage.LANG_EN.equals(curLang) ? "⏱️ 1 Hour (60 Minutes)" : (AppLanguage.LANG_ID.equals(curLang) ? "⏱️ 1 Jam (60 Menit)" : "⏱️ 1 Jam (60 Minit)"),
-                AppLanguage.LANG_EN.equals(curLang) ? "One wallpaper per hour" : (AppLanguage.LANG_ID.equals(curLang) ? "Satu wallpaper setiap jam" : "Satu gambar bagi setiap jam")));
-        options.add(new IntervalOption(0,
-                AppLanguage.LANG_EN.equals(curLang) ? "⏸️ Manual Only (No Auto Change)" : (AppLanguage.LANG_ID.equals(curLang) ? "⏸️ Manual Saja (Tanpa Pergantian Otomatis)" : "⏸️ Manual Sahaja (Tanpa Pertukaran Automatik)"),
-                AppLanguage.LANG_EN.equals(curLang) ? "Keep current wallpaper • No automatic change" : (AppLanguage.LANG_ID.equals(curLang) ? "Pertahankan gambar saat ini • Tidak berganti otomatis" : "Kekalkan gambar semasa • Tiada pertukaran automatik")));
-
-        int currentMin = getWallpaperIntervalMinutes();
-
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding((int) (20 * density), (int) (16 * density), (int) (20 * density), (int) (12 * density));
-
-        // Header Title
-        TextView titleView = new TextView(this);
-        titleView.setText(AppLanguage.strWallpaperIntervalTitle(this));
-        titleView.setTextSize(19);        titleView.setTextColor(0xFFFFFFFF);
-        titleView.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        titleView.setFontVariationSettings("'wght' 700");
-        titleView.setShadowLayer(4 * density, 0, 1 * density, 0xDD000000);
-        layout.addView(titleView);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-
-        AlertDialog[] dialogHolder = new AlertDialog[1];
-        View[] viewToFocus = new View[1];
-
-        for (int i = 0; i < options.size(); i++) {
-            IntervalOption opt = options.get(i);
-            boolean isActive = (opt.minutes == currentMin);
-
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setFocusable(true);
-            row.setClickable(true);
-            row.setPadding((int) (TvUiTokens.CARD_PADDING_HORIZONTAL_DP * density),
-                    (int) (8 * density), (int) (TvUiTokens.CARD_PADDING_HORIZONTAL_DP * density),
-                    (int) (8 * density));
-            row.setSelected(isActive);
-
-            row.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
-                    density, TvUiTokens.CARD_RADIUS_DP, TvUiTokens.SURFACE,
-                    TvUiTokens.NAV_ITEM_SELECTED, TvUiTokens.SURFACE_FOCUSED,
-                    TvUiTokens.BORDER, TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.FOCUS_BORDER));
-
-            LinearLayout topRow = new LinearLayout(this);
-            topRow.setOrientation(LinearLayout.HORIZONTAL);
-            topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-            TextView rowTitle = new TextView(this);
-            rowTitle.setText(opt.title);
-            rowTitle.setTextSize(TvUiTokens.CARD_TITLE_SP);
-            rowTitle.setSingleLine(true);
-            rowTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            rowTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
-            rowTitle.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-            rowTitle.setFontVariationSettings("'wght' 700");
-            
-            topRow.addView(rowTitle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView activeTag = null;
-            if (isActive) {
-                activeTag = new TextView(this);
-                activeTag.setText("✓ " + AppLanguage.strNowBadge(this));
-                activeTag.setTextSize(13);
-                activeTag.setTextColor(TvUiTokens.ACCENT_SECTION);
-                activeTag.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-                activeTag.setFontVariationSettings("'wght' 700");
-                topRow.addView(activeTag);
-            }
-            row.addView(topRow);
-
-            final int chosenMin = opt.minutes;
-            row.setOnClickListener(v -> {
-                if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-                SoundEffects.playSelect();
-                getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).edit()
-                        .putInt("wallpaper_interval_minutes", chosenMin)
-                        .apply();
-                wallpaperIntervalMs = getWallpaperIntervalMs();
-                handler.removeCallbacks(wallTick);
-                if (wallpaperIntervalMs > 0 && wallpapers != null && wallpapers.size() >= 2) {
-                    wallShownAt = android.os.SystemClock.elapsedRealtime();
-                    handler.postDelayed(wallTick, wallpaperIntervalMs);
-                }
-                String msg = (chosenMin == 0)
-                        ? getString(R.string.wallpaper_auto_change_off)
-                        : getString(R.string.wallpaper_auto_change_interval, chosenMin == 60 ? getString(R.string.one_hour_label) : getString(R.string.minutes_label, chosenMin));
-                TvFeedback.show(MainActivity.this, msg, Toast.LENGTH_SHORT);
+        int current = getWallpaperIntervalMinutes();
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_standby_clock,
+                getString(R.string.wallpaper_interval_title), getString(R.string.wallpaper_interval_summary));
+        for (int minutes : new int[]{1, 5, 10, 15, 30, 60, 0}) {
+            String name = minutes == 0 ? getString(R.string.wallpaper_interval_manual)
+                    : minutes == 60 ? getString(R.string.one_hour_label) : getString(R.string.minutes_label, minutes);
+            String purpose = minutes == 0 ? getString(R.string.wallpaper_interval_manual_summary) : null;
+            sheet.choice("wallpaper.interval." + minutes, 0, name, purpose, minutes == current, () -> {
+                applyWallpaperInterval(minutes);
                 if (returnToQuickControl) showWallpaperDialog();
             });
-
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rlp.bottomMargin = (int) (5 * density);
-            list.addView(row, rlp);
-
-            if (isActive && viewToFocus[0] == null) {
-                viewToFocus[0] = row;
-
-            }
         }
+        if (returnToQuickControl) sheet.onBack(this::showWallpaperDialog);
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
 
-        scroll.addView(list);
-        layout.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setView(layout);
-        builder.setNegativeButton(AppLanguage.strBack(this), (d, w) -> {
-            d.dismiss();
-            if (returnToQuickControl) showWallpaperDialog();
-        });
-        AlertDialog dialog = builder.create();
-        dialogHolder[0] = dialog;
-        dialog.show();
-        styleGlassDialog(dialog, 560, 500);
-
-        if (viewToFocus[0] != null) {
-            viewToFocus[0].requestFocus();
-        } else if (list.getChildCount() > 0) {
-            list.getChildAt(0).requestFocus();
+    private void applyWallpaperInterval(int minutes) {
+        getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).edit()
+                .putInt("wallpaper_interval_minutes", minutes)
+                .apply();
+        wallpaperIntervalMs = getWallpaperIntervalMs();
+        handler.removeCallbacks(wallTick);
+        if (wallpaperIntervalMs > 0 && wallpapers != null && wallpapers.size() >= 2) {
+            wallShownAt = android.os.SystemClock.elapsedRealtime();
+            handler.postDelayed(wallTick, wallpaperIntervalMs);
         }
+        TvFeedback.show(this, minutes == 0 ? getString(R.string.wallpaper_auto_change_off)
+                : getString(R.string.wallpaper_auto_change_interval, getWallpaperIntervalSummary()), Toast.LENGTH_SHORT);
     }
 
     private void triggerGoogleAssistant() {
@@ -7426,12 +6716,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     private void switchWallpaperCategory(String category) {
         getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).edit().putString("active_category", category).apply();
-        String displayLabel;
-        if ("Minimalist".equalsIgnoreCase(category)) {
-            displayLabel = "Minimalis Gelap (OLED)";
-        } else {
-            displayLabel = category;
-        }
+        String displayLabel = wallpaperCollectionName(category);
         TvFeedback.show(this, getString(R.string.wallpaper_category_selected, displayLabel), Toast.LENGTH_SHORT);
         if ("Default".equalsIgnoreCase(category)) {
             placesMode = false;
@@ -7531,281 +6816,85 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     void showInfoActionsDialog() {
         SoundEffects.playSelect();
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding((int) (26 * density), (int) (20 * density), (int) (26 * density), (int) (20 * density));
-
-        // Header Title
-        TextView title = new TextView(this);
-        title.setText(R.string.info_center_title);
-        title.setTextSize(22);
-        title.setTextColor(0xFFFFFFFF);
-        title.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        title.setFontVariationSettings("'wght' 700");
-        title.setShadowLayer(4 * density, 0, 1 * density, 0xDD000000);
-        title.setPadding(0, 0, 0, (int) (4 * density));
-        layout.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText(R.string.info_center_subtitle);
-        sub.setTextSize(14f);
-        sub.setTextColor(0xE6FFFFFF);
-        sub.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        sub.setFontVariationSettings("'wght' 600");
-        sub.setShadowLayer(3 * density, 0, 1 * density, 0xCC000000);
-        sub.setPadding(0, 0, 0, (int) (14 * density));
-        layout.addView(sub);
-
-        // Status Card: System status overview
-        LinearLayout statusCard = new LinearLayout(this);
-        statusCard.setOrientation(LinearLayout.VERTICAL);
-        statusCard.setPadding((int) (16 * density), (int) (12 * density), (int) (16 * density), (int) (12 * density));
-        GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(0x24FFFFFF);
-        cardBg.setCornerRadius(14 * density);
-        cardBg.setStroke((int) (1.8f * density), 0x80DCE5ED);
-        statusCard.setBackground(cardBg);
-
         Location.Zone zone = Location.chosen(this);
-        String zoneTown = (zone != null) ? zone.town : "Pagar Alam";
-        String nextPrayer = PrayerTimes.getNextPrayerSummary(this);
-        HomeWeather.Line wx = HomeWeather.last(this);
-        String wxStr = (wx != null && !wx.weather.isEmpty()) ? (wx.weather + (wx.aqi.isEmpty() ? "" : " • " + wx.aqi)) : getString(R.string.weather_live_active);
-
-        TextView statusText = new TextView(this);
-        statusText.setText(getString(R.string.info_system_summary, nextPrayer, zoneTown, wxStr));
-        statusText.setTextSize(14.5f);
-        statusText.setTextColor(0xFFFFFFFF);
-        statusText.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        statusText.setFontVariationSettings("'wght' 600");
-        statusText.setShadowLayer(3 * density, 0, 1 * density, 0xCC000000);
-        statusText.setLineSpacing(0, 1.3f);
-        statusCard.addView(statusText);
-        layout.addView(statusCard);
-
-        TextView actionsTitle = new TextView(this);
-        actionsTitle.setText(R.string.info_actions_title);
-        actionsTitle.setTextSize(14.5f);
-        actionsTitle.setTextColor(0xE6FFFFFF);
-        actionsTitle.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        actionsTitle.setFontVariationSettings("'wght' 700");
-        actionsTitle.setShadowLayer(3 * density, 0, 1 * density, 0xCC000000);
-        actionsTitle.setPadding(0, (int) (14 * density), 0, (int) (8 * density));
-        layout.addView(actionsTitle);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout actionList = new LinearLayout(this);
-        actionList.setOrientation(LinearLayout.VERTICAL);
-
-        AlertDialog[] dialogHolder = new AlertDialog[1];
-
-        // Action 1: Smart Boost
-        addInfoActionItem(actionList, getString(R.string.info_action_smart_boost), () -> {
-            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-            showCleanTvCacheDialog();
-        });
-
-        // Action 2: Cuaca & Kualitas Udara
-        addInfoActionItem(actionList, getString(R.string.info_action_weather), () -> {
-            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-            SoundEffects.playSelect();
-            showWeatherSummaryDialog(zoneTown, wxStr);
-        });
-
-        // Action 3: Jadwal Salat & Ayat Pilihan
-        addInfoActionItem(actionList, getString(R.string.info_action_prayer), () -> {
-            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-            SoundEffects.playSelect();
-            showPrayerAndAyahDialog(zoneTown);
-        });
-
-        // Action 4: Tips & Panduan Kontrol TV
-        addInfoActionItem(actionList, getString(R.string.info_action_tips), () -> {
-            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-            SoundEffects.playSelect();
-            showTvTipsDialog();
-        });
-
-        scroll.addView(actionList);
-        layout.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-
-        builder.setView(layout);
-        builder.setNegativeButton(R.string.close_label, (d, w) -> d.dismiss());
-        AlertDialog dialog = builder.create();
-        dialogHolder[0] = dialog;
-        dialog.show();
-        styleGlassDialog(dialog);
-
-        if (dialog.getWindow() != null) {
-            int w = Math.min((int) (520 * density), getResources().getDisplayMetrics().widthPixels - (int) (120 * density));
-            int h = Math.min((int) (480 * density), (int) (getResources().getDisplayMetrics().heightPixels * 0.75f));
-            dialog.getWindow().setLayout(w, h);
-        }
-        if (actionList.getChildCount() > 0) {
-            actionList.getChildAt(0).requestFocus();
-        }
-    }
-
-    private void addInfoActionItem(LinearLayout container, String title, Runnable onClick) {
-        TextView btn = new TextView(this);
-        btn.setText(title);
-        btn.setTextSize(15.5f);
-        btn.setTextColor(0xFFFFFFFF);
-        btn.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        btn.setFontVariationSettings("'wght' 650");
-        btn.setShadowLayer(3 * density, 0, 1 * density, 0xAA000000);
-        btn.setPadding((int) (16 * density), (int) (12 * density), (int) (16 * density), (int) (12 * density));
-        btn.setFocusable(true);
-        btn.setClickable(true);
-
-        StateListDrawable bg = new StateListDrawable();
-        GradientDrawable on = new GradientDrawable();
-        on.setColor(TvUiTokens.SURFACE_FOCUSED);
-        on.setCornerRadius(12 * density);
-        on.setStroke(Math.max(1, (int) (2 * density)), TvUiTokens.FOCUS_BORDER);
-        GradientDrawable off = new GradientDrawable();
-        off.setColor(0x223F4B56);
-        off.setCornerRadius(12 * density);
-        off.setStroke(Math.max(1, (int) density), 0x55DCE5ED);
-        bg.addState(new int[]{android.R.attr.state_focused}, on);
-        bg.addState(new int[]{}, off);
-        btn.setBackground(bg);
-        btn.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}}, new int[]{TvUiTokens.TEXT_PRIMARY, TvUiTokens.TEXT_PRIMARY}));
-
-        btn.setOnClickListener(v -> onClick.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = (int) (6 * density);
-        container.addView(btn, lp);
+        HomeWeather.Line weather = HomeWeather.last(this);
+        String weatherNow = weather == null || weather.weather.isEmpty() ? getString(R.string.weather_data_unavailable)
+                : weather.weather + (weather.aqi.isEmpty() ? "" : " • " + weather.aqi);
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_info, getString(R.string.info_actions_title_card),
+                getString(R.string.info_actions_summary_card));
+        sheet.facts(getString(R.string.info_actions_title_card), new String[][]{
+                {getString(R.string.info_location_label), zone == null || zone.town == null
+                        ? getString(R.string.info_location_missing) : zone.town},
+                {getString(R.string.info_weather_label), weatherNow},
+                {getString(R.string.info_prayer_label), PrayerTimes.getNextPrayerSummary(this)}});
+        LinearLayout first = sheet.row("info.weather", R.drawable.ic_weather_cloud, getString(R.string.info_weather_title),
+                getString(R.string.info_weather_summary), null,
+                () -> startActivity(new Intent(this, WeatherActivity.class)));
+        sheet.row("info.prayer", R.drawable.ic_book, getString(R.string.info_prayer_title),
+                getString(R.string.info_prayer_summary), null, this::showPrayerAndAyahDialog);
+        sheet.row("info.tips", R.drawable.ic_remote, getString(R.string.info_tips_title),
+                getString(R.string.info_tips_summary), null, this::showTvTipsDialog);
+        sheet.focus(first);
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
     private void showTvTipsDialog() {
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog)
-                .setTitle(R.string.tv_tips_title)
-                .setMessage(R.string.tv_tips_body)
-                .setPositiveButton(R.string.understand_action, null)
-                .show();
-        styleGlassDialog(dialog);
-        if (dialog.getWindow() != null) {
-            int w = Math.min((int) (520 * density), getResources().getDisplayMetrics().widthPixels - (int) (120 * density));
-            int h = Math.min((int) (430 * density), (int) (getResources().getDisplayMetrics().heightPixels * 0.68f));
-            dialog.getWindow().setLayout(w, h);
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_remote, getString(R.string.info_tips_title),
+                getString(R.string.info_tips_summary));
+        int[][] tips = {{R.string.tip_home_hold, R.string.tip_home_hold_body}, {R.string.tip_home, R.string.tip_home_body},
+                {R.string.tip_move, R.string.tip_move_body}, {R.string.tip_settings, R.string.tip_settings_body}};
+        for (int[] tip : tips) {
+            sheet.facts(getString(tip[0]), new String[][]{{getString(tip[0]), getString(tip[1])}});
         }
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
-    private void showWeatherSummaryDialog(String town, String wxStr) {
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog)
-                .setTitle(R.string.weather_summary_title)
-                .setMessage(getString(R.string.weather_summary_body, town, wxStr))
-                .setPositiveButton(R.string.ok_action, null)
-                .show();
-        styleGlassDialog(dialog);
-        if (dialog.getWindow() != null) {
-            int w = Math.min((int) (520 * density), getResources().getDisplayMetrics().widthPixels - (int) (120 * density));
-            int h = Math.min((int) (430 * density), (int) (getResources().getDisplayMetrics().heightPixels * 0.68f));
-            dialog.getWindow().setLayout(w, h);
-        }
-    }
-
-    private void showPrayerAndAyahDialog(String town) {
+    private void showPrayerAndAyahDialog() {
+        Location.Zone zone = Location.chosen(this);
         WeeklyAyah.Ayah ayah = WeeklyAyah.last(this);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(false);
-        scroll.setVerticalScrollBarEnabled(true);
-        scroll.setFocusable(true);
-        scroll.setFocusableInTouchMode(true);
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(Math.round(24 * density), Math.round(18 * density),
-                Math.round(24 * density), Math.round(18 * density));
-
-        TextView summary = new TextView(this);
-        summary.setText(getString(R.string.prayer_summary_body, town, PrayerTimes.getHijriDate(),
-                PrayerTimes.getNextPrayerSummary(this), ""));
-        summary.setTextColor(0xFFEFEFEF);
-        summary.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-        summary.setTypeface(getResources().getFont(R.font.inter));
-        summary.setLineSpacing(Math.round(3 * density), 1.12f);
-        content.addView(summary, new LinearLayout.LayoutParams(
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_book, getString(R.string.info_prayer_title),
+                getString(R.string.info_prayer_summary));
+        sheet.facts(getString(R.string.info_prayer_title), new String[][]{
+                {getString(R.string.info_location_label), zone == null || zone.town == null
+                        ? getString(R.string.info_location_missing) : zone.town},
+                {getString(R.string.info_hijri_label), PrayerTimes.getHijriDate(this)},
+                {getString(R.string.info_prayer_label), PrayerTimes.getNextPrayerSummary(this)}});
+        if (ayah == null || ayah.arabic == null || ayah.arabic.trim().isEmpty()) {
+            sheet.note(getString(R.string.no_daily_ayah));
+            sheet.show(SettingsSheet.LIST_WIDTH_DP);
+            return;
+        }
+        LinearLayout verse = SettingsRows.buildRow(this, density, getResources().getFont(R.font.inter), null,
+                getString(R.string.info_prayer_title), null, null);
+        verse.removeAllViews();
+        verse.setOrientation(LinearLayout.VERTICAL);
+        verse.setClickable(false);
+        TextView arabic = new TextView(this);
+        arabic.setText(ayah.arabic.trim());
+        arabic.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25f);
+        arabic.setTypeface(getResources().getFont(R.font.amiri_quran));
+        arabic.setTextDirection(View.TEXT_DIRECTION_RTL);
+        arabic.setGravity(Gravity.END);
+        arabic.setLineSpacing(Math.round(5 * density), 1.12f);
+        verse.addView(arabic, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        if (ayah != null && ayah.arabic != null && !ayah.arabic.trim().isEmpty()) {
-            TextView arabic = new TextView(this);
-            arabic.setText(ayah.arabic.trim());
-            arabic.setTextColor(TvUiTokens.TEXT_PRIMARY);
-            arabic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 25f);
-            arabic.setTypeface(getResources().getFont(R.font.amiri_quran));
-            arabic.setTextDirection(View.TEXT_DIRECTION_RTL);
-            arabic.setGravity(Gravity.END);
-            arabic.setIncludeFontPadding(true);
-            arabic.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
-            arabic.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
-            arabic.setLineSpacing(Math.round(5 * density), 1.12f);
-            arabic.setMaxLines(Integer.MAX_VALUE);
-            arabic.setEllipsize(null);
-            LinearLayout.LayoutParams arabicLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            arabicLp.topMargin = Math.round(12 * density);
-            content.addView(arabic, arabicLp);
-
-            TextView translation = new TextView(this);
-            String translated = ayah.translation(AppLanguage.getLanguage(this));
-            translation.setText(translated != null ? translated.trim() : "");
-            translation.setTextColor(0xFFF0F0F0);
-            translation.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-            translation.setTypeface(getResources().getFont(R.font.inter));
-            translation.setGravity(Gravity.START);
-            translation.setLineSpacing(Math.round(3 * density), 1.15f);
-            translation.setMaxLines(Integer.MAX_VALUE);
-            translation.setEllipsize(null);
-            LinearLayout.LayoutParams translationLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            translationLp.topMargin = Math.round(12 * density);
-            content.addView(translation, translationLp);
-
-            TextView reference = new TextView(this);
-            reference.setText(ayah.reference);
-            reference.setTextColor(0xFFB9C5D3);
-            reference.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            reference.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-            LinearLayout.LayoutParams referenceLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            referenceLp.topMargin = Math.round(10 * density);
-            content.addView(reference, referenceLp);
-        } else {
-            TextView empty = new TextView(this);
-            empty.setText(R.string.no_daily_ayah);
-            empty.setTextColor(0xFFEFEFEF);
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-            content.addView(empty);
+        String translated = ayah.translation(AppLanguage.getLanguage(this));
+        for (String words : new String[]{translated == null ? "" : translated.trim(), ayah.reference}) {
+            if (words == null || words.isEmpty()) continue;
+            TextView line = new TextView(this);
+            line.setText(words);
+            line.setTextColor(words.equals(ayah.reference) ? TvUiTokens.ACCENT_SECTION : TvUiTokens.TEXT_PRIMARY);
+            line.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
+            line.setTypeface(getResources().getFont(R.font.inter));
+            line.setLineSpacing(0, 1.2f);
+            line.setTextDirection(View.TEXT_DIRECTION_LTR);
+            line.setPadding(0, Math.round(10 * density), 0, 0);
+            verse.addView(line, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
-
-        scroll.addView(content);
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog)
-                .setTitle(R.string.prayer_summary_title)
-                .setView(scroll)
-                .setPositiveButton(R.string.close_label, null)
-                .create();
-        dialog.show();
-        styleGlassDialog(dialog);
-        if (dialog.getWindow() != null) {
-            int w = Math.min((int) (620 * density), getResources().getDisplayMetrics().widthPixels - (int) (120 * density));
-            int h = Math.min((int) (560 * density), (int) (getResources().getDisplayMetrics().heightPixels * 0.72f));
-            dialog.getWindow().setLayout(w, h);
-        }
-        scroll.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-                    && !scroll.canScrollVertically(1)) {
-                Button close = dialog.getButton(DialogInterface.BUTTON_POSITIVE);
-                if (close != null) close.requestFocus();
-                return true;
-            }
-            return false;
-        });
-        scroll.requestFocus();
+        sheet.view(verse);
+        sheet.show(620);
     }
 
     /** Starts a short-lived, profile-scoped QR upload session for exactly one avatar photo. */
@@ -7904,7 +6993,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 uploadUrl);
     }
 
-    private void showPhoneUploadQrDialog(String titleText, String subtitleText, String uploadUrl) {
+    void showPhoneUploadQrDialog(String titleText, String subtitleText, String uploadUrl) {
         Bitmap qrBmp = QrBitmapUtil.createQrBitmap(uploadUrl, Math.round(260 * density));
         if (qrBmp == null) {
             if (uploadServer != null) {
@@ -7919,123 +7008,36 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             return;
         }
 
-        LinearLayout rootLayout = new LinearLayout(this);
-        rootLayout.setOrientation(LinearLayout.VERTICAL);
-        rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
-        int padH = Math.round(36 * density);
-        int padV = Math.round(28 * density);
-        rootLayout.setPadding(padH, padV, padH, padV);
-        // The shared B01 modal window owns the opaque glass surface.        rootLayout.setBackgroundColor(Color.TRANSPARENT);
-
-        TextView title = new TextView(this);
-        title.setText(titleText);
-        title.setTextColor(0xFFFFFFFF);
-        title.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        title.setFontVariationSettings("'wght' 700");
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 21);
-        title.setShadowLayer(4 * density, 0, 1 * density, 0xDD000000);        title.setGravity(Gravity.CENTER);
-        rootLayout.addView(title);
-
-        TextView sub = new TextView(this);
-        sub.setText(subtitleText);
-        sub.setTextColor(0xFFE2E8F0);
-        sub.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        sub.setFontVariationSettings("'wght' 600");
-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
-        sub.setShadowLayer(3 * density, 0, 1 * density, 0xCC000000);
-        sub.setGravity(Gravity.CENTER);
-        sub.setPadding(0, Math.round(6 * density), 0, Math.round(18 * density));
-        rootLayout.addView(sub);
-
-        FrameLayout qrContainer = new FrameLayout(this);
-        qrContainer.setBackgroundColor(0xFFFFFFFF);
-        int qrPad = Math.round(12 * density);
-        qrContainer.setPadding(qrPad, qrPad, qrPad, qrPad);
-        LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        qrLp.gravity = Gravity.CENTER_HORIZONTAL;
-        qrContainer.setLayoutParams(qrLp);
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_upload, titleText, null);
+        Typeface font = getResources().getFont(R.font.inter);
+        LinearLayout columns = new LinearLayout(this);
+        columns.setGravity(Gravity.CENTER_VERTICAL);
 
         qrImageView = new ImageView(this);
         qrImageView.setImageBitmap(qrBmp);
-        int qrDim = Math.round(220 * density);
-        FrameLayout.LayoutParams imgLp = new FrameLayout.LayoutParams(qrDim, qrDim);
-        imgLp.gravity = Gravity.CENTER;
-        qrImageView.setLayoutParams(imgLp);
-        qrContainer.addView(qrImageView);
-        rootLayout.addView(qrContainer);
+        qrImageView.setBackgroundColor(0xFFFFFFFF);
+        int quietZone = Math.round(12 * density);
+        qrImageView.setPadding(quietZone, quietZone, quietZone, quietZone);
+        int qrSize = Math.round(240 * density);
+        LinearLayout.LayoutParams qrLp = new LinearLayout.LayoutParams(qrSize, qrSize);
+        qrLp.setMarginEnd(Math.round(24 * density));
+        columns.addView(qrImageView, qrLp);
 
-        qrUrlText = new TextView(this);
-        qrUrlText.setText("🌐 " + uploadUrl);
-        qrUrlText.setTextColor(TvUiTokens.ACCENT_BLUE);
-        qrUrlText.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        qrUrlText.setFontVariationSettings("'wght' 700");
-        qrUrlText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        qrUrlText.setShadowLayer(3 * density, 0, 1 * density, 0xCC000000);
-        qrUrlText.setGravity(Gravity.CENTER);
-        qrUrlText.setPadding(0, Math.round(14 * density), 0, Math.round(4 * density));
-        rootLayout.addView(qrUrlText);
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView steps = qrLine(font, subtitleText, TvUiTokens.SETTINGS_VALUE_SP, TvUiTokens.TEXT_SECONDARY);
+        words.addView(steps);
+        qrUrlText = qrLine(font, uploadUrl, TvUiTokens.SETTINGS_VALUE_SP, TvUiTokens.TEXT_PRIMARY);
+        qrUrlText.setTypeface(font, Typeface.BOLD);
+        words.addView(qrUrlText);
+        qrStatusText = qrLine(font, getString(R.string.qr_waiting_for_photo),
+                TvUiTokens.SETTINGS_VALUE_SP, TvUiTokens.ACCENT_SECTION);
+        words.addView(qrStatusText);
+        columns.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        sheet.view(columns);
+        sheet.primary(getString(R.string.close_label), sheet.dialog::dismiss);
 
-        qrStatusText = new TextView(this);
-        qrStatusText.setText(R.string.qr_waiting_for_photo);
-        qrStatusText.setTextColor(0xFFF1F5F9);
-        qrStatusText.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        qrStatusText.setFontVariationSettings("'wght' 600");
-        qrStatusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        qrStatusText.setShadowLayer(3 * density, 0, 1 * density, 0xAA000000);
-        qrStatusText.setGravity(Gravity.CENTER);
-        qrStatusText.setPadding(0, 0, 0, Math.round(18 * density));
-        rootLayout.addView(qrStatusText);
-
-        Button btnClose = new Button(this);
-        btnClose.setText(R.string.close_label);
-        btnClose.setTextColor(0xFFFFFFFF);
-        btnClose.setBackgroundResource(R.drawable.pill_bg);
-        btnClose.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        btnClose.setFontVariationSettings("'wght' 700");
-        btnClose.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        btnClose.setFocusable(true);
-        btnClose.setFocusableInTouchMode(true);
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
-                Math.round(180 * density), Math.round(42 * density));
-        btnLp.gravity = Gravity.CENTER_HORIZONTAL;
-        btnClose.setLayoutParams(btnLp);
-        rootLayout.addView(btnClose);
-
-        TextView credit = new TextView(this);
-        credit.setText("Dempo Home • Pagar Alam");
-        credit.setTextColor(0xFFCBD5E1);
-        credit.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
-        credit.setFontVariationSettings("'wght' 600");
-        credit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        credit.setGravity(Gravity.CENTER);
-        credit.setPadding(0, Math.round(14 * density), 0, 0);
-        rootLayout.addView(credit);
-
-        ScrollView qrScroll = new ScrollView(this);
-        qrScroll.setFillViewport(true);
-        qrScroll.setClipToPadding(false);
-        qrScroll.setFocusable(false);
-        qrScroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
-        qrScroll.addView(rootLayout, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        qrUploadDialog = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog)
-                .setView(qrScroll).create();
-        btnClose.setOnKeyListener((view, keyCode, event) -> {
-            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
-            int scrollStep = Math.max(1, qrScroll.getHeight() / 2);
-            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && qrScroll.canScrollVertically(-1)) {
-                qrScroll.smoothScrollBy(0, -scrollStep);
-                return true;
-            }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && qrScroll.canScrollVertically(1)) {
-                qrScroll.smoothScrollBy(0, scrollStep);
-                return true;
-            }
-            return false;
-        });
-        btnClose.setOnClickListener(v -> qrUploadDialog.dismiss());
+        qrUploadDialog = sheet.dialog;
         qrUploadDialog.setOnDismissListener(dialog -> {
             wallpaperThumbnailGeneration.incrementAndGet();
             if (uploadServer != null) {
@@ -8051,9 +7053,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             qrStatusText = null;
             qrUrlText = null;
         });
-        qrUploadDialog.show();
-        TvDialogStyle.apply(qrUploadDialog, this, 520, 620);
-        btnClose.requestFocus();
+        sheet.show(680);
+    }
+
+    private TextView qrLine(Typeface font, String text, float size, int color) {
+        TextView line = new TextView(this);
+        line.setText(text);
+        line.setTextSize(size);
+        line.setTextColor(color);
+        line.setTypeface(font, Typeface.NORMAL);
+        line.setLineSpacing(0, 1.25f);
+        line.setPadding(0, 0, 0, Math.round(14 * density));
+        return line;
     }
 
     private WallpaperUploadServer.UploadListener createUploadListener() {
@@ -8139,7 +7150,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 qrStatusText.setTextColor(0xFF4ADE80);
             }
             if (qrUrlText != null) {
-                qrUrlText.setText(getString(R.string.wallpaper_active_file, file.getName()));
+                qrUrlText.setText(R.string.wallpaper_active_file);
                 qrUrlText.setTextColor(0xFF4ADE80);
             }
             queueWallpaperThumbnail(file);
@@ -8170,7 +7181,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             wallpapers = Collections.singletonList(file);
             getSharedPreferences("wallpaper", MODE_PRIVATE).edit().putInt("index", -1).apply();
             showNextWallpaper(true);
-            TvFeedback.show(this, getString(R.string.wallpaper_pinned, file.getName()), Toast.LENGTH_SHORT);
+            TvFeedback.show(this, getString(R.string.wallpaper_pinned), Toast.LENGTH_SHORT);
         });
     }
 
@@ -8289,127 +7300,131 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     private void showCustomWallpaperManagerDialog(boolean returnToQuickControl) {
-        File customDir = new File(getFilesDir(), "custom_wallpapers");
-        File[] files = customDir.listFiles((dir, name) -> UploadFilePolicy.isSafeStoredImageName(name));
-        if (files == null || files.length == 0) {
-            AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog)
-                    .setTitle(R.string.wallpaper_manage_title)
-                    .setMessage(R.string.wallpaper_manage_empty)
-                    .setPositiveButton(R.string.wallpaper_open_qr_action, (d, w) -> showWallpaperUploadQrDialog())
-                    .setNegativeButton(R.string.back_action, (d, w) -> {
-                        if (returnToQuickControl) showWallpaperDialog();
-                    })
-                    .show();
-            styleGlassDialog(dialog);
+        File[] files = uploadedWallpapers();
+        android.content.SharedPreferences prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE);
+        boolean ownActive = "Custom".equalsIgnoreCase(getActiveWallpaperCategory());
+        boolean single = prefs.getBoolean("custom_single_mode", false);
+        String singleFile = prefs.getString("custom_single_file", "");
+
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_upload, getString(R.string.wallpaper_manage_title_card),
+                files.length == 0 ? getString(R.string.wallpaper_manage_empty)
+                        : getString(R.string.photo_count_value, files.length));
+        if (returnToQuickControl) sheet.onBack(this::showWallpaperDialog);
+        LinearLayout upload = sheet.row("photos.upload", R.drawable.ic_plus, getString(R.string.wallpaper_upload_title),
+                getString(R.string.avatar_upload_qr_summary), null, () -> {
+                    sheet.dialog.dismiss();
+                    showWallpaperUploadQrDialog();
+                });
+        sheet.focus(upload);
+        if (files.length == 0) {
+            sheet.show(SettingsSheet.LIST_WIDTH_DP);
             return;
         }
+        sheet.choice("photos.slideshow", R.drawable.ic_play, getString(R.string.wallpaper_slideshow_title),
+                getString(R.string.wallpaper_slideshow_summary), ownActive && !single, this::onCustomWallpaperSlideshow);
+        sheet.row("photos.delete-all", R.drawable.ic_trash, getString(R.string.standby_clear_title), null, null,
+                () -> SettingsSheet.question(this, R.drawable.ic_trash, getString(R.string.delete_all_wallpapers_title),
+                        getString(R.string.delete_all_wallpapers_message, files.length),
+                        getString(R.string.standby_clear_confirm_action), () -> {
+                            sheet.dialog.dismiss();
+                            deleteAllUploadedWallpapers(files);
+                        }).focusCancel().show(SettingsSheet.QUESTION_WIDTH_DP));
 
-        Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-
-        boolean isSingleMode = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).getBoolean("custom_single_mode", false);
-        String singleFile = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).getString("custom_single_file", "");
-
-        List<String> items = new ArrayList<>();
-        List<Runnable> actions = new ArrayList<>();
-
-        // Quick Mode Actions at top
-        items.add(getString(R.string.wallpaper_upload_new_phone));
-        actions.add(this::showWallpaperUploadQrDialog);
-
-        items.add(getString(R.string.wallpaper_slideshow_all));
-        actions.add(this::onCustomWallpaperSlideshow);
-
-        items.add(getString(R.string.wallpaper_delete_all_uploaded));
-        actions.add(() -> {
-            AlertDialog dialog = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog)
-                    .setTitle(R.string.delete_all_wallpapers_title)
-                    .setMessage(getString(R.string.delete_all_wallpapers_message, files.length))
-                    .setPositiveButton(R.string.delete_all_action, (d, w) -> {
-                        boolean allDeleted = true;
-                        for (File f : files) {
-                            if (f.exists() && !f.delete()) allDeleted = false;
-                        }
-                        if (allDeleted) onCustomWallpaperCleared();
-                        else onCustomWallpaperDeleteFailed();
-                    })
-                    .setNegativeButton(R.string.cancel_action, null)
-                    .show();
-            styleGlassDialog(dialog);
-        });
-
-        SimpleDateFormat sdf = new SimpleDateFormat("d MMM, HH:mm", Locale.getDefault());
-        for (File f : files) {
-            double kb = f.length() / 1024.0;
-            String sizeStr = kb > 1024 ? String.format(Locale.ROOT, "%.1f MB", kb / 1024.0) : String.format(Locale.ROOT, "%.0f KB", kb);
-            boolean isCurrent = isSingleMode && f.getName().equals(singleFile);
-            String prefix = isCurrent ? getString(R.string.wallpaper_pinned_prefix) : "🖼️ ";
-            items.add(prefix + f.getName() + " (" + sizeStr + " • " + sdf.format(new Date(f.lastModified())) + ")");
-            actions.add(() -> showSingleCustomActionDialog(f, returnToQuickControl));
+        sheet.section(getString(R.string.wallpaper_photos_section));
+        SimpleDateFormat taken = new SimpleDateFormat("d MMM yyyy, HH:mm",
+                Locale.forLanguageTag(AppLanguage.getLanguage(this)));
+        List<ImageView> previews = new ArrayList<>();
+        for (File file : files) {
+            boolean pinned = ownActive && single && file.getName().equals(singleFile);
+            LinearLayout row = sheet.row("photos.file." + file.getName(), 0, taken.format(new Date(file.lastModified())),
+                    android.text.format.Formatter.formatFileSize(this, file.length()),
+                    pinned ? () -> getString(R.string.wallpaper_pinned_label) : null, () -> {
+                        showSingleCustomActionDialog(file, returnToQuickControl, sheet.dialog);
+                    });
+            ImageView preview = new ImageView(this);
+            preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            preview.setBackgroundColor(TvUiTokens.SURFACE_IDLE);
+            LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(
+                    Math.round(72 * density), Math.round(41 * density));
+            previewLp.setMarginEnd(Math.round(16 * density));
+            row.addView(preview, 0, previewLp);
+            previews.add(preview);
         }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle(getString(R.string.tv_wallpaper_manager_title, files.length));
-        builder.setItems(items.toArray(new String[0]), (dialog, which) -> {
-            if (which >= 0 && which < actions.size()) {
-                actions.get(which).run();
-            }
-        });
-        builder.setNegativeButton(R.string.close_label, (dialog, which) -> {
-            dialog.dismiss();
-            if (returnToQuickControl) showWallpaperDialog();
-        });
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleGlassDialog(dialog, 560, 460);
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+        loadPhotoPreviews(sheet.dialog, files, previews);
     }
 
-    private void showSingleCustomActionDialog(File file, boolean returnToQuickControl) {
-        String[] actions = {
-                getString(R.string.wallpaper_pin_single),
-                getString(R.string.wallpaper_delete_one),
-                getString(R.string.wallpaper_keep_only_one),
-                getString(R.string.back_action)
-        };
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.Theme_TvHome_GlassDialog);
-        builder.setTitle("🖼️ " + file.getName());
-        builder.setItems(actions, (dialog, which) -> {
-            switch (which) {
-                case 0: // Lock single
-                    onCustomWallpaperSelected(file);
-                    break;
-                case 1: // Delete this
-                    if (!file.exists() || file.delete()) {
-                        onCustomWallpaperDeleted(file);
-                    } else {
-                        TvFeedback.show(this, R.string.wallpaper_delete_failed, Toast.LENGTH_LONG);
-                    }
-                    break;
-                case 2: // Keep this, delete others
-                    File customDir = new File(getFilesDir(), "custom_wallpapers");
-                    File[] allFiles = customDir.listFiles((dir, name) -> UploadFilePolicy.isSafeStoredImageName(name));
-                    boolean allDeleted = allFiles != null;
-                    if (allFiles != null) {
-                        for (File f : allFiles) {
-                            if (!f.getName().equals(file.getName()) && f.exists() && !f.delete()) {
-                                allDeleted = false;
-                            }
-                        }
-                    }
-                    onCustomWallpaperSelected(file);
-                    TvFeedback.show(this, allDeleted
-                            ? R.string.wallpaper_other_deleted
-                            : R.string.wallpaper_delete_failed, Toast.LENGTH_LONG);
-                    break;
-                case 3: // Back
-                    showCustomWallpaperManagerDialog(returnToQuickControl);
-                    break;
+    /** Small copies, decoded away from the main thread; the loop ends with the popup. */
+    private void loadPhotoPreviews(Dialog owner, File[] files, List<ImageView> previews) {
+        int width = Math.round(72 * density);
+        new Thread(() -> {
+            for (int i = 0; i < files.length && owner.isShowing(); i++) {
+                android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+                options.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(files[i].getPath(), options);
+                if (options.outWidth <= 0) continue;
+                options.inSampleSize = Math.max(1, Integer.highestOneBit(options.outWidth / width));
+                options.inJustDecodeBounds = false;
+                Bitmap small = android.graphics.BitmapFactory.decodeFile(files[i].getPath(), options);
+                ImageView preview = previews.get(i);
+                if (small != null) handler.post(() -> preview.setImageBitmap(small));
             }
-        });
-        builder.setNegativeButton(R.string.cancel_action, null);
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        styleGlassDialog(dialog);
+        }, "photo-previews").start();
+    }
+
+    private void deleteAllUploadedWallpapers(File[] files) {
+        boolean allDeleted = true;
+        for (File f : files) {
+            if (f.exists() && !f.delete()) allDeleted = false;
+        }
+        if (allDeleted) onCustomWallpaperCleared();
+        else onCustomWallpaperDeleteFailed();
+    }
+
+    private void showSingleCustomActionDialog(File file, boolean returnToQuickControl, Dialog photos) {
+        SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_wallpaper, getString(R.string.wallpaper_photo_title),
+                getString(R.string.wallpaper_photo_summary));
+        sheet.row("photo.pin", R.drawable.ic_check, getString(R.string.wallpaper_pin_title),
+                getString(R.string.wallpaper_pin_summary), null, () -> {
+                    sheet.dialog.dismiss();
+                    photos.dismiss();
+                    onCustomWallpaperSelected(file);
+                });
+        sheet.row("photo.delete", R.drawable.ic_trash, getString(R.string.wallpaper_delete_title), null, null,
+                () -> SettingsSheet.question(this, R.drawable.ic_trash, getString(R.string.wallpaper_delete_title),
+                        getString(R.string.wallpaper_delete_question), getString(R.string.delete_action), () -> {
+                            sheet.dialog.dismiss();
+                            photos.dismiss();
+                            deleteUploadedWallpaper(file);
+                            showCustomWallpaperManagerDialog(returnToQuickControl);
+                        }).focusCancel().show(SettingsSheet.QUESTION_WIDTH_DP));
+        sheet.row("photo.keep-only", R.drawable.ic_clean, getString(R.string.wallpaper_keep_title),
+                getString(R.string.wallpaper_keep_summary), null,
+                () -> SettingsSheet.question(this, R.drawable.ic_clean, getString(R.string.wallpaper_keep_title),
+                        getString(R.string.wallpaper_keep_question), getString(R.string.delete_action), () -> {
+                            sheet.dialog.dismiss();
+                            photos.dismiss();
+                            keepOnlyUploadedWallpaper(file);
+                        }).focusCancel().show(SettingsSheet.QUESTION_WIDTH_DP));
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
+
+    private void deleteUploadedWallpaper(File file) {
+        if (!file.exists() || file.delete()) {
+            onCustomWallpaperDeleted(file);
+        } else {
+            TvFeedback.show(this, R.string.wallpaper_delete_failed, Toast.LENGTH_LONG);
+        }
+    }
+
+    private void keepOnlyUploadedWallpaper(File file) {
+        boolean allDeleted = true;
+        for (File f : uploadedWallpapers()) {
+            if (!f.getName().equals(file.getName()) && f.exists() && !f.delete()) allDeleted = false;
+        }
+        onCustomWallpaperSelected(file);
+        TvFeedback.show(this, allDeleted
+                ? R.string.wallpaper_other_deleted : R.string.wallpaper_delete_failed, Toast.LENGTH_LONG);
     }
 
     private void showPrayerZoneDialog() {

@@ -157,16 +157,8 @@ class MediaFeatureIsolationTest(unittest.TestCase):
 
 
     def test_bulk_wallpaper_cleanup_checks_delete_failures_before_success_feedback(self):
-        delete_all = self.main.split(
-            ".setPositiveButton(R.string.delete_all_action, (d, w) -> {", 1
-        )[1].split(
-            ".setNegativeButton(R.string.cancel_action, null)", 1
-        )[0]
-        keep_one = self.main.split(
-            "case 2: // Keep this, delete others", 1
-        )[1].split(
-            "case 3: // Back", 1
-        )[0]
+        delete_all = self.main.split("private void deleteAllUploadedWallpapers(", 1)[1].split("\n    }\n", 1)[0]
+        keep_one = self.main.split("private void keepOnlyUploadedWallpaper(", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("f.exists() && !f.delete()", delete_all)
         self.assertIn("onCustomWallpaperCleared()", delete_all)
         self.assertIn("f.exists() && !f.delete()", keep_one)
@@ -188,14 +180,9 @@ class MediaFeatureIsolationTest(unittest.TestCase):
 
 
     def test_single_wallpaper_delete_checks_file_delete_result(self):
-        single_delete = self.main.split(
-            "case 1: // Delete this", 1
-        )[1].split(
-            "case 2: // Keep this, delete others", 1
-        )[0]
+        single_delete = self.main.split("private void deleteUploadedWallpaper(", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("if (!file.exists() || file.delete())", single_delete)
         self.assertIn("R.string.wallpaper_delete_failed", single_delete)
-
 
     def test_partial_wallpaper_delete_refreshes_remaining_custom_files(self):
         method = self.main.split(

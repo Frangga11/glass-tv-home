@@ -35,7 +35,7 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
     def test_search_routes_to_control_and_focuses_it(self):
         source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsDialog.java").read_text()
         self.assertIn("buildSearchEntries(activity)", source)
-        self.assertIn("findControlBySearchEntry(rightContent, selected)", source)
+        self.assertIn("findControlBySearchEntry(rightContent, match)", source)
         self.assertIn("entry.id.equals(stableId)", source)
         self.assertIn('frame.setTag("profile.avatar.builtin." + idx)', source)
         self.assertIn('pRow.setTag("profile.profile." + p.id)', source)
@@ -70,9 +70,8 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
         self.assertIn("findControlByDescription(content, focusedDescription)", settings)
         self.assertIn("WeakReference<View> originFocus", settings)
         self.assertIn("origin.post(origin::requestFocus)", settings)
-        self.assertIn("legacyFocusSignature(current)", settings)
-        self.assertIn("resolveLegacySidebarFocusPath(leftCol, searchBox", settings)
-        self.assertIn("resolveLegacyRightFocusPath(rightContent, activeTab[0]", settings)
+        # The popup always opens on its category, so no focus path is kept between visits.
+        self.assertNotIn("settings_focus_path", settings)
 
 
 if __name__ == "__main__":

@@ -169,7 +169,7 @@ final class WallpaperSettingsDialog {
         button.setPadding(dp(density, 12), dp(density, 7), dp(density, 12), dp(density, 7));
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_focused},
-                surface(density, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.FOCUS_BORDER,
+                surface(density, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.SETTINGS_CURSOR,
                         TvUiTokens.CARD_RADIUS_DP));
         states.addState(new int[]{},
                 surface(density, TvUiTokens.SURFACE, TvUiTokens.BORDER,
@@ -187,7 +187,7 @@ final class WallpaperSettingsDialog {
     private static StateListDrawable tabSurface(float density, boolean selected) {
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_focused},
-                surface(density, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.FOCUS_BORDER,
+                surface(density, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.SETTINGS_CURSOR,
                         TvUiTokens.CARD_RADIUS_DP));
         states.addState(new int[]{},
                 surface(density, selected ? TvUiTokens.NAV_ITEM_SELECTED : TvUiTokens.SURFACE,

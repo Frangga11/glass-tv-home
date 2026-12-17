@@ -158,6 +158,228 @@ public class SettingsPopupTest {
         }
     }
 
+    @Test public void upAndDownStayInThePageUntilLeftOrBack() {
+        for (int tab : TABS) {
+            for (int page = 0; page < (tab == NavigationState.TAB_STANDBY || tab == NavigationState.TAB_PROFILE ? 4 : 1); page++) {
+                String at = "tab " + tab + "." + page;
+                View popup = open(tab, page);
+                AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+                boolean behindAnArrow = tab == NavigationState.TAB_PROFILE && page > 0;
+                if (!behindAnArrow) {
+                    assertEquals(at + ": opens on its category", "settings.tab." + tab, focusTag(popup));
+                    press(dialog, KeyEvent.KEYCODE_DPAD_CENTER);
+                }
+                assertTrue(at + ": OK enters the page, not " + focusTag(popup), inPage(popup));
+                for (int key : new int[]{KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP}) {
+                    for (int i = 0; i < 25; i++) {
+                        press(dialog, key);
+                        assertTrue(at + ": left the page for " + focusTag(popup), inPage(popup));
+                    }
+                }
+                press(dialog, KeyEvent.KEYCODE_BACK);
+                assertTrue(at + ": back does not close the popup from a page", dialog.isShowing());
+                if (behindAnArrow) {
+                    assertTrue(at + ": one level at a time", inPage(popup));
+                    press(dialog, KeyEvent.KEYCODE_BACK);
+                }
+                assertEquals(at, "settings.tab." + tab, focusTag(popup));
+
+                press(dialog, KeyEvent.KEYCODE_DPAD_RIGHT);
+                assertTrue(at + ": right enters too", inPage(popup));
+                for (int i = 0; i < 8 && inPage(popup); i++) press(dialog, KeyEvent.KEYCODE_DPAD_LEFT);
+                assertEquals(at + ": left leaves", "settings.tab." + tab, focusTag(popup));
+
+                press(dialog, KeyEvent.KEYCODE_BACK);
+                assertFalse(at + ": back on the category closes the popup", dialog.isShowing());
+            }
+        }
+    }
+
+    @Test public void searchIsReachedOnlyFromTheFirstCategory() {
+        View popup = open(NavigationState.TAB_GENERAL, 0);
+        AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+        press(dialog, KeyEvent.KEYCODE_DPAD_DOWN);
+        assertEquals("the list ends here", "settings.tab." + NavigationState.TAB_GENERAL, focusTag(popup));
+        for (int i = 1; i < TABS.length; i++) {
+            press(dialog, KeyEvent.KEYCODE_DPAD_UP);
+            assertTrue(String.valueOf(focusTag(popup)), focusTag(popup).startsWith("settings.tab."));
+        }
+        assertEquals("settings.tab." + NavigationState.TAB_PROFILE, focusTag(popup));
+        press(dialog, KeyEvent.KEYCODE_DPAD_UP);
+        assertEquals("settings.search", focusTag(popup));
+        press(dialog, KeyEvent.KEYCODE_DPAD_RIGHT);
+        press(dialog, KeyEvent.KEYCODE_DPAD_LEFT);
+        assertEquals("settings.search", focusTag(popup));
+        press(dialog, KeyEvent.KEYCODE_DPAD_DOWN);
+        assertEquals("settings.tab." + NavigationState.TAB_PROFILE, focusTag(popup));
+    }
+
+    @Test public void searchBeginsOnThePagesLeftEdge() {
+        View popup = open(NavigationState.TAB_HOME_SCREEN, 0);
+        int[] search = new int[2];
+        int[] page = new int[2];
+        popup.findViewWithTag("settings.search").getLocationInWindow(search);
+        ((View) pagePane(popup).getParent()).getLocationInWindow(page);
+        assertEquals(page[0], search[0]);
+    }
+
+    /** Category, page, and the row whose popup is opened; after ">" a row inside that popup. */
+    private static final Object[][] POPUPS = {
+            {NavigationState.TAB_PROFILE, 0, "settings.search"},
+            {NavigationState.TAB_PROFILE, 0, "profile.rename"},
+            {NavigationState.TAB_PROFILE, 2, "profile.add"},
+            {NavigationState.TAB_PROFILE, 2, "profile.profile."},
+            {NavigationState.TAB_PROFILE, 3, "profile.pin"},
+            {NavigationState.TAB_HOME_SCREEN, 0, "home.dock-orientation"},
+            {NavigationState.TAB_HOME_SCREEN, 0, "home.dock-capacity"},
+            {NavigationState.TAB_HOME_SCREEN, 0, "home.interface-sound"},
+            {NavigationState.TAB_APPEARANCE, 0, "appearance.wallpaper-collection"},
+            {NavigationState.TAB_APPEARANCE, 0, "appearance.wallpaper-interval"},
+            {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper"},
+            {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper>photos.delete-all"},
+            {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper>photos.file."},
+            {NavigationState.TAB_PRAYER, 0, "prayer.azan"},
+            {NavigationState.TAB_PRAYER, 0, "prayer.azan>azan.sound"},
+            {NavigationState.TAB_STANDBY, 2, "standby.shape"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.default-launcher"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.power"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.restart"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.clear-cache"},
+            {NavigationState.TAB_GENERAL, 0, "general.language"},
+            {NavigationState.TAB_GENERAL, 0, "general.updates"},
+            {NavigationState.TAB_GENERAL, 0, "general.info-actions"},
+            {NavigationState.TAB_GENERAL, 0, "general.info-actions>info.prayer"},
+            {NavigationState.TAB_GENERAL, 0, "general.info-actions>info.tips"},
+    };
+
+    @Test public void everyPopupIsTheSharedOne() throws Exception {
+        openEveryPopup("");
+    }
+
+    @Test public void everyPopupFitsInEnglishToo() throws Exception {
+        closeHome();
+        AppLanguage.setLanguage(home, AppLanguage.LANG_EN);
+        launchHome();
+        openEveryPopup("en-");
+    }
+
+    private void openEveryPopup(String prefix) throws Exception {
+        assertNotNull(ProfileManager.addProfile(home, "Adik", 2, false));
+        File photos = new File(home.getFilesDir(), "custom_wallpapers");
+        photos.mkdirs();
+        Bitmap photo = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888);
+        photo.eraseColor(0xFF2F6F5F);
+        try (FileOutputStream out = new FileOutputStream(new File(photos, "wall_1.jpg"))) {
+            photo.compress(Bitmap.CompressFormat.JPEG, 90, out);
+        }
+        int number = 0;
+        for (Object[] popup : POPUPS) {
+            String path = (String) popup[2];
+            View settings = open((Integer) popup[0], (Integer) popup[1]);
+            AlertDialog behind = ShadowAlertDialog.getLatestAlertDialog();
+            String[] steps = path.split(">");
+            View surface = settings;
+            for (String step : steps) {
+                View row = byTag(surface, step, "profile.profile." + ProfileManager.getActiveProfile(home).id);
+                assertNotNull(path + ": no " + step, row);
+                row.performClick();
+                settle();
+                surface = ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView();
+            }
+            check(path, prefix, number++, surface);
+            AlertDialog top = ShadowAlertDialog.getLatestAlertDialog();
+            press(top, KeyEvent.KEYCODE_BACK);
+            assertFalse(path + ": back closes it", top.isShowing());
+            assertTrue(path + ": and only it", behind.isShowing());
+        }
+        home.showPhoneUploadQrDialog(home.getString(R.string.standby_qr_title),
+                home.getString(R.string.standby_qr_instructions), "http://192.168.1.20:8080/standby/abcdef123456");
+        settle();
+        check("qr", prefix, number++, ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView());
+        ShadowAlertDialog.getLatestAlertDialog().dismiss();
+        ModernSettingsDialog.showAppLockPickerAuthorized(home, 2f, null, false, null);
+        settle();
+        check("lock-apps", prefix, number++, ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView());
+        ShadowAlertDialog.getLatestAlertDialog().dismiss();
+        ModernSettingsDialog.showNewPinDialog(home, R.string.new_pin_required_message, null, null);
+        settle();
+        check("new-pin", prefix, number, ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView());
+        ShadowAlertDialog.getLatestAlertDialog().dismiss();
+    }
+
+    private static void check(String path, String prefix, int number, View decor) throws Exception {
+        View sheet = decor.findViewWithTag("settings.sheet");
+        assertNotNull(path + " is not a shared popup", sheet);
+        assertNotNull(path + ": the remote needs a starting point", decor.findFocus());
+        int width = ShadowAlertDialog.getLatestAlertDialog().getWindow().getAttributes().width;
+        decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.AT_MOST));
+        decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
+        assertTrue(path + ": height " + decor.getHeight(), decor.getHeight() <= 500 * 2);
+        List<TextView> texts = new ArrayList<>();
+        collect(decor, TextView.class, texts);
+        for (TextView text : texts) {
+            if (!text.isShown() || text.getLayout() == null || text.getLineCount() == 0) continue;
+            assertEquals(path + ": cut off \"" + text.getText() + "\"", 0,
+                    text.getLayout().getEllipsisCount(text.getLineCount() - 1));
+            assertTrue(path + ": squeezed \"" + text.getText() + "\"", text.getWidth() > 0 && text.getHeight() > 0);
+        }
+        File pictures = new File("build/test-results/testReleaseUnitTest/popup");
+        pictures.mkdirs();
+        picture(decor, new File(pictures, String.format(java.util.Locale.ROOT, "sheet-%s%02d.png", prefix, number)));
+    }
+
+    /** A tag, or the first one that begins with it when it ends in a dot. */
+    private static View byTag(View view, String tag, String except) {
+        String own = view.getTag() instanceof String ? (String) view.getTag() : "";
+        if (own.equals(tag) || tag.endsWith(".") && own.startsWith(tag) && !own.equals(except)) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = byTag(group.getChildAt(i), tag, except);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static ScrollView pagePane(View popup) {
+        List<ScrollView> panes = new ArrayList<>();
+        collect(popup, ScrollView.class, panes);
+        panes.removeIf(pane -> pane.getHeight() == 0 || !pane.isShown());
+        return panes.get(panes.size() - 1);
+    }
+
+    private static boolean inPage(View popup) {
+        View page = pagePane(popup);
+        for (View view = popup.findFocus(); view != null;
+                view = view.getParent() instanceof View ? (View) view.getParent() : null) {
+            if (view == page) return true;
+        }
+        return false;
+    }
+
+    private static String focusTag(View popup) {
+        View focused = popup.findFocus();
+        return focused == null ? "nothing" : String.valueOf(focused.getTag());
+    }
+
+    /** One press on the remote: the dialog first, then the focus search Android falls back to. */
+    private static void press(AlertDialog dialog, int key) {
+        View decor = dialog.getWindow().getDecorView();
+        boolean used = dialog.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+        dialog.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+        int direction = key == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP
+                : key == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN
+                : key == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT
+                : key == KeyEvent.KEYCODE_DPAD_RIGHT ? View.FOCUS_RIGHT : 0;
+        if (!used && direction != 0 && decor.findFocus() != null) {
+            View next = decor.findFocus().focusSearch(direction);
+            if (next != null) next.requestFocus(direction);
+        }
+        settle();
+    }
+
     private View open(int tab, int page) {
         AlertDialog before = ShadowAlertDialog.getLatestAlertDialog();
         if (before != null) before.dismiss();

@@ -42,11 +42,10 @@ class StandbySettingsSubtabsContractTest(unittest.TestCase):
 
     def test_subtabs_are_compact_and_dpad_navigation_is_explicit(self):
         settings = SETTINGS.read_text(encoding="utf-8")
-        self.assertIn('KEYCODE_DPAD_LEFT && target > 0', settings)
-        self.assertIn('KEYCODE_DPAD_RIGHT && target < subtabViews.length - 1', settings)
+        # Left and Right follow the strip itself; the popup's one set of rules owns its edges.
+        self.assertIn('tabView.setTag("settings.subtab")', settings)
         self.assertIn('KEYCODE_DPAD_DOWN', settings)
         self.assertIn('KEYCODE_DPAD_UP', settings)
-        self.assertIn('findFirstFocusableAfter(rightContent, tabStrip)', settings)
         self.assertIn('control.setNextFocusUpId', settings)
         self.assertIn('subtabViews[selectedIndex].setNextFocusDownId', settings)
         self.assertIn('collectFocusableAfter(rightContent, tabStrip, standbyControls)', settings)

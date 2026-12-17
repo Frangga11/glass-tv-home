@@ -13,30 +13,31 @@ class WallpaperDeleteFailureFeedbackTest(unittest.TestCase):
         cls.main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
         cls.server = (JAVA / "WallpaperUploadServer.java").read_text(encoding="utf-8")
 
+    def method(self, name):
+        return self.main.split("private void " + name + "(", 1)[1].split("\n    }\n", 1)[0]
+
     def test_single_delete_only_reports_deleted_after_success_or_prior_absence(self):
-        action = self.main.split("case 1: // Delete this", 1)[1].split(
-            "case 2: // Keep this, delete others", 1
-        )[0]
+        action = self.method("deleteUploadedWallpaper")
         self.assertIn("if (!file.exists() || file.delete())", action)
         self.assertIn("R.string.wallpaper_delete_failed", action)
 
     def test_delete_all_checks_every_file_and_reconciles_partial_failure(self):
-        action = self.main.split(
-            ".setPositiveButton(R.string.delete_all_action, (d, w) -> {", 1
-        )[1].split(
-            ".setNegativeButton(R.string.cancel_action, null)", 1
-        )[0]
+        action = self.method("deleteAllUploadedWallpapers")
         self.assertIn("f.exists() && !f.delete()", action)
         self.assertIn("if (allDeleted) onCustomWallpaperCleared()", action)
         self.assertIn("else onCustomWallpaperDeleteFailed()", action)
 
     def test_keep_one_checks_other_file_deletions_before_success_feedback(self):
-        action = self.main.split("case 2: // Keep this, delete others", 1)[1].split(
-            "case 3: // Back", 1
-        )[0]
+        action = self.method("keepOnlyUploadedWallpaper")
         self.assertIn("f.exists() && !f.delete()", action)
         self.assertIn("allDeleted", action)
         self.assertIn("R.string.wallpaper_delete_failed", action)
+
+    def test_every_deletion_asks_first_and_starts_on_cancel(self):
+        popups = self.main[self.main.index("private void showCustomWallpaperManagerDialog("):
+                           self.main.index("private void deleteUploadedWallpaper(")]
+        self.assertEqual(popups.count("SettingsSheet.question("), 3)
+        self.assertEqual(popups.count(".focusCancel()"), 3)
 
     def test_partial_failure_clears_stale_pin_and_refreshes_remaining_collection(self):
         method = self.main.split("private void onCustomWallpaperDeleteFailed()", 1)[1].split(

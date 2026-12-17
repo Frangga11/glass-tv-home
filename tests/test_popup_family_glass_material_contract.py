@@ -52,7 +52,7 @@ class PopupFamilyGlassMaterialContractTest(unittest.TestCase):
         cursor = (JAVA / "SettingsFocusCursorDrawable.java").read_text(encoding="utf-8")
         tokens = (JAVA / "TvUiTokens.java").read_text(encoding="utf-8")
         self.assertIn("new SettingsFocusCursorDrawable(density, TvUiTokens.NAV_ROW_RADIUS_DP)", settings)
-        self.assertIn("new SettingsFocusCursorDrawable(density, TvUiTokens.CARD_RADIUS_DP)", settings)
+        self.assertEqual(1, settings.count("new SettingsFocusCursorDrawable("), "every category has the same cursor")
         selection_block = settings[settings.index("Runnable updateSidebarSelection"):settings.index("View[] activeSidebarView")]
         self.assertNotIn("pcBg.setStroke", selection_block)
         self.assertNotIn("rbg.setStroke", selection_block)

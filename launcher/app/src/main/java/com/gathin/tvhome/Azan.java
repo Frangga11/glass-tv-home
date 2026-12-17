@@ -71,12 +71,12 @@ final class Azan {
         prefs(ctx).edit().putString("sound_choice", choice).apply();
     }
 
-    static String soundLabel(String choice) {
-        if (SOUND_MADINAH.equals(choice)) return "🕌 Azan Masjid Nabawi Madinah";
-        if (SOUND_KLCC.equals(choice)) return "🇲🇾 Azan Masjid As-Syakirin KLCC";
-        if (SOUND_CHIME.equals(choice)) return "🔔 Nada Chime Lembut (Ringkas)";
-        if (SOUND_SILENT.equals(choice)) return "🔕 Mod Senyap (Visual Sahaja)";
-        return "🕋 Azan Masjidil Haram Makkah";
+    static String soundLabel(Context ctx, String choice) {
+        int label = SOUND_MADINAH.equals(choice) ? R.string.azan_sound_madinah
+                : SOUND_KLCC.equals(choice) ? R.string.azan_sound_klcc
+                : SOUND_CHIME.equals(choice) ? R.string.azan_sound_chime
+                : SOUND_SILENT.equals(choice) ? R.string.azan_sound_silent : R.string.azan_sound_makkah;
+        return LocaleContext.wrap(ctx).getString(label);
     }
 
     /** Sets the alarm for the next prayer that is on, today or tomorrow; clears it when none is. */

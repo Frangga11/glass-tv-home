@@ -205,14 +205,6 @@ final class AppLanguage {
         return "Wallpaper";
     }
 
-    public static String strLanguage(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Language Selection";
-            case LANG_ID: return "Pilihan Bahasa";
-            case LANG_MS: default: return "Pilihan Bahasa";
-        }
-    }
-
     public static String strAllSettings(Context ctx) {
         switch (getLanguage(ctx)) {
             case LANG_EN: return "All Android Settings";
@@ -288,22 +280,6 @@ final class AppLanguage {
 
     public static String strTv(Context ctx) {
         return "TV";
-    }
-
-    public static String strBack(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Back";
-            case LANG_ID: return "Kembali";
-            case LANG_MS: default: return "Kembali";
-        }
-    }
-
-    public static String strCancel(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Cancel";
-            case LANG_ID: return "Batal";
-            case LANG_MS: default: return "Batal";
-        }
     }
 
     public static String strLocation(Context ctx) {
@@ -419,30 +395,6 @@ final class AppLanguage {
     }
 
     // --- Restart Dialog ---
-    public static String strRestartTitle(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "🔄 Restart TV";
-            case LANG_ID: return "🔄 Mulai Ulang TV";
-            case LANG_MS: default: return "🔄 Mulakan Semula TV (Restart)";
-        }
-    }
-
-    public static String strRestartMsg(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Are you sure you want to restart this TV?";
-            case LANG_ID: return "Apakah Anda yakin ingin memulai ulang (restart) TV ini?";
-            case LANG_MS: default: return "Adakah anda pasti ingin memulakan semula (restart) TV ini?";
-        }
-    }
-
-    public static String strRestartConfirm(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Yes, Restart";
-            case LANG_ID: return "Ya, Restart";
-            case LANG_MS: default: return "Ya, Restart";
-        }
-    }
-
     public static String strRestartToast(Context ctx) {
         switch (getLanguage(ctx)) {
             case LANG_EN: return "Restarting TV...";
@@ -460,22 +412,6 @@ final class AppLanguage {
         }
     }
 
-    public static String strTurnOffMsg(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Would you like to turn off or put the TV into sleep mode?";
-            case LANG_ID: return "Apakah Anda ingin mematikan atau menidurkan TV?";
-            case LANG_MS: default: return "Adakah anda ingin memadamkan / meletakkan TV dalam mod rehat?";
-        }
-    }
-
-    public static String strTurnOffConfirm(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Turn Off";
-            case LANG_ID: return "Matikan TV";
-            case LANG_MS: default: return "Padam TV";
-        }
-    }
-
     // --- Clean Cache Dialog ---
     public static String strCleanCacheTitle(Context ctx) {
         switch (getLanguage(ctx)) {
@@ -485,266 +421,13 @@ final class AppLanguage {
         }
     }
 
-    public static String strCleanCacheMsg(Context ctx, String freeStr, String totalStr, int freePct, int usedPct) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN:
-                return "Clear app cache files, temporary download fragments, and refresh TV memory.\n\n"
-                        + "📊 TV Storage Status:\n"
-                        + "• Free Space: " + freeStr + " of " + totalStr + " (" + freePct + "% free)\n"
-                        + "• Usage: " + usedPct + "%";
-            case LANG_ID:
-                return "Bersihkan file cache aplikasi, file unduhan sementara, dan segarkan memori TV.\n\n"
-                        + "📊 Status Penyimpanan TV:\n"
-                        + "• Ruang Bebas: " + freeStr + " dari " + totalStr + " (" + freePct + "% bebas)\n"
-                        + "• Penggunaan: " + usedPct + "%";
-            case LANG_MS:
-            default:
-                return "Kosongkan fail cache aplikasi, serpihan muat turun sementara, dan segarkan memori TV.\n\n"
-                        + "📊 Status Storan TV:\n"
-                        + "• Ruang Bebas: " + freeStr + " daripada " + totalStr + " (" + freePct + "% bebas)\n"
-                        + "• Penggunaan: " + usedPct + "%";
-        }
-    }
-
-    public static String strCleanCacheStart(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "🧹 Start Cleaning";
-            case LANG_ID: return "🧹 Mulai Bersihkan";
-            case LANG_MS: default: return "🧹 Mula Bersihkan";
-        }
-    }
-
-    public static String strCleanCacheToast(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Cleaning TV cache...";
-            case LANG_ID: return "Sedang membersihkan cache TV...";
-            case LANG_MS: default: return "Sedang membersihkan cache TV...";
-        }
-    }
-
-    public static String strCleanCacheDoneTitle(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Cache Cleaning Result";
-            case LANG_ID: return "Hasil Pembersihan Cache";
-            case LANG_MS: default: return "Hasil Pembersihan Cache";
-        }
-    }
-
-    public static String strCleanCacheDoneMsg(Context ctx, String freedStr, boolean hasFreed) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN:
-                return hasFreed
-                        ? "Removed " + freedStr + " of app cache and temporary files."
-                        : "No app cache or temporary files were removed. There may be nothing to clear, or some files could not be removed.";
-            case LANG_ID:
-                return hasFreed
-                        ? "Berhasil menghapus file cache aplikasi dan file sementara sebesar " + freedStr + "."
-                        : "Tidak ada file cache aplikasi atau sementara yang berhasil dihapus. Bisa jadi tidak ada file yang perlu dibersihkan, atau sebagian file tidak dapat dihapus.";
-            case LANG_MS:
-            default:
-                return hasFreed
-                        ? "Berjaya memadam fail cache aplikasi dan fail sementara sebanyak " + freedStr + "."
-                        : "Tiada fail cache aplikasi atau sementara yang berjaya dipadam. Mungkin tiada fail untuk dibersihkan, atau sebahagian fail tidak dapat dipadam.";
-        }
-    }
-
-    public static String strCleanCacheUsageLine(Context ctx, int before, int after) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "\n\n📊 Storage Usage: " + before + "% → " + after + "%";
-            case LANG_ID: return "\n\n📊 Penggunaan Penyimpanan: " + before + "% → " + after + "%";
-            case LANG_MS: default: return "\n\n📊 Penggunaan Storan: " + before + "% → " + after + "%";
-        }
-    }
-
-    public static String strDone(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Done";
-            case LANG_ID: return "Selesai";
-            case LANG_MS: default: return "Selesai";
-        }
-    }
-
     // --- Azan Settings Dialog ---
-    public static String strAzanSettingsHeaderTitle(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "🕌 Adhan Settings & Options";
-            case LANG_ID: return "🕌 Pengaturan & Pilihan Adzan";
-            case LANG_MS: default: return "🕌 Tetapan & Pilihan Azan";
-        }
-    }
-
-    public static String strAzanSettingsHeaderSub(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Floating glass popup card over all apps & adhan audio settings";
-            case LANG_ID: return "Notifikasi popup kartu kaca melayang di atas semua aplikasi & pengaturan audio";
-            case LANG_MS: default: return "Notifikasi popup kad kaca terapung di atas semua aplikasi & tetapan audio azan";
-        }
-    }
-
-    public static String strAzanSectionMaster(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "A. ADHAN POPUP MASTER SWITCH";
-            case LANG_ID: return "A. STATUS UTAMA POPUP ADZAN";
-            case LANG_MS: default: return "A. STATUS UTAMA POPUP AZAN";
-        }
-    }
-
-    public static String strAzanMasterTitle(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "🔔 TV Adhan Popup Notification";
-            case LANG_ID: return "🔔 Notifikasi Popup Adzan TV";
-            case LANG_MS: default: return "🔔 Notifikasi Popup Azan TV";
-        }
-    }
-
-    public static String strAzanMasterDesc(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Show floating prayer card over Netflix, YouTube & all apps";
-            case LANG_ID: return "Tampilkan kartu waktu sholat melayang di atas Netflix, YouTube & semua app";
-            case LANG_MS: default: return "Papar kad waktu solat terapung di atas Netflix, YouTube & semua app";
-        }
-    }
-
-    public static String strAzanSectionPrayers(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "B. PRAYER TIME SELECTION (ON / OFF)";
-            case LANG_ID: return "B. PILIHAN WAKTU SHOLAT (ON / OFF)";
-            case LANG_MS: default: return "B. PILIHAN WAKTU SOLAT (ON / OFF)";
-        }
-    }
-
-    public static String strAzanSectionAudio(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "C. ADHAN AUDIO SELECTION";
-            case LANG_ID: return "C. PILIHAN SUARA ADZAN";
-            case LANG_MS: default: return "C. PILIHAN BUNYI AZAN";
-        }
-    }
-
-    public static String strAzanAudioCurrent(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "🔊 Current Adhan Audio";
-            case LANG_ID: return "🔊 Suara Adzan Saat Ini";
-            case LANG_MS: default: return "🔊 Bunyi Azan Semasa";
-        }
-    }
-
-    public static String strAzanAudioChangeBtn(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "CHANGE ❯";
-            case LANG_ID: return "UBAH ❯";
-            case LANG_MS: default: return "TUKAR ❯";
-        }
-    }
-
-    public static String strAzanSectionTest(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "D. TEST ADHAN POPUP";
-            case LANG_ID: return "D. UJI POPUP ADZAN";
-            case LANG_MS: default: return "D. UJI POPUP AZAN";
-        }
-    }
-
-    public static String strAzanTestTitle(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "▶️ Test Adhan Popup Now";
-            case LANG_ID: return "▶️ Uji Popup Adzan Sekarang";
-            case LANG_MS: default: return "▶️ Uji Popup Azan Sekarang";
-        }
-    }
-
-    public static String strAzanTestDesc(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "Trigger floating card & play selected audio";
-            case LANG_ID: return "Tampilkan kartu melayang & putar audio pilihan";
-            case LANG_MS: default: return "Mencetuskan kad terapung & main audio pilihan";
-        }
-    }
-
-    public static String strAzanTestBtn(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "TEST ▶";
-            case LANG_ID: return "UJI ▶";
-            case LANG_MS: default: return "UJI ▶";
-        }
-    }
-
-    public static String strAzanInfoText(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "💡 Prayer times are automatically synchronized based on official schedules. The adhan card appears over Netflix, YouTube & streaming apps.";
-            case LANG_ID: return "💡 Waktu sholat disinkronkan secara otomatis sesuai jadwal resmi. Kartu adzan tetap muncul di atas Netflix, YouTube & aplikasi streaming.";
-            case LANG_MS: default: return "💡 Waktu solat diselaraskan secara automatik mengikut zon JAKIM. Kad azan tetap muncul di atas Netflix, YouTube & Perfect TV.";
-        }
-    }
-
-    public static String strAzanCloseBtn(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "✕ Close Settings";
-            case LANG_ID: return "✕ Tutup Pengaturan";
-            case LANG_MS: default: return "✕ Tutup Tetapan";
-        }
-    }
-
-    public static String strAzanChooseAudioTitle(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "🔊 Choose Adhan Audio";
-            case LANG_ID: return "🔊 Pilih Suara Adzan";
-            case LANG_MS: default: return "🔊 Pilih Audio Azan";
-        }
-    }
-
-    public static String[] strAzanSoundOptions(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN:
-                return new String[]{
-                        "🕋 Masjid al-Haram Makkah Adhan (Full)",
-                        "🕌 Al-Masjid an-Nabawi Madinah Adhan (Full)",
-                        "🇲🇾 KLCC As-Syakirin Mosque Adhan",
-                        "🔔 Soft Chime Tone (Brief ~5s)",
-                        "🔕 Silent Mode (Visual Only, No Audio)"
-                };
-            case LANG_ID:
-                return new String[]{
-                        "🕋 Adzan Masjidil Haram Makkah (Penuh)",
-                        "🕌 Adzan Masjid Nabawi Madinah (Penuh)",
-                        "🇲🇾 Adzan Masjid As-Syakirin KLCC",
-                        "🔔 Nada Chime Lembut (Singkat ~5 detik)",
-                        "🔕 Mode Hening (Hanya Visual Tanpa Suara)"
-                };
-            case LANG_MS:
-            default:
-                return new String[]{
-                        "🕋 Azan Masjidil Haram Makkah (Penuh)",
-                        "🕌 Azan Masjid Nabawi Madinah (Penuh)",
-                        "🇲🇾 Azan Masjid As-Syakirin KLCC",
-                        "🔔 Nada Chime Lembut (Ringkas ~5 saat)",
-                        "🔕 Mod Senyap (Visual Sahaja Tanpa Audio)"
-                };
-        }
-    }
-
     // --- Wallpaper Dialog ---
-    public static String strWallpaperDialogTitle(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "🖼️ Select 4K Wallpaper Collection";
-            case LANG_ID: return "🖼️ Pilih Koleksi Wallpaper 4K";
-            case LANG_MS: default: return "🖼️ Pilih Koleksi Wallpaper 4K";
-        }
-    }
-
     public static String strWallpaperDialogSub(Context ctx) {
         switch (getLanguage(ctx)) {
             case LANG_EN: return "Pexels & Unsplash CDN • Ultra HD 3840×2160 Resolution";
             case LANG_ID: return "Pexels & Unsplash CDN • Resolusi Ultra HD 3840×2160";
             case LANG_MS: default: return "Pexels & Unsplash CDN • Resolusi Ultra HD 3840×2160";
-        }
-    }
-
-    public static String strWallpaperIntervalTitle(Context ctx) {
-        switch (getLanguage(ctx)) {
-            case LANG_EN: return "⏱️ Wallpaper Shuffle Interval";
-            case LANG_ID: return "⏱️ Interval Shuffle Wallpaper";
-            case LANG_MS: default: return "⏱️ Selang Masa Shuffle Wallpaper";
         }
     }
 

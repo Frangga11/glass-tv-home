@@ -1,27 +1,19 @@
 package com.gathin.tvhome;
 
 import android.app.AlertDialog;
-import android.content.Context;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -61,8 +53,8 @@ public final class UserSwitchDialog {
         header.setGravity(Gravity.CENTER_VERTICAL);
 
         ImageView ivIcon = new ImageView(activity);
-        ivIcon.setImageResource(R.drawable.ic_shield_child);
-        ivIcon.setColorFilter(TvUiTokens.WARNING); // Amber
+        ivIcon.setImageResource(R.drawable.ic_people);
+        ivIcon.setColorFilter(TvUiTokens.TEXT_PRIMARY);
         header.addView(ivIcon, new LinearLayout.LayoutParams((int) (24 * density), (int) (24 * density)));
 
         LinearLayout headerTextCol = new LinearLayout(activity);
@@ -155,7 +147,7 @@ public final class UserSwitchDialog {
             itemCol.addView(aFrame, new LinearLayout.LayoutParams(frameDim, frameDim));
 
             TextView tvName = new TextView(activity);
-            tvName.setText(prof.name + (profileChildMode ? " 👶" : ""));
+            tvName.setText(prof.name + (profileChildMode ? activity.getString(R.string.child_mode_suffix) : ""));
             tvName.setTextSize(TvUiTokens.CARD_SUBTITLE_SP);
             tvName.setTextColor(isActive ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
             tvName.setTypeface(outfit, isActive ? Typeface.BOLD : Typeface.NORMAL);
@@ -177,7 +169,7 @@ public final class UserSwitchDialog {
             itemCol.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
                     density, 14f, Color.TRANSPARENT, TvUiTokens.NAV_PROFILE_SELECTED,
                     TvUiTokens.SURFACE_FOCUSED, 0x00000000,
-                    TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.FOCUS_BORDER));
+                    TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.SETTINGS_CURSOR));
             itemCol.setOnClickListener(v -> {
                 SoundEffects.playSelect();
                 if (isActive) {
@@ -216,7 +208,7 @@ public final class UserSwitchDialog {
         TextView tvPlus = new TextView(activity);
         tvPlus.setText("＋");
         tvPlus.setTextSize(TvUiTokens.SECTION_TITLE_SP);
-        tvPlus.setTextColor(TvUiTokens.FOCUS_BORDER);
+        tvPlus.setTextColor(TvUiTokens.SETTINGS_CURSOR);
         tvPlus.setGravity(Gravity.CENTER);
         plusFrame.addView(tvPlus, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         addCol.addView(plusFrame, new LinearLayout.LayoutParams(pfDim, pfDim));
@@ -231,11 +223,11 @@ public final class UserSwitchDialog {
 
         addCol.setBackground(TvFocusIndicator.createRoundedStateBackground(
                 density, 14f, TvUiTokens.SURFACE_IDLE, TvUiTokens.SURFACE_FOCUSED,
-                TvUiTokens.BORDER, TvUiTokens.FOCUS_BORDER));
+                TvUiTokens.BORDER, TvUiTokens.SETTINGS_CURSOR));
 
         addCol.setOnClickListener(v -> {
             SoundEffects.playSelect();
-            showAddProfileDialog(activity, density, outfit, () -> {
+            showAddProfileDialog(activity, density, () -> {
                 if (dialogHolder[0] != null) dialogHolder[0].dismiss();
                 show(activity);
             });
@@ -256,7 +248,7 @@ public final class UserSwitchDialog {
 
         TvFocusIndicator.applyRoundedTextFocus(btnClose, density, 10f,
                 TvUiTokens.SURFACE, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER,
-                TvUiTokens.FOCUS_BORDER, TvUiTokens.TEXT_SECONDARY, TvUiTokens.TEXT_PRIMARY, 1.0f);
+                TvUiTokens.SETTINGS_CURSOR, TvUiTokens.TEXT_SECONDARY, TvUiTokens.TEXT_PRIMARY, 1.0f);
 
         btnClose.setOnClickListener(v -> {
             SoundEffects.playSelect();
@@ -317,23 +309,19 @@ public final class UserSwitchDialog {
                 activity.getString(R.string.parent_pin_delete_message, profileName),
                 new ChildModeManager.PinCallback() {
                     @Override public void onSuccess() {
-                        AlertDialog deleteDialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog)
-                                .setTitle(activity.getString(R.string.delete_profile_title, profileName))
-                                .setMessage(R.string.delete_profile_message)
-                                .setNegativeButton(R.string.cancel_action, (d, w) -> d.dismiss())
-                                .setPositiveButton(R.string.delete_action, (d, w) -> {
-                                    boolean deleted = ProfileManager.deleteProfile(activity, profileId);
-                                    if (deleted) {
-                                        TvFeedback.show(activity, activity.getString(R.string.profile_deleted, profileName), Toast.LENGTH_SHORT);
-                                        if (afterDelete != null) afterDelete.run();
-                                        activity.reloadTiles();
-                                        activity.updateTopBarUserIcon();
-                                    } else {
+                        SettingsSheet.question(activity, R.drawable.ic_trash,
+                                activity.getString(R.string.delete_profile_title, profileName),
+                                activity.getString(R.string.delete_profile_message),
+                                activity.getString(R.string.delete_action), () -> {
+                                    if (!ProfileManager.deleteProfile(activity, profileId)) {
                                         TvFeedback.show(activity, R.string.profile_delete_failed, Toast.LENGTH_LONG);
+                                        return;
                                     }
-                                }).create();
-                        deleteDialog.show();
-                        TvDialogStyle.apply(deleteDialog, activity, 520, 0);
+                                    TvFeedback.show(activity, activity.getString(R.string.profile_deleted, profileName), Toast.LENGTH_SHORT);
+                                    if (afterDelete != null) afterDelete.run();
+                                    activity.reloadTiles();
+                                    activity.updateTopBarUserIcon();
+                                }).focusCancel().show(SettingsSheet.QUESTION_WIDTH_DP);
                     }
                     @Override public void onCancelled() { }
                 });
@@ -353,180 +341,72 @@ public final class UserSwitchDialog {
         if (dialog != null) dialog.dismiss();
     }
 
-    public static void showAddProfileDialog(MainActivity activity, float density, Typeface font, Runnable onAdded) {
-        LinearLayout content = new LinearLayout(activity);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding((int) (22 * density), (int) (18 * density), (int) (22 * density), (int) (16 * density));
+    public static void showAddProfileDialog(MainActivity activity, float density, Runnable onAdded) {
+        SettingsSheet sheet = new SettingsSheet(activity, R.drawable.ic_plus, activity.getString(R.string.add_user_title),
+                activity.getString(R.string.add_user_subtitle));
+        EditText name = sheet.input(activity.getString(R.string.add_user_name_hint), null, 0);
 
-        content.setBackground(TvDialogStyle.createDialogSurface(activity));
-
-        TextView tvTitle = new TextView(activity);
-        tvTitle.setText(R.string.add_user_title);
-        tvTitle.setTextSize(TvUiTokens.SECTION_TITLE_SP);
-        tvTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
-        tvTitle.setTypeface(font, Typeface.BOLD);
-        content.addView(tvTitle);
-
-        TextView tvSub = new TextView(activity);
-        tvSub.setText(R.string.add_user_subtitle);
-        tvSub.setTextSize(TvUiTokens.CARD_SUBTITLE_SP);
-        tvSub.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        tvSub.setTypeface(font, Typeface.NORMAL);
-        tvSub.setPadding(0, (int) (2 * density), 0, (int) (12 * density));
-        content.addView(tvSub);
-
-        // Edit text for Name
-        EditText et = new EditText(activity);
-        et.setHint(R.string.add_user_name_hint);
-        et.setHintTextColor(TvUiTokens.TEXT_SECONDARY);
-        et.setTextColor(TvUiTokens.TEXT_PRIMARY);
-        et.setTextSize(TvUiTokens.BODY_SP);
-        et.setTypeface(font, Typeface.NORMAL);
-        et.setPadding((int) (14 * density), (int) (10 * density), (int) (14 * density), (int) (10 * density));
-
-        GradientDrawable etBg = new GradientDrawable();
-        etBg.setColor(TvUiTokens.INPUT_SURFACE);
-        etBg.setCornerRadius(10 * density);
-        etBg.setStroke((int) (1 * density), TvUiTokens.BORDER);
-        et.setBackground(etBg);
-        TvFocusIndicator.applyRoundedTextFocus(et, density, 10f,
-                TvUiTokens.INPUT_SURFACE, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER, TvUiTokens.FOCUS_BORDER,
-                TvUiTokens.TEXT_PRIMARY, TvUiTokens.TEXT_PRIMARY, 1.0f);
-        content.addView(et);
-
-        // Avatar Picker Header
-        TextView tvAvHeader = new TextView(activity);
-        tvAvHeader.setText(R.string.choose_avatar_label);
-        tvAvHeader.setTextSize(TvUiTokens.SECTION_LABEL_SP);
-        tvAvHeader.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        tvAvHeader.setTypeface(font, Typeface.BOLD);
-        tvAvHeader.setPadding(0, (int) (12 * density), 0, (int) (6 * density));
-        content.addView(tvAvHeader);
-
-        // Horizontal Avatar Picker Row
-        HorizontalScrollView avScroll = new HorizontalScrollView(activity);
-        avScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout avRow = new LinearLayout(activity);
-        avRow.setOrientation(LinearLayout.HORIZONTAL);
-        avRow.setPadding(0, (int) (4 * density), 0, (int) (8 * density));
-
-        int[] chosenAvatar = new int[]{0}; // default Fox
-        View[] rings = new View[7];
-
-        for (int i = 0; i < 7; i++) {
-            final int idx = i;
+        sheet.section(activity.getString(R.string.choose_avatar_label));
+        LinearLayout avatars = new LinearLayout(activity);
+        avatars.setPadding((int) (4 * density), (int) (2 * density), 0, (int) (12 * density));
+        avatars.setClipChildren(false);
+        avatars.setClipToPadding(false);
+        int[] chosenAvatar = {0};
+        View[] rings = new View[ProfileManager.AVATAR_NAMES.length];
+        int frameSize = (int) (52 * density);
+        int pictureSize = (int) (42 * density);
+        for (int i = 0; i < rings.length; i++) {
+            final int index = i;
             FrameLayout frame = new FrameLayout(activity);
             frame.setFocusable(true);
             frame.setClickable(true);
-
-            int frameDim = (int) (52 * density);
-            LinearLayout.LayoutParams fLp = new LinearLayout.LayoutParams(frameDim, frameDim);
-            fLp.setMarginEnd((int) (8 * density));
-            frame.setLayoutParams(fLp);
-
-            View ring = new View(activity);
-            GradientDrawable ringBg = new GradientDrawable();
-            ringBg.setShape(GradientDrawable.OVAL);
-            ringBg.setColor(Color.TRANSPARENT);
-            ringBg.setStroke((int) (2.5f * density), TvUiTokens.NAV_SELECTION_BORDER);
-            ring.setBackground(ringBg);
-            ring.setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
-            frame.addView(ring, new FrameLayout.LayoutParams(frameDim, frameDim));
-            rings[idx] = ring;
-            ImageView img = new ImageView(activity);
-            img.setImageResource(ProfileManager.getAvatarResId(idx));
-            int innerDim = (int) (42 * density);
-            frame.addView(img, new FrameLayout.LayoutParams(innerDim, innerDim, Gravity.CENTER));
+            frame.setContentDescription(ProfileManager.AVATAR_NAMES[index]);
+            GradientDrawable ring = new GradientDrawable();
+            ring.setShape(GradientDrawable.OVAL);
+            ring.setStroke((int) (2.5f * density), TvUiTokens.NAV_SELECTION_BORDER);
+            rings[index] = new View(activity);
+            rings[index].setBackground(ring);
+            rings[index].setVisibility(index == 0 ? View.VISIBLE : View.GONE);
+            frame.addView(rings[index], new FrameLayout.LayoutParams(frameSize, frameSize));
+            ImageView picture = new ImageView(activity);
+            picture.setImageResource(ProfileManager.getAvatarResId(index));
+            frame.addView(picture, new FrameLayout.LayoutParams(pictureSize, pictureSize, Gravity.CENTER));
             // Draw above the avatar image so the focus ring remains visible at every edge.
-            TvFocusIndicator.attachAvatarFocusRing(frame, frameDim, density);
-
+            TvFocusIndicator.attachAvatarFocusRing(frame, frameSize, density);
             frame.setOnClickListener(v -> {
                 SoundEffects.playSelect();
-                chosenAvatar[0] = idx;
-                for (int k = 0; k < 7; k++) {
-                    if (rings[k] != null) rings[k].setVisibility(k == idx ? View.VISIBLE : View.GONE);
-                }
+                chosenAvatar[0] = index;
+                for (int k = 0; k < rings.length; k++) rings[k].setVisibility(k == index ? View.VISIBLE : View.GONE);
             });
-
-            avRow.addView(frame);
+            LinearLayout.LayoutParams frameLp = new LinearLayout.LayoutParams(frameSize, frameSize);
+            frameLp.setMarginEnd((int) (12 * density));
+            avatars.addView(frame, frameLp);
         }
-        avScroll.addView(avRow);
-        content.addView(avScroll);
+        sheet.view(avatars);
 
-        // Checkbox: Child Mode profile
-        CheckBox cbChild = new CheckBox(activity);
-        cbChild.setText(R.string.child_profile_checkbox);
-        cbChild.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        cbChild.setTextSize(TvUiTokens.CARD_SUBTITLE_SP);
-        cbChild.setTypeface(font, Typeface.NORMAL);
-        cbChild.setPadding((int) (6 * density), (int) (6 * density), 0, (int) (12 * density));
-        content.addView(cbChild);
+        boolean[] child = {false};
+        sheet.toggle("profile.new.child", R.drawable.ic_shield_child, activity.getString(R.string.child_profile_checkbox),
+                activity.getString(R.string.child_profile_summary), false, on -> child[0] = on);
 
-        AlertDialog[] dHolder = new AlertDialog[1];
-
-        // Button Row: Cancel & Simpan
-        LinearLayout btnRow = new LinearLayout(activity);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnRow.setGravity(Gravity.END);
-
-        Button btnCancel = new Button(activity);
-        btnCancel.setText(R.string.cancel_action);
-        btnCancel.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        btnCancel.setTypeface(font, Typeface.NORMAL);
-        btnCancel.setFocusable(true);
-        btnCancel.setClickable(true);
-        btnCancel.setPadding((int) (16 * density), 0, (int) (16 * density), 0);
-        TvFocusIndicator.applyRoundedTextFocus(btnCancel, density, 8f,
-                TvUiTokens.INPUT_SURFACE, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER,
-                TvUiTokens.FOCUS_BORDER, TvUiTokens.TEXT_SECONDARY, TvUiTokens.TEXT_PRIMARY, 1.0f);
-        btnCancel.setOnClickListener(v -> {
-            if (dHolder[0] != null) dHolder[0].dismiss();
-        });
-        btnRow.addView(btnCancel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (TvUiTokens.MIN_DPAD_TARGET_DP * density)));
-
-        Button btnSave = new Button(activity);
-        btnSave.setText(R.string.save_profile_action);
-        btnSave.setTextColor(TvUiTokens.TEXT_PRIMARY);
-        btnSave.setTextSize(TvUiTokens.NAV_ITEM_TEXT_SP);
-        btnSave.setTypeface(font, Typeface.BOLD);
-        btnSave.setFocusable(true);
-        btnSave.setClickable(true);
-        btnSave.setPadding((int) (16 * density), 0, (int) (16 * density), 0);
-        TvFocusIndicator.applyRoundedTextFocus(btnSave, density, 8f,
-                TvUiTokens.SUCCESS, TvUiTokens.SUCCESS, TvUiTokens.SUCCESS,
-                TvUiTokens.FOCUS_BORDER, TvUiTokens.TEXT_PRIMARY, TvUiTokens.TEXT_PRIMARY, 1.0f);
-
-        btnSave.setOnClickListener(v -> {
-            String name = et.getText().toString().trim();
-            if (name.isEmpty()) {
-                TvFeedback.show(activity, R.string.user_name_required, Toast.LENGTH_SHORT);
+        sheet.cancel(activity.getString(R.string.cancel_action));
+        sheet.primary(activity.getString(R.string.save_action), () -> {
+            String newName = name.getText().toString().trim();
+            if (newName.isEmpty()) {
+                name.setError(activity.getString(R.string.user_name_required));
+                name.requestFocus();
                 return;
             }
-            SoundEffects.playSelect();
-            ProfileManager.UserProfile created = ProfileManager.addProfile(activity, name, chosenAvatar[0], cbChild.isChecked());
-            if (created == null) {
+            if (ProfileManager.addProfile(activity, newName, chosenAvatar[0], child[0]) == null) {
                 TvFeedback.show(activity, R.string.profile_save_failed, Toast.LENGTH_LONG);
                 return;
             }
-            TvFeedback.show(activity, activity.getString(R.string.profile_created, name), Toast.LENGTH_SHORT);
-            if (dHolder[0] != null) dHolder[0].dismiss();
+            TvFeedback.show(activity, activity.getString(R.string.profile_created, newName), Toast.LENGTH_SHORT);
+            sheet.dialog.dismiss();
             if (onAdded != null) onAdded.run();
-            if (cbChild.isChecked() && ChildModeManager.isDefaultPin(activity)) {
-                ModernSettingsDialog.showNewPinDialog(activity, density, R.string.new_pin_required_message, null, null);
+            if (child[0] && ChildModeManager.isDefaultPin(activity)) {
+                ModernSettingsDialog.showNewPinDialog(activity, R.string.new_pin_required_message, null, null);
             }
         });
-
-        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) (40 * density));
-        svLp.setMarginStart((int) (10 * density));
-        btnRow.addView(btnSave, svLp);
-        content.addView(btnRow);
-
-        AlertDialog.Builder b = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog);
-        b.setView(content);
-        AlertDialog d = b.create();
-        dHolder[0] = d;
-        d.show();
-
-        TvDialogStyle.applyCustom(d, activity, 520, 0, 0.68f);
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 }

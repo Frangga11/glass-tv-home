@@ -183,7 +183,7 @@ public class LocationActivity extends Activity {
         GradientDrawable on = new GradientDrawable();
         on.setColor(TvUiTokens.SURFACE_FOCUSED);
         on.setCornerRadius(dp(22));
-        on.setStroke(dp(2), TvUiTokens.FOCUS_BORDER);
+        on.setStroke(dp(2), TvUiTokens.SETTINGS_CURSOR);
         GradientDrawable sel = new GradientDrawable();
         sel.setColor(TvUiTokens.SURFACE_SELECTED);
         sel.setCornerRadius(dp(22));
@@ -191,7 +191,7 @@ public class LocationActivity extends Activity {
         GradientDrawable pressed = new GradientDrawable();
         pressed.setColor(TvUiTokens.SURFACE_SELECTED);
         pressed.setCornerRadius(dp(22));
-        pressed.setStroke(dp(1), TvUiTokens.FOCUS_BORDER);
+        pressed.setStroke(dp(1), TvUiTokens.SETTINGS_CURSOR);
         GradientDrawable disabled = new GradientDrawable();
         disabled.setColor(TvUiTokens.DISABLED_SURFACE);
         disabled.setCornerRadius(dp(22));
@@ -210,11 +210,11 @@ public class LocationActivity extends Activity {
         GradientDrawable on = new GradientDrawable();
         on.setColor(TvUiTokens.FOCUS_HALO);
         on.setCornerRadius(dp(14));
-        on.setStroke(dp(2), TvUiTokens.FOCUS_BORDER);
+        on.setStroke(dp(2), TvUiTokens.SETTINGS_CURSOR);
         GradientDrawable pressed = new GradientDrawable();
         pressed.setColor(TvUiTokens.SURFACE_SELECTED);
         pressed.setCornerRadius(dp(14));
-        pressed.setStroke(dp(1), TvUiTokens.FOCUS_BORDER);
+        pressed.setStroke(dp(1), TvUiTokens.SETTINGS_CURSOR);
         GradientDrawable off = new GradientDrawable();
         off.setColor(0x223F4B56);
         off.setCornerRadius(dp(14));

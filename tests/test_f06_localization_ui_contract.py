@@ -27,8 +27,8 @@ class F06LocalizationUiContractTest(unittest.TestCase):
             "Updates are checked and installed manually.",
             read_value("values-en", "ota_manual_update_status"),
         )
-        self.assertIn("Pembaruan Manual", read_value("values-id", "ota_version_subtitle_dynamic"))
-        self.assertIn("Manual Updates", read_value("values-en", "ota_version_subtitle_dynamic"))
+        self.assertIn("Belum ada rilis publik", read_value("values-id", "update_no_release_yet"))
+        self.assertIn("no public release yet", read_value("values-en", "update_no_release_yet"))
         source = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
         self.assertIn("showManualUpdateDialog()", source)
         self.assertNotIn("showUpdateTimePickerDialog()", source)

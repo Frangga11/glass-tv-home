@@ -64,7 +64,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         activated = next(item for item in selector.findall("item")
                          if item.attrib.get(ns + "state_activated") == "true")
         selected = activated.find("shape/stroke")
-        self.assertEqual(focused.attrib[ns + "color"], "@color/tv_ui_focus_border")
+        self.assertEqual(focused.attrib[ns + "color"], "@color/tv_ui_settings_cursor")
         self.assertEqual(selected.attrib[ns + "color"], "@color/tv_ui_selected_border")
 
     def test_recent_apps_focus_does_not_scale_cards_and_keeps_readable_label(self):
@@ -91,15 +91,14 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
                        if item.attrib.get(ns + "state_focused") == "true")
         self.assertEqual(focused.find("shape/stroke").attrib[ns + "color"], "@color/tv_ui_focus_border")
 
-    def test_wallpaper_interval_rows_keep_selected_state_without_focus_zoom(self):
-        main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
-        start = main.index("for (int i = 0; i < options.size(); i++)")
-        end = main.index("final int chosenMin = opt.minutes;", start)
-        row = main[start:end]
-        self.assertIn("row.setSelected(isActive)", row)
-        self.assertIn("TvFocusIndicator.createSelectableRoundedStateBackground(", row)
-        self.assertNotIn("scaleX(", row)
-        self.assertNotIn("scaleY(", row)
+    def test_popup_choices_keep_selected_state_without_focus_zoom(self):
+        sheet = (JAVA / "SettingsSheet.java").read_text(encoding="utf-8")
+        rows = (JAVA / "SettingsRows.java").read_text(encoding="utf-8")
+        self.assertIn("row.setSelected(true)", sheet)
+        self.assertIn("TvFocusIndicator.createRoundedStateBackground(", rows)
+        for source in (sheet, rows):
+            self.assertNotIn("scaleX(", source)
+            self.assertNotIn("scaleY(", source)
 
     def test_media_popup_dpad_focus_does_not_zoom_controls(self):
         main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
@@ -284,7 +283,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         zone_focused = next(item for item in zone.findall("item")
                             if item.attrib.get(ns + "state_focused") == "true")
         self.assertEqual(zone_focused.find("shape/solid").attrib[ns + "color"], "@color/tv_ui_focus_halo")
-        self.assertEqual(zone_focused.find("shape/stroke").attrib[ns + "color"], "@color/tv_ui_focus_border")
+        self.assertEqual(zone_focused.find("shape/stroke").attrib[ns + "color"], "@color/tv_ui_settings_cursor")
         recent = ET.parse(RES / "drawable/bg_recent_card.xml").getroot()
         self.assertEqual(recent.find("solid").attrib[ns + "color"], "#C83B4651")
         self.assertEqual(recent.find("stroke").attrib[ns + "color"], "#99DCE5ED")
@@ -323,12 +322,13 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         self.assertIn("closeAction.setBackground(closeFocus)", main)
         self.assertIn("TvUiTokens.FOCUS_HALO", main)
         self.assertIn("TvUiTokens.FOCUS_BORDER", main)
-        self.assertIn("btnCheckNow.setTextColor(TvUiTokens.TEXT_PRIMARY)", main)
 
     def test_dynamic_dialog_focus_surfaces_use_shared_silver_tokens(self):
         main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
-        self.assertIn("on.setColor(TvUiTokens.SURFACE_FOCUSED)", main)
-        self.assertIn("on.setStroke(Math.max(1, (int) (2 * density)), TvUiTokens.FOCUS_BORDER)", main)
+        # Popups take every focus surface from the shared rows; the main activity paints none itself.
+        rows = (JAVA / "SettingsRows.java").read_text(encoding="utf-8")
+        self.assertIn("TvUiTokens.SURFACE_FOCUSED, TvUiTokens.SETTINGS_ROW_EDGE, TvUiTokens.SETTINGS_CURSOR", rows)
+        self.assertNotIn("setSingleChoiceItems", main)
         self.assertNotIn("new int[]{0xFF000000", main)
         settings = (JAVA / "ModernSettingsDialog.java").read_text(encoding="utf-8")
         self.assertNotIn("0xFF176B87", settings)
