@@ -6,7 +6,7 @@ import android.content.SharedPreferences;
 import java.util.Locale;
 
 /**
- * Multi-language support for Glass TV Home:
+ * Multi-language support for Dempo Home:
  * - Bahasa Indonesia (id) [Default]
  * - English (en)
  */

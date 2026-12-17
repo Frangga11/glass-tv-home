@@ -6,7 +6,7 @@ import android.os.Looper;
 import java.lang.ref.WeakReference;
 
 /**
- * Process-wide owner of Glass TV Home's idle-to-manual-standby transition.
+ * Process-wide owner of Dempo Home's idle-to-manual-standby transition.
  *
  * Android remains responsible for scheduling its native DreamService and device power policy.
  * This coordinator only schedules the launcher's own in-window standby presentation.

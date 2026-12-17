@@ -9,7 +9,7 @@ import android.os.PowerManager;
  * The prayer-time alarm. Opens the azan (AzanActivity) when the TV is on, the prayer is still switched on and
  * the alarm is on time; then sets the next prayer's alarm. Over Live TV or an HDMI input it is a reminder
  * without sound, as those cannot be paused.
- * Glass TV may open the azan over another app because its remote-key service is bound.
+ * Dempo Home may open the azan over another app because its remote-key service is bound.
  */
 public class AzanReceiver extends BroadcastReceiver {
     @Override

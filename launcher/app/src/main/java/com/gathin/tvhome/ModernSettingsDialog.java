@@ -45,7 +45,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Modern floating Glass TV Settings modal matching the Apple TV / modern TV OS 2-column UI.
+ * Modern floating Dempo Home Settings modal matching the Apple TV / modern TV OS 2-column UI.
  * Features:
  * - Left column: Search, Profile & User card, and categorized navigation tabs.
  * - Right column: Dynamic content pane (Multi-user profiles, 7 Animal Avatars, Home, etc.).
@@ -1358,7 +1358,7 @@ public final class ModernSettingsDialog {
                 if (standbySubtab[0] == 0) {
                     addSectionHeader(rightContent, outfit, "Status Layar Siaga");
                     rightContent.addView(buildSwitchRow(activity, density, outfit,
-                            "Aktifkan Layar Siaga", "Tampilkan layar siaga Glass TV Home setelah 15 menit tanpa interaksi",
+                            "Aktifkan Layar Siaga", "Tampilkan layar siaga Dempo Home setelah 15 menit tanpa interaksi",
                             standbyEnabled, checked -> {
                                 standbyPrefs.edit().putBoolean("standby_enabled", checked).commit();
                                 activity.onStandbyEnabledChanged();
@@ -1665,7 +1665,7 @@ public final class ModernSettingsDialog {
         LinearLayout brandBlock = new LinearLayout(activity);
         brandBlock.setOrientation(LinearLayout.VERTICAL);
         TextView brandTitle = new TextView(activity);
-        brandTitle.setText("GLASS TV HOME");
+        brandTitle.setText("DEMPO HOME");
         brandTitle.setTextSize(TvUiTokens.SECTION_TITLE_SP);
         brandTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
         brandTitle.setTypeface(outfit, Typeface.BOLD);
@@ -2289,7 +2289,7 @@ public final class ModernSettingsDialog {
         out.append("\nAktif saat perangkat tidur: ").append(settingState(activateOnSleep));
         out.append("\nScreen-off timeout: ").append(formatTimeout(screenOff));
         out.append("\nSleep timeout: ").append(formatTimeout(sleepTimeout));
-        out.append("\n\nJadwal Glass TV Home: Layar Siaga 15 menit; target Android screensaver 30 menit; tidur perangkat 60 menit.");
+        out.append("\n\nJadwal Dempo Home: Layar Siaga 15 menit; target Android screensaver 30 menit; tidur perangkat 60 menit.");
         out.append("\nCatatan: nilai Tidak dapat dibaca berarti Android membatasi akses aplikasi; bukan berarti fitur nonaktif.");
         return out.toString();
     }
@@ -2777,11 +2777,11 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.set_home_adb_title),
                 activity.getString(R.string.adb_command_guidance),
                 () -> {
-                    String command = "adb shell cmd package set-home-activity com.gathin.tvhome/.MainActivity";
+                    String command = "adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity";
                     try {
                         ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
                         if (clipboard == null) throw new IllegalStateException("Clipboard unavailable");
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Glass TV HOME command", command));
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Dempo Home HOME command", command));
                         TvFeedback.show(activity, R.string.adb_command_copied, Toast.LENGTH_LONG);
                     } catch (Exception unavailable) {
                         TvFeedback.show(activity, R.string.adb_home_command_hint, Toast.LENGTH_LONG);

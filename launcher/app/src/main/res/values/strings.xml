@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Home</string>
+    <string name="app_name">Dempo Home</string>
     <string name="inputs">Sumber Masukan</string>
     <string name="wifi">Wi-Fi</string>
     <string name="settings">Pengaturan</string>
@@ -25,7 +25,7 @@
     <string name="home_settings">Layar utama bawaan</string>
     <string name="system_home">Beranda Sistem</string>
     <string name="home_settings_help">Choose a home screen in system settings, then press Home.</string>
-    <string name="input_key_service_description">Opens the TV input switcher and observes foreground-app changes so Glass TV can adapt its Live TV, HDMI and Azan behavior.</string>
+    <string name="input_key_service_description">Opens the TV input switcher and observes foreground-app changes so Dempo Home can adapt its Live TV, HDMI and Azan behavior.</string>
     <string name="home_key_name">Tombol Home</string>
     <string name="home_key_description">Handles the Home key on compatible remotes and reads system power or confirmation dialogs for restart, sleep and power actions.</string>
     <string name="card_prompt_title">New card from %1$s</string>
@@ -53,7 +53,7 @@
     <string name="tile_app_info">Info aplikasi</string>
     <string name="weather_activity_label">Cuaca &amp; Kualitas Udara</string>
     <string name="recent_apps_activity_label">Aplikasi Terbaru</string>
-    <string name="media_listener_service_label">Layanan Media Glass TV</string>
+    <string name="media_listener_service_label">Layanan Media Dempo Home</string>
 
     <string name="daily_prayer_label">AYAT PILIHAN HARIAN</string>
     <string name="daily_ayah_popup_title">Ayat Pilihan Harian</string>
@@ -113,7 +113,7 @@
     <string name="media_open_spotify">Buka Spotify</string>
     <string name="media_close_stop">Tutup &amp; Hentikan</string>
     <string name="ota_support_title">Pembaruan Sistem &amp; Dukungan</string>
-    <string name="ota_version_subtitle">Glass TV Home • Pembaruan Manual</string>
+    <string name="ota_version_subtitle">Dempo Home • Pembaruan Manual</string>
     <string name="ota_manual_update_status">Pembaruan diperiksa dan dipasang secara manual.</string>
     <string name="ota_update_description">Pembaruan diperiksa dan dipasang hanya saat Anda memilihnya.</string>
     <string name="ota_check_now">🔄 Periksa Pembaruan Sekarang</string>
@@ -163,7 +163,7 @@
     <string name="update_channel_disabled">Pembaruan dari dalam aplikasi sedang dinonaktifkan.</string>
     <string name="update_checking">🔄 Memeriksa pembaruan terbaru...</string>
     <string name="update_http_failure">❌ Gagal memeriksa server pembaruan (HTTP %1$d)</string>
-    <string name="update_latest_version">✅ Glass TV Home sudah menggunakan versi terbaru (v%1$s)!</string>
+    <string name="update_latest_version">✅ Dempo Home sudah menggunakan versi terbaru (v%1$s)!</string>
     <string name="update_check_error">❌ Gagal memeriksa pembaruan. Pastikan Wi-Fi tersambung.</string>
     <string name="update_dialog_title">🚀 Pembaruan Baru Tersedia (v%1$s)</string>
     <string name="update_dialog_message">Versi saat ini: v%1$s\nVersi terbaru: v%2$s\n\n📋 Catatan pembaruan:\n%3$s\n\nApakah Anda ingin memperbarui sekarang?</string>
@@ -171,7 +171,7 @@
     <string name="update_later_action">⏭️ Lewati / Nanti Saja</string>
     <string name="update_deferred">Pembaruan ditunda.</string>
     <string name="install_permission_title">⚠️ Izin Instalasi Diperlukan</string>
-    <string name="install_permission_message">Aktifkan opsi Allow from this source agar Glass TV Home dapat memasang pembaruan otomatis.</string>
+    <string name="install_permission_message">Aktifkan opsi Allow from this source agar Dempo Home dapat memasang pembaruan otomatis.</string>
     <string name="open_settings_action">Buka Pengaturan</string>
     <string name="install_unknown_apps_hint">Buka Pengaturan &gt; Keamanan &gt; Instal aplikasi tidak dikenal</string>
     <string name="download_update_title">📥 Mengunduh Pembaruan (v%1$s)</string>
@@ -196,7 +196,7 @@
     <string name="no_song_playing">Tidak ada lagu yang diputar</string>
     <string name="now_playing_help">Buka Spotify atau YouTube Music untuk mulai mendengarkan</string>
     <string name="playback_idle">⏸ Tidak ada pemutaran</string>
-    <string name="info_center_title">✨ Pusat Informasi &amp; Tindakan Glass TV</string>
+    <string name="info_center_title">✨ Pusat Informasi &amp; Tindakan Dempo Home</string>
     <string name="info_center_subtitle">Ringkasan sistem dan pintasan tindakan cepat</string>
     <string name="info_system_summary">📋 Ringkasan Sistem:\n• Salat berikutnya: %1$s (%2$s)\n• Cuaca &amp; kualitas udara (US AQI): %3$s\n• Perangkat: status sistem dan pengelolaan memori</string>
     <string name="info_actions_title">Tindakan Cepat:</string>
@@ -204,8 +204,8 @@
     <string name="info_action_weather">🌦️ Informasi Cuaca &amp; Kualitas Udara</string>
     <string name="info_action_prayer">🕌 Jadwal Salat &amp; Ayat Pilihan Hari Ini</string>
     <string name="info_action_tips">💡 Tips &amp; Panduan Kontrol TV</string>
-    <string name="smart_boost_success">Glass TV: Memori dan cache TV berhasil dioptimalkan.</string>
-    <string name="tv_tips_title">💡 Tips Glass TV</string>
+    <string name="smart_boost_success">Dempo Home: Memori dan cache TV berhasil dioptimalkan.</string>
+    <string name="tv_tips_title">💡 Tips Dempo Home</string>
     <string name="tv_tips_body">• Tekan dan tahan tombol HOME selama 500 ms untuk membuka Pengaturan dari aplikasi mana pun atau layar utama.\n\n• Tekan tombol HOME sekali untuk kembali ke layar utama.\n\n• Koleksi wallpaper 4K berasal dari Pexels &amp; Unsplash berdasarkan kategori.\n\n• Jadwal salat disesuaikan dengan wilayah Indonesia dan data Kemenag RI.\n\n• Gunakan Bersihkan Cache TV untuk menghapus berkas sementara tanpa menghapus data aplikasi.</string>
     <string name="understand_action">Mengerti</string>
     <string name="weather_summary_title">🌦️ Informasi Cuaca &amp; Kualitas Udara</string>
@@ -271,9 +271,9 @@
     <string name="pin_default_not_allowed">Jangan pakai 0000, itu PIN bawaan.</string>
     <string name="pin_updated">PIN keamanan berhasil diperbarui.</string>
     <string name="done_action">SELESAI</string>
-    <string name="set_default_home_title">🏠 Tetapkan Glass TV sebagai Layar Utama Default</string>
+    <string name="set_default_home_title">🏠 Tetapkan Dempo Home sebagai Layar Utama Default</string>
     <string name="launcher_settings_unsupported">Menu pengaturan peluncur tidak didukung oleh firmware ini.</string>
-    <string name="adb_home_command_hint">Perintah: adb shell cmd package set-home-activity com.gathin.tvhome/.MainActivity</string>
+    <string name="adb_home_command_hint">Perintah: adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity</string>
     <string name="installer_phone_hint">Buka glass-tv-installer.apk di ponsel pada jaringan Wi-Fi yang sama.</string>
 
     <string name="next_wallpaper_toast">Menampilkan gambar berikutnya...</string>
@@ -304,7 +304,7 @@
     <string name="qr_waiting_for_photo">📡 Menunggu foto dikirim dari ponsel...</string>
 
     <string name="current_user_content_description">Pengguna saat ini: %1$s%2$s</string>
-    <string name="ota_version_subtitle_dynamic">Glass TV Home v%1$s • Pembaruan Manual</string>
+    <string name="ota_version_subtitle_dynamic">Dempo Home v%1$s • Pembaruan Manual</string>
     <string name="coffee_thanks">☕ Terima kasih atas dukungan Anda! (@imsomangge)</string>
     <string name="sound_ps5_option">🎮 PlayStation 5 (Bunyi Default)</string>
     <string name="sound_switch_option">🕹️ Nintendo Switch (Klik &amp; Snap Pop)</string>
@@ -432,9 +432,9 @@
     <string name="device_service_enabled">Diaktifkan di Android</string>
     <string name="device_service_disabled">Belum diaktifkan</string>
     <string name="screensaver_settings_title">Screensaver Bawaan Android</string>
-    <string name="screensaver_settings_summary">Atur kapan Android menjalankan screensaver. Glass TV menyediakan ClockDream yang memakai tampilan dan koleksi foto Layar Siaga Glass TV; aktivasi screensaver tetap dikelola Android.</string>
+    <string name="screensaver_settings_summary">Atur kapan Android menjalankan screensaver. Dempo Home menyediakan ClockDream yang memakai tampilan dan koleksi foto Layar Siaga Dempo Home; aktivasi screensaver tetap dikelola Android.</string>
     <string name="display_timeout_title">Waktu Layar Mati</string>
-    <string name="display_timeout_summary">Buka pengaturan tampilan Android untuk mencari waktu layar mati. Pengaturan ini tidak mengubah pemicu internal Layar Siaga Glass TV; menu yang tersedia mengikuti firmware TV.</string>
+    <string name="display_timeout_summary">Buka pengaturan tampilan Android untuk mencari waktu layar mati. Pengaturan ini tidak mengubah pemicu internal Layar Siaga Dempo Home; menu yang tersedia mengikuti firmware TV.</string>
     <string name="home_candidates_summary">Pilihan Home terdeteksi: %1$d</string>
     <string name="home_candidates_heading">Pilihan launcher yang terdeteksi:</string>
     <string name="home_current_heading">Hasil resolver HOME Android:</string>
@@ -448,12 +448,12 @@
     <string name="device_information_section">INFORMASI PERANGKAT</string>
     <string name="system_settings_section">PENGATURAN SISTEM</string>
     <string name="system_updates_section">PEMBARUAN SISTEM</string>
-    <string name="launcher_is_default">Android saat ini mengarahkan HOME ke Glass TV.</string>
+    <string name="launcher_is_default">Android saat ini mengarahkan HOME ke Dempo Home.</string>
     <string name="launcher_currently_active">Hasil resolver HOME saat ini: %1$s</string>
     <string name="default_launcher_status_title">🏠 Status &amp; Pengaturan Peluncur Utama</string>
-    <string name="default_launcher_status_summary">%1$s Pilih untuk melihat cara menetapkan Glass TV sebagai Home.</string>
+    <string name="default_launcher_status_summary">%1$s Pilih untuk melihat cara menetapkan Dempo Home sebagai Home.</string>
     <string name="accessibility_remote_title">♿ Aksesibilitas &amp; Tombol Remote</string>
-    <string name="accessibility_remote_summary">Buka pengaturan Android untuk mengaktifkan layanan tombol Home dan navigasi remote Glass TV.</string>
+    <string name="accessibility_remote_summary">Buka pengaturan Android untuk mengaktifkan layanan tombol Home dan navigasi remote Dempo Home.</string>
     <string name="restart_tv_title">🔄 Mulai Ulang TV</string>
     <string name="restart_tv_summary">Mulai ulang sistem Android TV.</string>
     <string name="power_tv_title">⏻ Matikan / Siagakan TV</string>
@@ -469,10 +469,10 @@
     <string name="ui_resolution_title">🖥️ Resolusi Antarmuka</string>
     <string name="app_language_title">🌐 Bahasa Aplikasi</string>
     <string name="app_language_summary">Pilih Bahasa Indonesia atau English.</string>
-    <string name="update_available_title">Pembaruan Glass TV tersedia</string>
-    <string name="check_updates_title">🚀 Periksa Pembaruan Glass TV</string>
+    <string name="update_available_title">Pembaruan Dempo Home tersedia</string>
+    <string name="check_updates_title">🚀 Periksa Pembaruan Dempo Home</string>
     <string name="update_available_summary">Versi baru %1$s siap dipasang.</string>
-    <string name="check_updates_summary">Periksa apakah versi terbaru Glass TV Home tersedia.</string>
+    <string name="check_updates_summary">Periksa apakah versi terbaru Dempo Home tersedia.</string>
     <string name="android_settings_title">⚙️ Pengaturan Android</string>
     <string name="android_settings_summary">Buka pengaturan asli Android TV.</string>
     <string name="unknown_value">Tidak diketahui</string>
@@ -493,15 +493,15 @@
     <string name="hidden_apps_label">tersembunyi</string>
     <string name="locked_apps_label">terkunci</string>
     <string name="open_home_picker_title">⚙️ Buka Pengaturan Pemilih Peluncur TV</string>
-    <string name="open_home_picker_summary">Coba buka menu Android untuk memilih Glass TV sebagai peluncur utama (jika didukung TV).</string>
+    <string name="open_home_picker_summary">Coba buka menu Android untuk memilih Dempo Home sebagai peluncur utama (jika didukung TV).</string>
     <string name="set_home_adb_title">Salin Perintah ADB (Lanjutan)</string>
     <string name="phone_installer_title">📱 Tanpa PC: Gunakan Aplikasi Telepon (Glass TV Installer)</string>
     <string name="phone_installer_summary">Pasang release/glass-tv-installer.apk pada telepon Android di jaringan Wi-Fi yang sama untuk mengaktifkan Home secara otomatis dalam satu klik.</string>
-    <string name="default_launcher_success">Glass TV Home saat ini dipilih Android sebagai peluncur HOME. Uji tombol Home pada remote untuk memastikan firmware TV benar-benar mengarah ke Glass TV.</string>
+    <string name="default_launcher_success">Dempo Home saat ini dipilih Android sebagai peluncur HOME. Uji tombol Home pada remote untuk memastikan firmware TV benar-benar mengarah ke Dempo Home.</string>
     <string name="default_launcher_explanation">⚠️ Peluncur aktif saat ini: %1$s
 
-Sebagian besar Android TV dan Google TV membatasi tombol Home agar tetap membuka layar utama bawaan produsen. Pilih salah satu cara berikut untuk menetapkan Glass TV sebagai peluncur utama:</string>
-    <string name="adb_command_guidance">Perintah ini hanya menetapkan preferensi HOME. Firmware tertentu dapat tetap memilih launcher bawaan. Jangan nonaktifkan launcher bawaan secara manual; gunakan installer Glass TV yang memiliki pemeriksaan dan rollback.</string>
+Sebagian besar Android TV dan Google TV membatasi tombol Home agar tetap membuka layar utama bawaan produsen. Pilih salah satu cara berikut untuk menetapkan Dempo Home sebagai peluncur utama:</string>
+    <string name="adb_command_guidance">Perintah ini hanya menetapkan preferensi HOME. Firmware tertentu dapat tetap memilih launcher bawaan. Jangan nonaktifkan launcher bawaan secara manual; gunakan installer Dempo Home yang memiliki pemeriksaan dan rollback.</string>
     <string name="disable_old_launcher_hint">
 
 Jika TV masih membatasi tombol Home, nonaktifkan peluncur lama:
@@ -512,11 +512,11 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_photos_added">%1$d foto ditambahkan. Total koleksi: %2$d foto.</string>
     <string name="standby_photos_skipped">%1$d foto dilewati karena batas koleksi.</string>
     <string name="wifi_settings_label">Pengaturan Wi-Fi</string>
-    <string name="glass_tv_settings_label">Pengaturan Glass TV</string>
+    <string name="glass_tv_settings_label">Pengaturan Dempo Home</string>
     <string name="restart_tv_requested">Menu daya dibuka. Jika TV tidak mulai ulang, pilih Restart secara manual.</string>
-    <string name="restart_tv_failed">Tidak dapat memulai ulang. Aktifkan layanan aksesibilitas Glass TV terlebih dahulu.</string>
+    <string name="restart_tv_failed">Tidak dapat memulai ulang. Aktifkan layanan aksesibilitas Dempo Home terlebih dahulu.</string>
     <string name="power_menu_opened">Menu daya Android TV dibuka. Jika tidak mati otomatis, pilih Matikan / Power off pada menu sistem. Mematikan TV fisik bergantung pada HDMI-CEC.</string>
-    <string name="power_menu_failed">Tidak dapat mengirim perintah daya. Periksa layanan aksesibilitas Glass TV dan HDMI-CEC TV.</string>
+    <string name="power_menu_failed">Tidak dapat mengirim perintah daya. Periksa layanan aksesibilitas Dempo Home dan HDMI-CEC TV.</string>
     <string name="wallpaper_auto_change_off">⏸️ Pertukaran otomatis dimatikan (Tukar manual)</string>
     <string name="wallpaper_auto_change_interval">✅ Wallpaper akan bertukar setiap %1$s</string>
     <string name="one_hour_label">1 jam</string>
@@ -564,7 +564,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="avatar_error_session_expired_short">Sesi unggah berakhir.</string>
     <string name="avatar_error_session_closed">Sesi unggah berakhir atau telah ditutup.</string>
     <string name="avatar_error_profile_update">Foto diterima tetapi profil gagal diperbarui. Foto lama tetap dipertahankan.</string>
-    <string name="avatar_upload_page_title">Ganti Avatar Glass TV</string>
+    <string name="avatar_upload_page_title">Ganti Avatar Dempo Home</string>
     <string name="avatar_upload_heading">Ganti Foto Avatar</string>
     <string name="avatar_upload_intro">Pilih satu foto. Foto ini hanya menggantikan avatar profil yang sedang dipilih di TV.</string>
     <string name="avatar_upload_button">Ganti Avatar di TV</string>
@@ -581,9 +581,9 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_error_storage">Penyimpanan foto Layar Siaga tidak tersedia.</string>
     <string name="wallpaper_error_incomplete_retry">Unggahan tidak lengkap. Silakan coba lagi.</string>
     <string name="standby_error_collection_storage">Koleksi Layar Siaga penuh atau ruang penyimpanan tidak mencukupi.</string>
-    <string name="standby_page_title">Foto Layar Siaga • Glass TV</string>
+    <string name="standby_page_title">Foto Layar Siaga • Dempo Home</string>
     <string name="standby_page_heading">🖼️ Foto Layar Siaga</string>
-    <string name="standby_page_intro">Unggah foto dari ponsel ke koleksi Layar Siaga Glass TV. Ponsel dan TV harus berada di jaringan Wi-Fi yang sama.</string>
+    <string name="standby_page_intro">Unggah foto dari ponsel ke koleksi Layar Siaga Dempo Home. Ponsel dan TV harus berada di jaringan Wi-Fi yang sama.</string>
     <string name="standby_page_choose_photos">Pilih satu atau beberapa foto</string>
     <string name="standby_page_upload_button">Unggah Foto ke TV</string>
     <string name="standby_page_no_photo">Belum ada foto dipilih.</string>
@@ -596,7 +596,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_page_uploading_prefix">Mengunggah </string>
     <string name="standby_page_connection_lost_prefix">Koneksi terputus. </string>
     <string name="standby_page_connection_lost_suffix"> foto sudah tersimpan. Periksa Wi-Fi lalu pilih ulang foto yang belum terkirim.</string>
-    <string name="wallpaper_page_title">Glass TV • Unggah Wallpaper</string>
+    <string name="wallpaper_page_title">Dempo Home • Unggah Wallpaper</string>
     <string name="wallpaper_page_heading">Unggah Wallpaper</string>
     <string name="wallpaper_page_intro">Pilih foto dari galeri ponsel untuk ditampilkan langsung di layar TV.</string>
     <string name="wallpaper_page_choose_photo">Pilih Foto dari Galeri</string>
@@ -694,7 +694,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="quick_settings_next_photo_summary">Tampilkan wallpaper berikutnya</string>
     <string name="quick_settings_interval_summary">Interval pergantian otomatis</string>
     <string name="quick_settings_manage_wallpaper">Kelola</string>
-    <string name="quick_settings_glass_settings">Pengaturan Glass TV</string>
+    <string name="quick_settings_glass_settings">Pengaturan Dempo Home</string>
     <string name="quick_settings_glass_settings_summary">Profil, tampilan, dan fitur launcher</string>
     <string name="quick_settings_android_settings">Pengaturan Android TV</string>
     <string name="quick_settings_android_settings_summary">Pengaturan sistem perangkat</string>

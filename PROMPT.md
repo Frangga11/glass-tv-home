@@ -1,3 +1,6 @@
+> **Catatan:** panduan ini ditulis untuk Glass TV Home, aplikasi asal Dempo Home. Tautan unduhan dan perintahnya
+> berlaku untuk aplikasi itu, bukan untuk Dempo Home (`id.dempo.home`). Lihat [README](README.md).
+
 # The Prompt / Arahan AI (v4.0)
 
 > 💡 **PENTING / CRITICAL**:

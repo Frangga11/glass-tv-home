@@ -8011,7 +8011,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         rootLayout.addView(btnClose);
 
         TextView credit = new TextView(this);
-        credit.setText("Glass TV • Pagar Alam");
+        credit.setText("Dempo Home • Pagar Alam");
         credit.setTextColor(0xFFCBD5E1);
         credit.setTypeface(getResources().getFont(R.font.inter), Typeface.BOLD);
         credit.setFontVariationSettings("'wght' 600");

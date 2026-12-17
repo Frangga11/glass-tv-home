@@ -14,7 +14,7 @@ import android.view.View;
 
 /**
  * Universal Home's DockGlassDrawable material, ported under its MIT license.
- * Focus is intentionally not implemented here: Glass TV Home keeps its existing Glider.
+ * Focus is intentionally not implemented here: Dempo Home keeps its existing Glider.
  */
 final class UniversalGlassDrawable extends Drawable {
     private final float density;

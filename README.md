@@ -1,4 +1,40 @@
-# Glass TV
+# Dempo Home Launcher
+
+**Layar utama untuk Android TV dan Google TV: aplikasi, cuaca, jadwal salat, azan, dan ayat pilihan dalam
+satu tampilan kaca yang tenang. Dibuat di Pagar Alam, di kaki Gunung Dempo.**
+
+| | |
+|---|---|
+| Nama di TV | Dempo Home |
+| ID aplikasi | `id.dempo.home` |
+| Versi | 1.0.0 (belum dirilis) |
+| Kebutuhan | Android 8.0 atau lebih baru |
+
+**Belum ada APK resmi Dempo Home.** Tautan unduhan di bagian "Glass TV Home" di bawah mengarah ke aplikasi
+asalnya, bukan ke Dempo Home. Tautan resmi akan dipasang di sini saat rilis pertama terbit.
+
+Dempo Home terpasang sebagai aplikasi sendiri dan bisa berdampingan dengan Glass TV Home. Kalau keduanya
+terpasang, matikan azan di salah satunya supaya tidak berbunyi dua kali.
+
+Menetapkan Dempo Home sebagai layar utama lewat ADB:
+
+```
+adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity
+```
+
+Nama paket Java di dalam kode tetap `com.gathin.tvhome`, jadi nama kelas pada perintah ADB harus ditulis lengkap.
+
+## Asal dan kredit
+
+Dempo Home dikembangkan dari [Glass TV Home](https://github.com/aqmangge/glass-tv-home) karya aqmangge
+(@imsomangge), yang berasal dari [Clean Your TV](https://github.com/Gathin23/cleanyourtv) karya Gathin. Sebagian
+tampilan dan navigasinya diadaptasi dari [TV Home Universal](https://github.com/destradess/tv-home-universal)
+karya Mihir Gupta. Semuanya berlisensi MIT; lihat [LICENSE](LICENSE) dan
+[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).
+
+---
+
+# Dokumentasi Glass TV Home (proyek asal)
 
 **Make your Android TV or Google TV fast and ad-free again: strip out the bloat and ads, free up memory,
 and come home to just your apps, with a new place to visit behind them every week.**

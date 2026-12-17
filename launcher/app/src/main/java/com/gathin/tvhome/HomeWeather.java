@@ -181,7 +181,7 @@ final class HomeWeather {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(20000);
-        c.setRequestProperty("User-Agent", "GlassTV/1.0 (Android TV home screen)");
+        c.setRequestProperty("User-Agent", "DempoHome/1.0 (Android TV home screen)");
         try {
             if (c.getResponseCode() != 200) throw new IllegalStateException("HTTP " + c.getResponseCode());
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {

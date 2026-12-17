@@ -23,7 +23,7 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
 
     def test_global_settings_has_header_status_and_split_panes(self):
         source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsDialog.java").read_text()
-        self.assertIn('brandTitle.setText("GLASS TV HOME")', source)
+        self.assertIn('brandTitle.setText("DEMPO HOME")', source)
         self.assertIn("activity.getGlobalSettingsNetworkSummary()", source)
         self.assertIn("body.addView(leftCol, leftLp)", source)
         self.assertIn("body.addView(rightCol, rightLp)", source)

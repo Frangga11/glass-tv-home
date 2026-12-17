@@ -1,3 +1,6 @@
+> **Catatan:** panduan ini ditulis untuk Glass TV Home, aplikasi asal Dempo Home. Tautan unduhan dan perintahnya
+> berlaku untuk aplikasi itu, bukan untuk Dempo Home (`id.dempo.home`). Lihat [README](README.md).
+
 # Glass TV Home User Guide (Beginner-Friendly) 📺✨
 
 Welcome to **Glass TV Home**! This guide is crafted specifically for everyday users and beginners so you can easily install, debloat your TV for blazing-fast performance without ads, navigate seamlessly with your TV remote, and enjoy all smart ambient features effortlessly.

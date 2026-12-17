@@ -24,7 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Manages Child Mode, PIN security, App Lock, and Hidden Apps for Glass TV Home.
+ * Manages Child Mode, PIN security, App Lock, and Hidden Apps for Dempo Home.
  */
 public final class ChildModeManager {
     private static final String PREFS_NAME = "child_mode_prefs";
@@ -48,7 +48,7 @@ public final class ChildModeManager {
     }
 
     private static final ExecutorService PIN_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
-        Thread thread = new Thread(r, "glass-tv-pin-crypto");
+        Thread thread = new Thread(r, "dempo-home-pin-crypto");
         thread.setDaemon(true);
         return thread;
     });

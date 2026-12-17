@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Home</string>
+    <string name="app_name">Dempo Home</string>
     <string name="inputs">Inputs</string>
     <string name="wifi">Wi-Fi</string>
     <string name="settings">Settings</string>
@@ -25,7 +25,7 @@
     <string name="home_settings">Default home screen</string>
     <string name="system_home">System Home</string>
     <string name="home_settings_help">Choose a home screen in system settings, then press Home.</string>
-    <string name="input_key_service_description">Opens the TV input switcher and observes foreground-app changes so Glass TV can adapt its Live TV, HDMI and Azan behavior.</string>
+    <string name="input_key_service_description">Opens the TV input switcher and observes foreground-app changes so Dempo Home can adapt its Live TV, HDMI and Azan behavior.</string>
     <string name="home_key_name">Home button</string>
     <string name="home_key_description">Handles the Home key on compatible remotes and reads system power or confirmation dialogs for restart, sleep and power actions.</string>
     <string name="card_prompt_title">New card from %1$s</string>
@@ -51,7 +51,7 @@
     <string name="tile_app_info">App info</string>
     <string name="weather_activity_label">Weather &amp; Air Quality</string>
     <string name="recent_apps_activity_label">Recent Apps</string>
-    <string name="media_listener_service_label">Glass TV Media Listener</string>
+    <string name="media_listener_service_label">Dempo Home Media Listener</string>
 
     <string name="daily_prayer_label">DAILY SELECTED VERSE</string>
     <string name="daily_ayah_popup_title">Daily Selected Verse</string>
@@ -111,7 +111,7 @@
     <string name="media_open_spotify">Open Spotify</string>
     <string name="media_close_stop">Close &amp; Stop</string>
     <string name="ota_support_title">System Updates &amp; Support</string>
-    <string name="ota_version_subtitle">Glass TV Home • Manual Updates</string>
+    <string name="ota_version_subtitle">Dempo Home • Manual Updates</string>
     <string name="ota_manual_update_status">Updates are checked and installed manually.</string>
     <string name="ota_update_description">Updates are checked and installed only when you choose to do so.</string>
     <string name="ota_check_now">🔄 Check for Updates Now</string>
@@ -161,7 +161,7 @@
     <string name="update_channel_disabled">In-app updates are currently turned off.</string>
     <string name="update_checking">🔄 Checking for updates...</string>
     <string name="update_http_failure">❌ Could not check the update server (HTTP %1$d)</string>
-    <string name="update_latest_version">✅ Glass TV Home is up to date (v%1$s)!</string>
+    <string name="update_latest_version">✅ Dempo Home is up to date (v%1$s)!</string>
     <string name="update_check_error">❌ Could not check for updates. Make sure Wi-Fi is connected.</string>
     <string name="update_dialog_title">🚀 New Update Available (v%1$s)</string>
     <string name="update_dialog_message">Current version: v%1$s\nLatest version: v%2$s\n\n📋 Release notes:\n%3$s\n\nWould you like to update now?</string>
@@ -169,7 +169,7 @@
     <string name="update_later_action">⏭️ Skip / Later</string>
     <string name="update_deferred">The update was postponed.</string>
     <string name="install_permission_title">⚠️ Installation Permission Required</string>
-    <string name="install_permission_message">Enable the Allow from this source option so Glass TV Home can install updates automatically.</string>
+    <string name="install_permission_message">Enable the Allow from this source option so Dempo Home can install updates automatically.</string>
     <string name="open_settings_action">Open Settings</string>
     <string name="install_unknown_apps_hint">Open Settings &gt; Security &gt; Install unknown apps</string>
     <string name="download_update_title">📥 Downloading Update (v%1$s)</string>
@@ -194,7 +194,7 @@
     <string name="no_song_playing">Nothing is playing</string>
     <string name="now_playing_help">Open Spotify or YouTube Music to start listening</string>
     <string name="playback_idle">⏸ Nothing playing</string>
-    <string name="info_center_title">✨ Glass TV Information &amp; Actions</string>
+    <string name="info_center_title">✨ Dempo Home Information &amp; Actions</string>
     <string name="info_center_subtitle">System overview and quick action shortcuts</string>
     <string name="info_system_summary">📋 System Overview:\n• Next prayer: %1$s (%2$s)\n• Weather &amp; air quality (US AQI): %3$s\n• Device: system status and memory management</string>
     <string name="info_actions_title">Quick Actions:</string>
@@ -202,8 +202,8 @@
     <string name="info_action_weather">🌦️ Weather &amp; Air Quality</string>
     <string name="info_action_prayer">🕌 Prayer Times &amp; Daily Verse</string>
     <string name="info_action_tips">💡 TV Control Tips &amp; Guide</string>
-    <string name="smart_boost_success">Glass TV: TV memory and cache were optimized.</string>
-    <string name="tv_tips_title">💡 Glass TV Tips</string>
+    <string name="smart_boost_success">Dempo Home: TV memory and cache were optimized.</string>
+    <string name="tv_tips_title">💡 Dempo Home Tips</string>
     <string name="tv_tips_body">• Hold the HOME button for 500 ms to open Settings from any app or the home screen.\n\n• Press HOME once to return to the home screen.\n\n• 4K wallpaper collections are sourced from Pexels &amp; Unsplash by category.\n\n• Prayer times follow Indonesian regions and data from Kemenag RI.\n\n• Use Clear TV Cache to remove temporary files without deleting app data.</string>
     <string name="understand_action">Got it</string>
     <string name="weather_summary_title">🌦️ Weather &amp; Air Quality</string>
@@ -269,9 +269,9 @@
     <string name="pin_default_not_allowed">Do not use 0000, it is the default PIN.</string>
     <string name="pin_updated">Security PIN updated successfully.</string>
     <string name="done_action">DONE</string>
-    <string name="set_default_home_title">🏠 Set Glass TV as the Default Home Screen</string>
+    <string name="set_default_home_title">🏠 Set Dempo Home as the Default Home Screen</string>
     <string name="launcher_settings_unsupported">Launcher selection settings are not supported by this firmware.</string>
-    <string name="adb_home_command_hint">Command: adb shell cmd package set-home-activity com.gathin.tvhome/.MainActivity</string>
+    <string name="adb_home_command_hint">Command: adb shell cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity</string>
     <string name="installer_phone_hint">Open glass-tv-installer.apk on a phone connected to the same Wi-Fi network.</string>
 
     <string name="next_wallpaper_toast">Showing the next wallpaper...</string>
@@ -302,7 +302,7 @@
     <string name="qr_waiting_for_photo">📡 Waiting for a photo from your phone...</string>
 
     <string name="current_user_content_description">Current user: %1$s%2$s</string>
-    <string name="ota_version_subtitle_dynamic">Glass TV Home v%1$s • Manual Updates</string>
+    <string name="ota_version_subtitle_dynamic">Dempo Home v%1$s • Manual Updates</string>
     <string name="coffee_thanks">☕ Thank you for your support! (@imsomangge)</string>
     <string name="sound_ps5_option">🎮 PlayStation 5 (Default Chime)</string>
     <string name="sound_switch_option">🕹️ Nintendo Switch (Click &amp; Snap Pop)</string>
@@ -430,9 +430,9 @@
     <string name="device_service_enabled">Enabled in Android</string>
     <string name="device_service_disabled">Not enabled</string>
     <string name="screensaver_settings_title">Android Screensaver</string>
-    <string name="screensaver_settings_summary">Configure when Android starts its screensaver. Glass TV provides ClockDream, which uses the same StandBy display and photo collection; Android still controls when the screensaver starts.</string>
+    <string name="screensaver_settings_summary">Configure when Android starts its screensaver. Dempo Home provides ClockDream, which uses the same StandBy display and photo collection; Android still controls when the screensaver starts.</string>
     <string name="display_timeout_title">Screen-Off Timeout</string>
-    <string name="display_timeout_summary">Open Android display settings to find the screen-off timeout. This does not change Glass TV\'s internal StandBy trigger; available menus depend on TV firmware.</string>
+    <string name="display_timeout_summary">Open Android display settings to find the screen-off timeout. This does not change Dempo Home\'s internal StandBy trigger; available menus depend on TV firmware.</string>
     <string name="home_candidates_summary">Detected Home launcher options: %1$d</string>
     <string name="home_candidates_heading">Detected launcher options:</string>
     <string name="home_current_heading">Android HOME resolver result:</string>
@@ -446,12 +446,12 @@
     <string name="device_information_section">DEVICE INFORMATION</string>
     <string name="system_settings_section">SYSTEM SETTINGS</string>
     <string name="system_updates_section">SYSTEM UPDATES</string>
-    <string name="launcher_is_default">Android currently resolves HOME to Glass TV.</string>
+    <string name="launcher_is_default">Android currently resolves HOME to Dempo Home.</string>
     <string name="launcher_currently_active">Current HOME resolver result: %1$s</string>
     <string name="default_launcher_status_title">🏠 Default Launcher Status &amp; Settings</string>
-    <string name="default_launcher_status_summary">%1$s Select to see how to set Glass TV as Home.</string>
+    <string name="default_launcher_status_summary">%1$s Select to see how to set Dempo Home as Home.</string>
     <string name="accessibility_remote_title">♿ Accessibility &amp; Remote Buttons</string>
-    <string name="accessibility_remote_summary">Open Android settings to enable the Home button service and Glass TV remote navigation.</string>
+    <string name="accessibility_remote_summary">Open Android settings to enable the Home button service and Dempo Home remote navigation.</string>
     <string name="restart_tv_title">🔄 Restart TV</string>
     <string name="restart_tv_summary">Restart the Android TV system.</string>
     <string name="power_tv_title">⏻ Turn Off / Put TV on Standby</string>
@@ -467,10 +467,10 @@
     <string name="ui_resolution_title">🖥️ Interface Resolution</string>
     <string name="app_language_title">🌐 App Language</string>
     <string name="app_language_summary">Choose Indonesian or English.</string>
-    <string name="update_available_title">Glass TV Home update available</string>
-    <string name="check_updates_title">🚀 Check for Glass TV Updates</string>
+    <string name="update_available_title">Dempo Home update available</string>
+    <string name="check_updates_title">🚀 Check for Dempo Home Updates</string>
     <string name="update_available_summary">Version %1$s is ready to install.</string>
-    <string name="check_updates_summary">Check whether the latest Glass TV Home version is available.</string>
+    <string name="check_updates_summary">Check whether the latest Dempo Home version is available.</string>
     <string name="android_settings_title">⚙️ Android Settings</string>
     <string name="android_settings_summary">Open the native Android TV settings.</string>
     <string name="unknown_value">Unknown</string>
@@ -491,15 +491,15 @@
     <string name="hidden_apps_label">hidden</string>
     <string name="locked_apps_label">locked</string>
     <string name="open_home_picker_title">⚙️ Open TV Launcher Picker Settings</string>
-    <string name="open_home_picker_summary">Try opening Android settings to select Glass TV as the default launcher (if supported by the TV).</string>
+    <string name="open_home_picker_summary">Try opening Android settings to select Dempo Home as the default launcher (if supported by the TV).</string>
     <string name="set_home_adb_title">Copy ADB Command (Advanced)</string>
     <string name="phone_installer_title">📱 No PC: Use the Phone App (Glass TV Installer)</string>
     <string name="phone_installer_summary">Install release/glass-tv-installer.apk on an Android phone connected to the same Wi-Fi network to enable Home automatically in one tap.</string>
-    <string name="default_launcher_success">Android currently resolves HOME to Glass TV Home. Test the remote\'s Home button to confirm the TV firmware actually routes to Glass TV.</string>
+    <string name="default_launcher_success">Android currently resolves HOME to Dempo Home. Test the remote\'s Home button to confirm the TV firmware actually routes to Dempo Home.</string>
     <string name="default_launcher_explanation">⚠️ Currently active launcher: %1$s
 
-Most Android TV and Google TV devices restrict the Home button to the manufacturer\'s built-in home screen. Choose one of the following methods to set Glass TV as the default launcher:</string>
-    <string name="adb_command_guidance">This command only sets the HOME preference. Some firmware may still choose the stock launcher. Do not disable the stock launcher manually; use the Glass TV installer, which includes health checks and rollback.</string>
+Most Android TV and Google TV devices restrict the Home button to the manufacturer\'s built-in home screen. Choose one of the following methods to set Dempo Home as the default launcher:</string>
+    <string name="adb_command_guidance">This command only sets the HOME preference. Some firmware may still choose the stock launcher. Do not disable the stock launcher manually; use the Dempo Home installer, which includes health checks and rollback.</string>
     <string name="disable_old_launcher_hint">
 
 If the TV still restricts the Home button, disable the previous launcher:
@@ -510,11 +510,11 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_photos_added">%1$d photos added. Collection total: %2$d photos.</string>
     <string name="standby_photos_skipped">%1$d photos skipped because the collection limit was reached.</string>
     <string name="wifi_settings_label">Wi-Fi Settings</string>
-    <string name="glass_tv_settings_label">Glass TV Settings</string>
+    <string name="glass_tv_settings_label">Dempo Home Settings</string>
     <string name="restart_tv_requested">Power menu opened. If the TV does not restart, select Restart manually.</string>
-    <string name="restart_tv_failed">Could not restart. Enable the Glass TV accessibility service first.</string>
+    <string name="restart_tv_failed">Could not restart. Enable the Dempo Home accessibility service first.</string>
     <string name="power_menu_opened">Android TV power menu opened. If the TV does not turn off automatically, choose Power off in the system menu. Turning off the physical TV depends on HDMI-CEC.</string>
-    <string name="power_menu_failed">Could not send the power command. Check the Glass TV accessibility service and the TV\'s HDMI-CEC setting.</string>
+    <string name="power_menu_failed">Could not send the power command. Check the Dempo Home accessibility service and the TV\'s HDMI-CEC setting.</string>
     <string name="wallpaper_auto_change_off">⏸️ Automatic changes are off (manual only)</string>
     <string name="wallpaper_auto_change_interval">✅ Wallpaper will change every %1$s</string>
     <string name="one_hour_label">1 hour</string>
@@ -562,7 +562,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="avatar_error_session_expired_short">The upload session has expired.</string>
     <string name="avatar_error_session_closed">The upload session has expired or was closed.</string>
     <string name="avatar_error_profile_update">The photo was received, but the profile could not be updated. The previous photo was kept.</string>
-    <string name="avatar_upload_page_title">Change Glass TV Avatar</string>
+    <string name="avatar_upload_page_title">Change Dempo Home Avatar</string>
     <string name="avatar_upload_heading">Change Avatar Photo</string>
     <string name="avatar_upload_intro">Choose one photo. It will replace only the avatar of the profile currently selected on the TV.</string>
     <string name="avatar_upload_button">Change Avatar on TV</string>
@@ -579,9 +579,9 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_error_storage">Standby photo storage is unavailable.</string>
     <string name="wallpaper_error_incomplete_retry">The upload is incomplete. Please try again.</string>
     <string name="standby_error_collection_storage">The Standby collection is full or there is not enough free storage.</string>
-    <string name="standby_page_title">Standby Photos • Glass TV</string>
+    <string name="standby_page_title">Standby Photos • Dempo Home</string>
     <string name="standby_page_heading">🖼️ Standby Photos</string>
-    <string name="standby_page_intro">Upload photos from your phone to the Glass TV Standby collection. Your phone and TV must be on the same Wi-Fi network.</string>
+    <string name="standby_page_intro">Upload photos from your phone to the Dempo Home Standby collection. Your phone and TV must be on the same Wi-Fi network.</string>
     <string name="standby_page_choose_photos">Choose one or more photos</string>
     <string name="standby_page_upload_button">Upload Photos to TV</string>
     <string name="standby_page_no_photo">No photos selected yet.</string>
@@ -594,7 +594,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_page_uploading_prefix">Uploading </string>
     <string name="standby_page_connection_lost_prefix">Connection lost. </string>
     <string name="standby_page_connection_lost_suffix"> photos have been saved. Check Wi-Fi and select the remaining photos again.</string>
-    <string name="wallpaper_page_title">Glass TV • Upload Wallpaper</string>
+    <string name="wallpaper_page_title">Dempo Home • Upload Wallpaper</string>
     <string name="wallpaper_page_heading">Upload Wallpaper</string>
     <string name="wallpaper_page_intro">Choose a photo from your phone gallery to display directly on the TV.</string>
     <string name="wallpaper_page_choose_photo">Choose Photo from Gallery</string>
@@ -692,7 +692,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="quick_settings_next_photo_summary">Show the next wallpaper</string>
     <string name="quick_settings_interval_summary">Automatic change interval</string>
     <string name="quick_settings_manage_wallpaper">Manage</string>
-    <string name="quick_settings_glass_settings">Glass TV Settings</string>
+    <string name="quick_settings_glass_settings">Dempo Home Settings</string>
     <string name="quick_settings_glass_settings_summary">Profiles, appearance and launcher features</string>
     <string name="quick_settings_android_settings">Android TV Settings</string>
     <string name="quick_settings_android_settings_summary">Device system settings</string>

@@ -1,3 +1,6 @@
+> **Catatan:** panduan ini ditulis untuk Glass TV Home, aplikasi asal Dempo Home. Tautan unduhan dan perintahnya
+> berlaku untuk aplikasi itu, bukan untuk Dempo Home (`id.dempo.home`). Lihat [README](README.md).
+
 # 🤖 Glass TV v4.0 — Dedicated AI Agent Installation & Environment Audit Prompt
 
 > Salin dan tampal (copy & paste) keseluruhan prompt di bawah ke mana-mana pembantu AI coding (**Google Antigravity**, **Claude Code**, **Cursor**, atau **Copilot**) yang disambungkan ke rangkaian Wi-Fi yang sama dengan Android TV anda.
