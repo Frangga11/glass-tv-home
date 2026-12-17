@@ -253,7 +253,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         self.assertIn("meaningLabel.setTextColor(TvUiTokens.TEXT_SECONDARY)", main)
         self.assertIn("hijri.setTextColor(TvUiTokens.TEXT_SECONDARY)", main)
         self.assertIn("arabic.setTextDirection(View.TEXT_DIRECTION_RTL)", main)
-        self.assertIn("arabic.setGravity(Gravity.END)", main)
+        self.assertIn("arabic.setGravity(Gravity.RIGHT)", main)
 
     def test_islamic_arabic_visual_uses_gold_and_preserves_rtl(self):
         ns = "{http://schemas.android.com/apk/res/android}"
