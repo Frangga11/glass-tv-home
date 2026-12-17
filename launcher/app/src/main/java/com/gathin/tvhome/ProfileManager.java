@@ -27,7 +27,7 @@ import java.util.UUID;
 import java.util.List;
 
 /**
- * Manages multiple user profiles, active profile selection, and animal avatars for Glass TV.
+ * Manages multiple user profiles, active profile selection, and animal avatars for Dempo Home.
  */
 public final class ProfileManager {
     private static final String PREFS_NAME = "profile_prefs";
@@ -402,7 +402,7 @@ public final class ProfileManager {
                     else if (model.contains("BRAVIA")) legacyName = "Sony BRAVIA TV";
                     else legacyName = model + "'s TV";
                 } else {
-                    legacyName = "Glass TV";
+                    legacyName = "Dempo Home";
                 }
             }
             int legacyAvatar = sp.getInt(KEY_LEGACY_AVATAR, 1);

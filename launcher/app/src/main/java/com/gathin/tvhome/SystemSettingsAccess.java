@@ -6,7 +6,7 @@ import android.provider.Settings;
 
 /**
  * Applies the approved launcher-scoped parent-PIN policy to selected Android Settings pages.
- * This does not provide system-wide parental control outside Glass TV Home entry points.
+ * This does not provide system-wide parental control outside Dempo Home entry points.
  */
 final class SystemSettingsAccess {
     private SystemSettingsAccess() {}

@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import unittest
 
 
@@ -6,24 +7,27 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GlobalSettingsSourceContractTest(unittest.TestCase):
-    def test_v06_seven_category_taxonomy_is_present(self):
-        language = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/AppLanguage.java").read_text()
-        expected_labels = [
-            'case LANG_ID: return "Profil";',
-            'case LANG_ID: return "Layar Utama";',
-            'case LANG_ID: return "Tampilan";',
-            'case LANG_ID: return "Widget & Informasi";',
-            'case LANG_ID: default: return "Animasi & Efek";',
-            'case LANG_ID: return "Layar Siaga";',
-            'case LANG_ID: default: return "Pengaturan Perangkat";',
-        ]
-        for label in expected_labels:
-            with self.subTest(label=label):
-                self.assertIn(label, language)
+    def test_seven_categories_are_named_in_both_languages(self):
+        res = ROOT / "launcher/app/src/main/res"
+        for folder, labels in {
+            "values-id": ("Profil", "Layar Utama", "Tampilan", "Salat &amp; Lokasi", "Layar Siaga", "Perangkat TV", "Umum"),
+            "values-en": ("Profile", "Home Screen", "Appearance", "Prayer &amp; Location", "StandBy", "TV Device", "General"),
+        }.items():
+            text = (res / folder / "strings.xml").read_text(encoding="utf-8")
+            for name, label in zip(("profile", "home", "appearance", "prayer", "standby", "device", "general"), labels):
+                with self.subTest(folder=folder, name=name):
+                    self.assertIn('<string name="settings_tab_%s">%s</string>' % (name, label), text)
+
+    def test_type_sizes_come_from_one_scale(self):
+        """The popup's shell, rows and panes once mixed a dozen sizes between 10.5 and 28."""
+        source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsDialog.java").read_text()
+        popup = source[source.index("public static void show(MainActivity"):source.index("private static void clearHostReferences")]
+        self.assertEqual(re.findall(r"setTextSize\((?!TvUiTokens\.SETTINGS_).*?\);", popup), [])
+        self.assertNotRegex(popup, r"AppLanguage\.str")
 
     def test_global_settings_has_header_status_and_split_panes(self):
         source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsDialog.java").read_text()
-        self.assertIn('brandTitle.setText("GLASS TV HOME")', source)
+        self.assertIn('brandTitle.setText(R.string.settings_brand)', source)
         self.assertIn("activity.getGlobalSettingsNetworkSummary()", source)
         self.assertIn("body.addView(leftCol, leftLp)", source)
         self.assertIn("body.addView(rightCol, rightLp)", source)
@@ -44,7 +48,7 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
         for control_id in (
             "profile.child-mode", "profile.avatar.builtin.", "profile.profile.",
             "home.dock-orientation", "appearance.wallpaper-collection",
-            "widgets.weather", "effects.glass", "standby.upload", "device.android-settings",
+            "home.weather", "effects.glass", "prayer.azan", "standby.upload", "general.android-settings",
         ):
             with self.subTest(control_id=control_id):
                 self.assertIn('"' + control_id + '"', source)
@@ -57,10 +61,6 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
         avatars = profile.index("rightContent.addView(tvAvatars);")
         self.assertLess(title, summary)
         self.assertLess(summary, avatars)
-
-    def test_english_category_name_matches_v06_taxonomy(self):
-        source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/AppLanguage.java").read_text()
-        self.assertIn('case LANG_EN: return "Widgets & Information";', source)
 
     def test_external_android_settings_return_refreshes_without_new_network_owner(self):
         main = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java").read_text()

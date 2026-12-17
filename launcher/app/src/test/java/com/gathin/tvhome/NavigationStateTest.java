@@ -59,8 +59,8 @@ public class NavigationStateTest {
                 NavigationState.TAB_PROFILE,
                 NavigationState.TAB_HOME_SCREEN,
                 NavigationState.TAB_APPEARANCE,
-                NavigationState.TAB_STATUS_WEATHER,
-                NavigationState.TAB_EFFECTS,
+                NavigationState.TAB_PRAYER,
+                NavigationState.TAB_GENERAL,
                 NavigationState.TAB_STANDBY,
                 NavigationState.TAB_DEVICE_SETTINGS
         };

@@ -7,11 +7,13 @@ android {
     compileSdk 34
 
     defaultConfig {
-        applicationId 'com.gathin.tvhome'
+        // Permanent: Android treats another id as another app, without this one's settings or updates.
+        // The Java package and namespace keep their original name; only this is what users install.
+        applicationId 'id.dempo.home'
         minSdk 26
         targetSdk 34
-        versionCode 40
-        versionName '4.0.0'
+        versionCode 1
+        versionName '0.5.0'
     }
 
     buildTypes {

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Classic Home Universal app-order policy, adapted only to the Glass TV Home package.
+ * Classic Home Universal app-order policy, adapted only to the Dempo Home package.
  *
  * Source: https://github.com/destradess/tv-home-universal
  * Original file: launcher/src/io/github/tvhome/universal/AppOrder.java

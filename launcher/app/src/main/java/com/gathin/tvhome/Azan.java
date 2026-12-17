@@ -192,7 +192,7 @@ final class Azan {
                 c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(30000);
-                c.setRequestProperty("User-Agent", "Mozilla/5.0 (GlassTV; Android)");
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (DempoHome; Android)");
                 try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
                     byte[] buf = new byte[16 * 1024];
                     int r;
@@ -265,7 +265,7 @@ final class Azan {
      */
     static synchronized void note(Context ctx, String line) {
         Log.i(TAG, line);
-        // Next to the theme (Android/data/com.gathin.tvhome/files), where the computer can read it.
+        // Next to the theme (Android/data/id.dempo.home/files), where the computer can read it.
         File dir = Config.dir(ctx);
         File f = new File(dir != null ? dir : ctx.getFilesDir(), "azan-log.txt");
         java.util.List<String> lines = new java.util.ArrayList<>();

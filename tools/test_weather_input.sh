@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test and simulate dynamic weather overlay states on Glass TV Home via ADB broadcast.
+# Test and simulate dynamic weather overlay states on Dempo Home via ADB broadcast.
 set -euo pipefail
 
 TV_HOST="${TV_HOST:-${1:-}}"
@@ -21,5 +21,5 @@ PY="$TOOLS/venv/bin/python"
 
 echo "⚡ Menghantar data input cuaca: '$CONDITION' ke TV ($TV_HOST)..."
 export TV_HOST="$TV_HOST"
-"$PY" -I "$TOOLS/tv.py" "am broadcast -a com.gathin.tvhome.SET_WEATHER -p com.gathin.tvhome --es condition '$CONDITION'"
+"$PY" -I "$TOOLS/tv.py" "am broadcast -a com.gathin.tvhome.SET_WEATHER -p id.dempo.home --es condition '$CONDITION'"
 echo "✅ Selesai! Sila lihat paparan skrin TV anda."

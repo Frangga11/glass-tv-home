@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Manages OTA in-app update checks, changelog display, and seamless APK downloading
- * for Glass TV Home directly on Android TV.
+ * for Dempo Home directly on Android TV.
  */
 public final class AppUpdateManager {
     private static final String TAG = "AppUpdateManager";

@@ -10,7 +10,7 @@ SETTINGS = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsD
 DOCK = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/DockAdapter.java").read_text(encoding="utf-8")
 GEOMETRY = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/DockGeometry.java").read_text(encoding="utf-8")
 HOME_XML = ROOT / "launcher/app/src/main/res/layout/activity_main.xml"
-OTA_XML = ROOT / "launcher/app/src/main/res/layout/dialog_ota_coffee.xml"
+OTA_XML = ROOT / "launcher/app/src/main/res/layout/dialog_ota_update.xml"
 NAV_BG = ROOT / "launcher/app/src/main/res/drawable/header_nav_tab_bg.xml"
 GLASS_BG = ROOT / "launcher/app/src/main/res/drawable/header_glass_pill_bg.xml"
 PILL_BG = ROOT / "launcher/app/src/main/res/drawable/pill_bg.xml"

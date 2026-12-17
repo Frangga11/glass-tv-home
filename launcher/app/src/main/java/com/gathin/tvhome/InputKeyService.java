@@ -8,7 +8,7 @@ import android.view.accessibility.AccessibilityEvent;
 import java.util.List;
 
 /**
- * Routes recognized TV remote Input keys to Glass TV Home's own source popup from any foreground app.
+ * Routes recognized TV remote Input keys to Dempo Home's own source popup from any foreground app.
  * Standard Android TV remotes use KEYCODE_TV_INPUT; some Chromecast remotes use KEYCODE_TV, and one
  * Xiaomi TV remote family reports KEYCODE_MEDIA_RECORD. The accepted list is configurable in config.xml
  * or a theme's config.json so an unrelated key is never swallowed just because a vendor uses another map.

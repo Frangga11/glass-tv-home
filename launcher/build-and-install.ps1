@@ -40,9 +40,9 @@ $knownStock = @('com.google.android.tvlauncher', 'com.google.android.apps.tv.lau
 # Refuse a TV the home screen cannot run on before anything changes, and say why.
 $sdk = (& $py -I ..\tools\tv.py 'getprop ro.build.version.sdk' | Select-Object -Last 1)
 if ($LASTEXITCODE -ne 0 -or -not $sdk) { throw 'could not reach the TV; check -TvHost and the debugging prompt on the TV. Nothing was changed.' }
-if ([int]"$sdk".Trim() -lt 26) { throw "this TV runs Android API $("$sdk".Trim()); the Glass TV home screen needs Android 8 (API 26) or newer. Debloating still works (tools\disable.ps1). Nothing was changed." }
+if ([int]"$sdk".Trim() -lt 26) { throw "this TV runs Android API $("$sdk".Trim()); the Dempo Home home screen needs Android 8 (API 26) or newer. Debloating still works (tools\disable.ps1). Nothing was changed." }
 if ("$(& $py -I ..\tools\tv.py 'getprop ro.product.manufacturer' | Select-Object -Last 1)".Trim() -eq 'Amazon') {
-    throw 'this is a Fire TV. Fire OS takes Home back from any other launcher, so the Glass TV home screen cannot stay. Debloating still works (tools\disable.ps1). Nothing was changed.'
+    throw 'this is a Fire TV. Fire OS takes Home back from any other launcher, so the Dempo Home home screen cannot stay. Debloating still works (tools\disable.ps1). Nothing was changed.'
 }
 # Where Home goes now, so a failed install can put it back exactly.
 $origHome = "$(& $py -I ..\tools\tv.py 'cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME' | Select-Object -Last 1)".Trim()
@@ -51,7 +51,7 @@ if (-not $StockLauncher) {
     if ($LASTEXITCODE -ne 0 -or -not $homePkg) { throw 'could not ask the TV which launcher owns Home; check -TvHost and the debugging prompt, or pass -StockLauncher <package>' }
     $homePkg = "$homePkg".Trim().Split('/')[0]
     if ($knownStock -contains $homePkg) { $StockLauncher = $homePkg }
-    elseif ($homePkg -eq 'com.gathin.tvhome') { $StockLauncher = 'none'; Write-Host 'Home already belongs to this launcher; nothing will be disabled.' }
+    elseif ($homePkg -in 'id.dempo.home', 'com.gathin.tvhome') { $StockLauncher = 'none'; Write-Host 'Home already belongs to this launcher; nothing will be disabled.' }
     elseif ($homePkg -eq 'android') {
         # Android's chooser: launchers tie and no default is set (a restore followed by a re-applied list
         # ends here). Take the one known stock launcher among the HOME claimants, if there is exactly one.
@@ -77,24 +77,24 @@ function Restore-Tv {
         $disabled = @(& $py -I ..\tools\tv.py 'pm list packages -d' | ForEach-Object { "$_".Trim() -replace '^package:', '' })
         $restore = @($knownStock | Where-Object { $disabled -contains $_ })
     }
-    $cmds = @('pm uninstall com.gathin.tvhome') + ($restore | ForEach-Object { "pm enable --user 0 $_" })
-    if ($origHome -match '/' -and $origHome -notlike 'com.gathin.tvhome/*') { $cmds += "cmd package set-home-activity --user 0 $origHome" }
+    $cmds = @('pm uninstall id.dempo.home') + ($restore | ForEach-Object { "pm enable --user 0 $_" })
+    if ($origHome -match '/' -and $origHome -notlike 'id.dempo.home/*') { $cmds += "cmd package set-home-activity --user 0 $origHome" }
     $cmds += 'input keyevent KEYCODE_HOME'
     if ($env:SAFEGUARD_TEST) { Write-Host "SAFEGUARD_TEST: would run on the TV:`n$($cmds -join "`n")"; return }
     try {
         $cmds | & $py -I ..\tools\tv.py --batch | Out-Null
-        Write-Host "Done: Glass TV removed and the TV's own home screen is back $($restore -join ' ')."
+        Write-Host "Done: Dempo Home removed and the TV's own home screen is back $($restore -join ' ')."
     } catch {
         Write-Host "Could not reach the TV to undo it. Once it is back on the network, run tools\restore.ps1 with your debloat list $($restore -join ' ')."
     }
 }
-# Glass TV in front, and the same process a few seconds later (not crashing and restarting).
+# Dempo Home in front, and the same process a few seconds later (not crashing and restarting).
 function Test-Healthy([string]$Stage) {
     if ($env:SAFEGUARD_TEST -eq $Stage) { return $false }
     # Sent on stdin: Windows PowerShell 5.1 drops the inner double quotes from native arguments (#4).
-    $s = "$('sleep 4; a=$(pidof com.gathin.tvhome); sleep 3; b=$(pidof com.gathin.tvhome); f=$(dumpsys window 2>/dev/null | grep -m1 mCurrentFocus); echo "$a|$b|$f"' | & $py -I ..\tools\tv.py --batch | Select-Object -Last 1)".Trim()
+    $s = "$('sleep 4; a=$(pidof id.dempo.home); sleep 3; b=$(pidof id.dempo.home); f=$(dumpsys window 2>/dev/null | grep -m1 mCurrentFocus); echo "$a|$b|$f"' | & $py -I ..\tools\tv.py --batch | Select-Object -Last 1)".Trim()
     $p = $s.Split('|', 3)
-    return ($p.Count -eq 3 -and $p[0] -and $p[0] -eq $p[1] -and $p[2] -like '*com.gathin.tvhome*')
+    return ($p.Count -eq 3 -and $p[0] -and $p[0] -eq $p[1] -and $p[2] -like '*id.dempo.home/*')
 }
 & $py -I ..\tools\b64push.py $apk /data/local/tmp/tvhome.apk
 if ($LASTEXITCODE -ne 0) { throw 'APK upload failed' }
@@ -103,36 +103,36 @@ Write-Host $out
 if ("$out" -notmatch 'Success') { throw 'pm install failed; the stock launcher was left untouched' }
 try {
     @(
-        'pm grant com.gathin.tvhome android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted',
-        'cmd package compile -m speed -f com.gathin.tvhome',
-        "am start -W -n com.gathin.tvhome/.MainActivity | grep -E '^(Status|Error)'"
+        'pm grant id.dempo.home android.permission.ACCESS_FINE_LOCATION 2>/dev/null; echo location-granted',
+        'cmd package compile -m speed -f id.dempo.home',
+        "am start -W -n id.dempo.home/com.gathin.tvhome.MainActivity | grep -E '^(Status|Error)'"
     ) | & $py -I ..\tools\tv.py --batch
     # Check it really runs on this TV before the TV's own launcher is touched.
-    if (-not (Test-Healthy 'start')) { throw 'Glass TV did not start properly on this TV (it is not in front, or it keeps restarting).' }
+    if (-not (Test-Healthy 'start')) { throw 'Dempo Home did not start properly on this TV (it is not in front, or it keeps restarting).' }
     # Android 9 only accepts a component here; Android 10+ also takes a bare package name.
     @(
         $disableStock,
-        'cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity'
+        'cmd package set-home-activity --user 0 id.dempo.home/com.gathin.tvhome.MainActivity'
     ) | & $py -I ..\tools\tv.py --batch
     # Order matters, see build-and-install.sh: start the new launcher, disable the stock one, set the
     # preference last, then check where Home ended up.
     $homeNow = (& $py -I ..\tools\tv.py 'cmd package resolve-activity --brief -c android.intent.category.HOME -a android.intent.action.MAIN' | Select-Object -Last 1).Trim()
-    if ($homeNow -notlike 'com.gathin.tvhome/*') {
+    if ($homeNow -notlike 'id.dempo.home/*') {
         throw "Home resolves to '$homeNow', not to the new launcher. On Google TV this usually means com.google.android.tungsten.setupwraith also claims Home: add it to your debloat list (see README, Troubleshooting), apply it, then run this script again."
     }
     Write-Host "Home now resolves to $homeNow"
-    # Press Home the way the remote does, and check Glass TV answers and stays up.
+    # Press Home the way the remote does, and check Dempo Home answers and stays up.
     & $py -I ..\tools\tv.py 'input keyevent KEYCODE_HOME' | Out-Null
-    if (-not (Test-Healthy 'home')) { throw 'pressing Home did not bring up a working Glass TV.' }
+    if (-not (Test-Healthy 'home')) { throw 'pressing Home did not bring up a working Dempo Home.' }
 } catch {
     Restore-Tv
     throw
 }
 # Optional accessibility services, appended to enabled_accessibility_services without dropping others.
 function Enable-Service([string]$Name) {
-    $svc = "com.gathin.tvhome/.$Name"
+    $svc = "id.dempo.home/com.gathin.tvhome.$Name"
     # On stdin, like Test-Healthy: the quotes in this command would not survive PowerShell 5.1 as an argument.
-    ('s=$(settings get secure enabled_accessibility_services); case "$s" in *' + $Name + '*) ;; null|"") settings put secure enabled_accessibility_services ' + $svc + ' ;; *) settings put secure enabled_accessibility_services "$s:' + $svc + '" ;; esac; settings put secure accessibility_enabled 1; echo ' + $Name + ' enabled') | & $py -I ..\tools\tv.py --batch | Select-Object -Last 1
+    ('s=$(settings get secure enabled_accessibility_services); case "$s" in *' + $svc + '*) ;; null|"") settings put secure enabled_accessibility_services ' + $svc + ' ;; *) settings put secure enabled_accessibility_services "$s:' + $svc + '" ;; esac; settings put secure accessibility_enabled 1; echo ' + $Name + ' enabled') | & $py -I ..\tools\tv.py --batch | Select-Object -Last 1
 }
 if ($InputKeyService) { Enable-Service 'InputKeyService' }
 if ($HomeKeyService) { Enable-Service 'HomeKeyService' }

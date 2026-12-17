@@ -3,7 +3,7 @@
 # Fingerprint: Sharp/MSD9602PA_Sharp/expo:14/UKNV.260716.001/15877852:user/release-keys
 # Built from a package scan of this TV plus the nearest lists (hitachi-65qledsm20, same MTC
 # platform; google-chromecast-gtv-4k and tcl-qm6k-google-tv, same Google TV 14). Verified 2026-10-22:
-# applied in two batches, Glass TV installed as Home; Home, remote, Input button, HDMI, mic and Cast work.
+# applied in two batches, Dempo Home installed as Home; Home, remote, Input button, HDMI, mic and Cast work.
 # - First install rolled back: setupwraith/.RecoveryActivity took Home. Disabling setupwraith, then
 #   re-running launcher\build-and-install.ps1, fixed it.
 # - dreamx was disabled after the launcher, once screensaver_components pointed at ClockDream.

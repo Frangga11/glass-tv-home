@@ -481,7 +481,7 @@ final class OnlineWallpapers {
             conn = (HttpURLConnection) url.openConnection();
             conn.setConnectTimeout(8_000);
             conn.setReadTimeout(10_000);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (GlassTV; Android)");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (DempoHome; Android)");
             conn.connect();
             if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) return list;
 

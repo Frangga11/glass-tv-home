@@ -1,0 +1,173 @@
+package com.gathin.tvhome;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.os.Looper;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowInstrumentation;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Opens the real settings popup on a 1080p TV and walks every category. */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = 30, qualifiers = "in-w960dp-h540dp-land-xhdpi")
+public class SettingsPopupTest {
+    private static final int[] TABS = {
+            NavigationState.TAB_PROFILE, NavigationState.TAB_HOME_SCREEN, NavigationState.TAB_APPEARANCE,
+            NavigationState.TAB_PRAYER, NavigationState.TAB_STANDBY, NavigationState.TAB_DEVICE_SETTINGS,
+            NavigationState.TAB_GENERAL};
+
+    private ActivityController<HomeModesIntegrationTest.FocusReportingHome> controller;
+    private MainActivity home;
+
+    @Before public void launchHome() {
+        // A TV is driven by its remote, never by touch.
+        ShadowInstrumentation.getInstrumentation().setInTouchMode(false);
+        controller = Robolectric.buildActivity(HomeModesIntegrationTest.FocusReportingHome.class).setup();
+        home = controller.get();
+        settle();
+    }
+
+    @After public void closeHome() {
+        if (controller != null) controller.pause().stop().destroy();
+    }
+
+    @Test public void everySearchResultLeadsToItsOwnControl() {
+        for (ModernSettingsDialog.SearchEntry entry : ModernSettingsDialog.buildSearchEntries(home)) {
+            View popup = open(entry.tabId, Math.max(0, entry.standbySubtab));
+            View control = popup.findViewWithTag(entry.id);
+            assertNotNull(entry.id + " is in the search but not on its page", control);
+            assertTrue(entry.id + " must take the cursor", control.isFocusable());
+            assertEquals(entry.id, entry.title, String.valueOf(control.getContentDescription()));
+        }
+    }
+
+    @Test public void theWholePopupFitsAndReadsInFull() throws Exception {
+        walkEveryPage("");
+    }
+
+    @Test public void englishFitsToo() throws Exception {
+        closeHome();
+        AppLanguage.setLanguage(home, AppLanguage.LANG_EN);
+        launchHome();
+        assertEquals("Home Screen", home.getString(R.string.settings_tab_home));
+        walkEveryPage("en-");
+    }
+
+    private void walkEveryPage(String prefix) throws Exception {
+        File pictures = new File("build/test-results/testReleaseUnitTest/popup");
+        pictures.mkdirs();
+        for (int tab : TABS) {
+            for (int subtab = 0; subtab < (tab == NavigationState.TAB_STANDBY ? 4 : 1); subtab++) {
+                View popup = open(tab, subtab);
+                String at = "tab " + tab + "." + subtab;
+                picture(popup, new File(pictures, "tab-" + prefix + tab + "-" + subtab + ".png"));
+                List<ScrollView> panes = new ArrayList<>();
+                collect(popup, ScrollView.class, panes);
+                panes.removeIf(pane -> pane.getHeight() == 0 || !pane.isShown());
+                assertEquals(at + ": categories and page", 2, panes.size());
+                View lastPane = panes.get(panes.size() - 1);
+                for (ScrollView pane : panes) {
+                    View list = pane.getChildAt(0);
+                    if (pane != lastPane) {
+                        assertTrue(at + ": the categories must fit without scrolling, " + list.getHeight()
+                                + " in " + pane.getHeight(), list.getHeight() <= pane.getHeight());
+                    } else if (list.getHeight() > pane.getHeight()) {
+                        pane.scrollTo(0, list.getHeight());
+                        picture(popup, new File(pictures, "tab-" + prefix + tab + "-" + subtab + "-bottom.png"));
+                        pane.scrollTo(0, 0);
+                    }
+                }
+                List<TextView> texts = new ArrayList<>();
+                collect(popup, TextView.class, texts);
+                for (TextView text : texts) {
+                    if (!text.isShown() || text.getLayout() == null) continue;
+                    int lines = text.getLineCount();
+                    assertEquals(at + ": cut off \"" + text.getText() + "\"", 0,
+                            lines == 0 ? 0 : text.getLayout().getEllipsisCount(lines - 1));
+                }
+            }
+        }
+    }
+
+    @Test public void rebuildingAPageLeavesTheCursorWhereItWas() {
+        View popup = open(NavigationState.TAB_STANDBY, 0);
+        View control = popup.findViewWithTag("standby.enabled");
+        assertTrue("the remote can reach it", control.requestFocus());
+        ModernSettingsDialog.refreshPane();
+        settle();
+        View after = popup.findFocus();
+        assertNotNull(after);
+        assertEquals("standby.enabled", after.getTag());
+        assertFalse("the page was rebuilt", after == control);
+
+        assertTrue(after.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)));
+        assertTrue("left returns to the categories", popup.findFocus() != after);
+    }
+
+    private View open(int tab, int standbySubtab) {
+        AlertDialog before = ShadowAlertDialog.getLatestAlertDialog();
+        if (before != null) before.dismiss();
+        home.getSharedPreferences(NavigationState.PREFS, Context.MODE_PRIVATE).edit().clear()
+                .putInt(NavigationState.SETTINGS_TAB, tab).commit();
+        home.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE).edit()
+                .putInt("settings_subtab", standbySubtab).commit();
+        ModernSettingsDialog.show(home);
+        settle();
+        View decor = ShadowAlertDialog.getLatestAlertDialog().getWindow().getDecorView();
+        decor.measure(View.MeasureSpec.makeMeasureSpec(TvDialogStyle.resolveWidthPx(1920, 2f, 1000), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(TvDialogStyle.resolveHeightPx(1080, 2f, 580), View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
+        return decor;
+    }
+
+    private static void settle() {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300));
+    }
+
+    private static <T extends View> void collect(View view, Class<T> type, List<T> found) {
+        if (type.isInstance(view)) found.add(type.cast(view));
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) collect(group.getChildAt(i), type, found);
+        }
+    }
+
+    private static void picture(View view, File file) throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.drawColor(0xFF3A4654);
+        view.draw(canvas);
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+}

@@ -52,7 +52,7 @@ class StandbyWidgetEditorContractTest(unittest.TestCase):
         self.assertIn('"screensaver_components"', settings)
         self.assertIn("SCREEN_OFF_TIMEOUT", settings)
         self.assertIn('"sleep_timeout"', settings)
-        self.assertIn("Tidak dapat dibaca", settings)
+        self.assertIn("R.string.android_state_unreadable", settings)
 
     def test_panel_uses_shared_silver_cyan_material(self):
         main = MAIN.read_text(encoding="utf-8")
@@ -64,15 +64,13 @@ class StandbyWidgetEditorContractTest(unittest.TestCase):
         main = MAIN.read_text(encoding="utf-8")
         controller_path = ROOT / "launcher/app/src/main/java/com/gathin/tvhome/StandbyWidgetLayoutController.java"
         controller = controller_path.read_text(encoding="utf-8")
-        for token in ('"Widget Linear"', '"Widget Kolom"', '"Widget Bentang"', '"Widget Compact"',
-                      '"linear", "column", "bentang", "compact"', '"Bentuk Widget"'):
+        for token in ('"linear", "column", "bentang", "compact"', "R.string.standby_shape_title"):
             self.assertIn(token, settings)
         self.assertIn('getString("widget_layout", StandbyWidgetLayoutController.COMPACT)', main)
         self.assertIn("StandbyWidgetLayoutController.apply(", main)
         for token in ("buildLinear(", "buildColumn(", "buildBentang(", "restoreCompact(",
                       "refreshPalette(", "nightstandPrayerSchedule"):
             self.assertIn(token, controller)
-        self.assertIn("Widget Compact", settings)
         self.assertNotIn('putString("widget_shape"', settings)
 
     def test_widget_layout_controller_reuses_live_views_and_restores_compact_tree(self):

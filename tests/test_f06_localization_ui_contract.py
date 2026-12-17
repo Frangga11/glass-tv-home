@@ -67,7 +67,7 @@ class F06LocalizationUiContractTest(unittest.TestCase):
         self.assertEqual("Translation is not available.", read_value("values-en", "daily_ayah_translation_unavailable"))
         self.assertEqual("Tutup", read_value("values-id", "daily_ayah_close"))
         self.assertEqual("Close", read_value("values-en", "daily_ayah_close"))
-        self.assertEqual("🪟 Efek Kaca", read_value("values-id", "glass_effect_setting_title"))
+        self.assertEqual("Efek kaca", read_value("values-id", "glass_effect_setting_title"))
 
     def test_app_language_selector_and_platform_locale_are_bilingual(self):
         main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")

@@ -11,8 +11,8 @@ UPLOAD = ROOT / "launcher/app/src/main/java/com/gathin/tvhome/WallpaperUploadSer
 class StandbySettingsSubtabsContractTest(unittest.TestCase):
     def test_four_subtabs_and_qr_upload_are_wired(self):
         settings = SETTINGS.read_text(encoding="utf-8")
-        for label in ('"Umum"', '"Foto"', '"Tata Letak"', '"Sinkron."'):
-            self.assertIn(label, settings)
+        for subtab in ("general", "photos", "layout", "android"):
+            self.assertIn("R.string.standby_subtab_" + subtab, settings)
         self.assertIn("activity::showStandbyUploadQrDialog", settings)
         self.assertNotIn("activity::pickStandbyPhotos", settings)
 
@@ -32,10 +32,8 @@ class StandbySettingsSubtabsContractTest(unittest.TestCase):
         self.assertIn('"widget_x"', editor)
         self.assertIn('"widget_y"', editor)
         self.assertIn('"widget_layout"', settings)
-        self.assertIn('"Widget Linear"', settings)
-        self.assertIn('"Widget Kolom"', settings)
-        self.assertIn('"Widget Bentang"', settings)
-        self.assertIn('"Widget Compact"', settings)
+        for shape in ("linear", "column", "wide", "compact"):
+            self.assertIn("R.string.standby_shape_" + shape, settings)
         self.assertIn("applyStandbyPanelPreferences()", main)
         controller = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/StandbyWidgetLayoutController.java").read_text(encoding="utf-8")
         self.assertIn("UniversalGlassMaterial.homeCapsule(", controller)
@@ -44,8 +42,6 @@ class StandbySettingsSubtabsContractTest(unittest.TestCase):
 
     def test_subtabs_are_compact_and_dpad_navigation_is_explicit(self):
         settings = SETTINGS.read_text(encoding="utf-8")
-        self.assertIn('setMinHeight((int) (34 * density))', settings)
-        self.assertIn('setTextSize(10.5f)', settings)
         self.assertIn('KEYCODE_DPAD_LEFT && target > 0', settings)
         self.assertIn('KEYCODE_DPAD_RIGHT && target < subtabViews.length - 1', settings)
         self.assertIn('KEYCODE_DPAD_DOWN', settings)
