@@ -293,7 +293,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         switch = (JAVA / "UserSwitchDialog.java").read_text(encoding="utf-8")
         self.assertIn("tvTag.setTextColor(TvUiTokens.ACCENT_SECTION)", modern)
         self.assertIn("pRow.setSelected(isCur)", modern)
-        self.assertIn("pRow.setBackground(capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP))", settings)
+        self.assertIn("pRow.setBackground(capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP))", modern)
         self.assertIn("activeLabel.setTextColor(TvUiTokens.ACCENT_SECTION)", switch)
         self.assertIn("itemCol.setSelected(isActive)", switch)
         self.assertIn("TvFocusIndicator.createSelectableRoundedStateBackground(", switch)

@@ -473,8 +473,8 @@ public class SettingsPopupTest {
             row.performClick();
             settle();
         }
-        decor.measure(View.MeasureSpec.makeMeasureSpec(TvDialogStyle.resolveWidthPx(1920, 2f, 1000), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(TvDialogStyle.resolveHeightPx(1080, 2f, 580), View.MeasureSpec.EXACTLY));
+        decor.measure(View.MeasureSpec.makeMeasureSpec(TvDialogStyle.resolveWidthPx(1920, 2f, TvUiTokens.SETTINGS_POPUP_WIDTH_DP), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(TvDialogStyle.resolveHeightPx(1080, 2f, TvUiTokens.SETTINGS_POPUP_HEIGHT_DP), View.MeasureSpec.EXACTLY));
         decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
         return decor;
     }

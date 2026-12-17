@@ -52,11 +52,7 @@ public class HomeChoiceTest {
         IntentFilter home = new IntentFilter(Intent.ACTION_MAIN);
         home.addCategory(Intent.CATEGORY_HOME);
         home.addCategory(Intent.CATEGORY_DEFAULT);
-        try {
-            packages.addIntentFilterForActivity(new ComponentName(packageName, activity), home);
-        } catch (android.content.pm.PackageManager.NameNotFoundException impossible) {
-            throw new AssertionError(impossible);
-        }
+        packages.addIntentFilterForActivity(new ComponentName(packageName, activity), home);
     }
 
     @Test public void theListHoldsLaunchersAndNotAndroidsStandIn() {
