@@ -179,6 +179,15 @@ final class Backdrop {
         watchers.add(new WeakReference<>(view));
     }
 
+    /**
+     * Keeps the picture in {@code panel}'s glass lined up with the wallpaper while the panel moves into
+     * place. Moving a view does not redraw it, so its glass kept the picture of where the panel set out
+     * from, and the whole background jumped at the first redraw after that: the first key press.
+     */
+    static android.view.ViewPropertyAnimator follow(View panel) {
+        return panel.animate().setUpdateListener(a -> panel.invalidate());
+    }
+
     /** Memory is short: let go of what can be remade. The copy on the glass stays. */
     static void trim() {
         tinted.clear();

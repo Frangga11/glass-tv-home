@@ -678,7 +678,7 @@ final class PrayerPopup {
 
         panel.setAlpha(0f);
         panel.setTranslationX(8 * density);
-        panel.animate().alpha(1f).translationX(0f)
+        Backdrop.follow(panel).alpha(1f).translationX(0f)
                 .setDuration(home.reducedMotion ? 120 : 190)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
                 .start();

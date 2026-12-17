@@ -5495,7 +5495,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         panel.setScaleY(0.985f);
         panel.setPivotX(panel.getWidth() / 2f);
         panel.setPivotY(panel.getHeight() / 2f);
-        panel.animate().alpha(1f).scaleX(1f).scaleY(1f)
+        Backdrop.follow(panel).alpha(1f).scaleX(1f).scaleY(1f)
                 .setDuration(reducedMotion ? 100 : 200)
                 .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
                 .start();
@@ -9044,7 +9044,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         panel.setScaleY(0.92f);
         panel.setTranslationY(-8 * density);
         popup.showAsDropDown(anchor, 0, (int) (10 * density), gravity);
-        panel.animate().alpha(1f).scaleY(1f).translationY(0f).setDuration(220)                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
+        Backdrop.follow(panel).alpha(1f).scaleY(1f).translationY(0f).setDuration(220)                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).start();
     }
 
     private void addSeparator(LinearLayout rows) {
