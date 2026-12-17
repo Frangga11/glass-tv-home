@@ -681,7 +681,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_subtab_layout">Layout</string>
     <string name="standby_subtab_android">Android</string>
     <string name="standby_enable_title">Automatic StandBy</string>
-    <string name="standby_enable_summary">The clock and prayer times appear after the home screen is idle for 15 minutes.</string>
+    <string name="standby_enable_summary">The clock and prayer times appear after 15 idle minutes.</string>
     <string name="standby_clear_confirm_title">Delete all StandBy photos?</string>
     <string name="standby_clear_confirm_action">Delete</string>
     <string name="standby_position_title">Widget position</string>
@@ -849,4 +849,5 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="home_action_nothing">Nothing</string>
     <string name="input_key_steps">This service lets the Input button open the HDMI choices and keeps the adhan quiet over live TV.\n\nOn the Accessibility page, choose Dempo Home, then turn it on or off.</string>
     <string name="notification_access_steps">This permission shows the title of the music that is playing.\n\nOn the next page, choose Dempo Home, then allow or remove it.</string>
+    <string name="hint_back">Go back</string>
 </resources>

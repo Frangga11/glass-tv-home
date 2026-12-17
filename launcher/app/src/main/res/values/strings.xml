@@ -848,4 +848,5 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="home_action_nothing">Tidak ada</string>
     <string name="input_key_steps">Layanan ini membuat tombol Input membuka pilihan HDMI, dan menjaga azan tetap senyap saat siaran TV.\n\nDi halaman Aksesibilitas, pilih Dempo Home, lalu aktifkan atau matikan.</string>
     <string name="notification_access_steps">Izin ini dipakai untuk menampilkan judul musik yang sedang diputar.\n\nDi halaman berikutnya, pilih Dempo Home, lalu izinkan atau cabut.</string>
+    <string name="hint_back">Kembali</string>
 </resources>

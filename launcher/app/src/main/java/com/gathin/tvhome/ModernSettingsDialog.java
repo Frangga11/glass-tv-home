@@ -1370,7 +1370,7 @@ public final class ModernSettingsDialog {
         hints.setTag(place);
         hints.removeAllViews();
         int[][] texts = place == 2 ? new int[][]{{R.string.key_up_down, R.string.hint_choose},
-                {R.string.key_ok, R.string.hint_open}, {R.string.key_left_back, R.string.hint_to_categories}}
+                {R.string.key_ok, R.string.hint_open}, {R.string.key_left_back, R.string.hint_back}}
                 : place == 1 ? new int[][]{{R.string.key_up_down, R.string.hint_category},
                 {R.string.key_ok_right, R.string.hint_enter}, {R.string.key_back, R.string.hint_close}}
                 : new int[][]{{R.string.key_ok, R.string.hint_open}, {R.string.key_down, R.string.hint_to_categories},
