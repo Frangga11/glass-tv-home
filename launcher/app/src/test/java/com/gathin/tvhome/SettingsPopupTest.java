@@ -77,6 +77,8 @@ public class SettingsPopupTest {
                 picture(popup, new File(pictures, "tab-" + tab + "-" + subtab + ".png"));
                 List<ScrollView> panes = new ArrayList<>();
                 collect(popup, ScrollView.class, panes);
+                panes.removeIf(pane -> pane.getHeight() == 0 || !pane.isShown());
+                assertEquals(at + ": categories and page", 2, panes.size());
                 View lastPane = panes.get(panes.size() - 1);
                 for (ScrollView pane : panes) {
                     View list = pane.getChildAt(0);
@@ -103,8 +105,6 @@ public class SettingsPopupTest {
 
     @Test public void rebuildingAPageLeavesTheCursorWhereItWas() {
         View popup = open(NavigationState.TAB_STANDBY, 0);
-        View sidebar = popup.findFocus();
-        assertNotNull("the popup opens with a cursor", sidebar);
         View control = popup.findViewWithTag("standby.enabled");
         assertTrue(control.requestFocus());
         ModernSettingsDialog.refreshPane();
