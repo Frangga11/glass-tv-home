@@ -477,7 +477,8 @@ public class WeatherActivity extends Activity {
         view.setTypeface(getResources().getFont(R.font.inter));
         view.setFontVariationSettings("'wght' " + weight);
         view.setTextColor(colour);
-        view.setSingleLine(true);
+        // One line without singleLine: a centred single-line TextView scrolls its text out of sight.
+        view.setMaxLines(1);
         view.setIncludeFontPadding(false);
         view.setGravity(android.view.Gravity.CENTER);
         return view;
