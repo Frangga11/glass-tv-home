@@ -176,6 +176,7 @@ final class SoundEffects {
 
     /** Asks for a sound; it plays once the current message is handled, unless a more telling one was asked for too. */
     static void play(int kind) {
+        System.out.println("SNDDBG play " + kind + " pending=" + pending + " t=" + SystemClock.uptimeMillis()); // TEMPDBG
         if (kind < 0 || kind >= sounds.length) return;
         requests++;
         if (Looper.myLooper() != Looper.getMainLooper()) return;
@@ -197,6 +198,7 @@ final class SoundEffects {
      * key or two listeners on one move never stack.
      */
     private static void sound(int kind) {
+        System.out.println("SNDDBG sound " + kind + " theme=" + activeTheme + " vol=" + volume + " pool=" + (pool != null) + " t=" + SystemClock.uptimeMillis() + " last=" + lastSound + "/" + lastAction); // TEMPDBG
         if (kind < 0 || THEME_OFF.equals(activeTheme) || volume == 0 || pool == null) return;
         long now = SystemClock.uptimeMillis();
         if (now < lastSound || now < lastAction) lastSound = lastAction = -1000;  // the clock started again
