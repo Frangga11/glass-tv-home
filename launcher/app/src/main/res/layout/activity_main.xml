@@ -898,9 +898,12 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
+                <!-- Never shown: Inputs live in Quick Settings and on the remote's Input key, so a TV with HDMI
+                     inputs keeps the same header as a streaming box. Kept for the code that looks it up. -->
                 <TextView
                     android:id="@+id/btnInputs"
                     style="@style/TopMenuButton"
+                    android:visibility="gone"
                     android:text="@string/inputs"
                     android:drawableStart="@drawable/ic_input" />
 
@@ -910,6 +913,7 @@
                     android:layout_height="22dp"
                     android:layout_marginStart="10dp"
                     android:layout_marginEnd="2dp"
+                    android:visibility="gone"
                     android:background="#66FFFFFF" />
                 <TextView
                     android:id="@+id/btnWifi"
@@ -917,7 +921,7 @@
                     android:layout_height="30dp"
                     android:textSize="14sp"
                     android:fontVariationSettings="'wght' 600"
-                    android:maxWidth="180dp"
+                    android:maxWidth="150dp"
                     android:singleLine="true"
                     android:ellipsize="end"
                     android:text="@string/wifi"

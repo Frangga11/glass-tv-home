@@ -5005,6 +5005,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 nav.setLayoutParams(params);
             }
         }
+        // Beranda, Profil and Pengaturan keep their names on every TV: a long Wi-Fi name gives way first,
+        // down to its icon, before the navigation is squeezed.
+        int needed = Math.min(desired, Math.round(330f * density));
+        TextView wifi = findViewById(R.id.btnWifi);
+        if (available < needed && wifi != null && wifi.getWidth() > 0) {
+            int floor = Math.round(44f * density);
+            int narrower = Math.max(floor, wifi.getWidth() - (needed - available + 1) / 2 - Math.round(4f * density));
+            if (narrower < wifi.getWidth() && narrower < wifi.getMaxWidth()) {
+                wifi.setMaxWidth(narrower);
+                header.post(this::applyHeaderWidths);
+                return;
+            }
+        }
         if (available < Math.round(210f * density)) {
             android.util.Log.w("TvHome.Header", "Centered navigation is compressed to " + available + "px at this resolution");
         }
@@ -7760,8 +7773,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 }
             }
         }
-        btnInputs.setVisibility(any ? View.VISIBLE : View.GONE);
+        // The header keeps the same shape on every TV: Inputs open from Quick Settings (under Settings) and from
+        // the remote's Input key, never from a header pill that would squeeze the navigation.
+        hasInputs = any;
+        btnInputs.setVisibility(View.GONE);
+        View divider = findViewById(R.id.headerInputsDivider);
+        if (divider != null) divider.setVisibility(View.GONE);
     }
+
+    /** Whether this TV has HDMI, AV or a tuner to choose from. */
+    private boolean hasInputs;
 
     /** The Live TV app's launch intent: its leanback entry point, or the configured action if it has none. */
     private Intent liveTvIntent() {

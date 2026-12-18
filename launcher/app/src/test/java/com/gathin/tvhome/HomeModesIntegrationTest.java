@@ -286,6 +286,28 @@ public class HomeModesIntegrationTest {
         }
     }
 
+    /** A TV with HDMI inputs and a long Wi-Fi name keeps the navigation's names whole (seen on a Polytron TV). */
+    @Test public void theNavigationKeepsItsRoomOnEveryTv() throws Exception {
+        android.widget.TextView wifi = home.findViewById(R.id.btnWifi);
+        View nav = home.findViewById(R.id.navPill);
+        assertEquals("Inputs open from Quick Settings, not from the header", View.GONE,
+                home.findViewById(R.id.btnInputs).getVisibility());
+        wifi.setText("Jaringan Rumah Keluarga Besar Lantai Dua 5G");
+        Method apply = MainActivity.class.getDeclaredMethod("applyHeaderWidths");
+        apply.setAccessible(true);
+        for (int i = 0; i < 6; i++) {
+            frames(2);
+            apply.invoke(home);
+        }
+        frames(10);
+        float density = home.getResources().getDisplayMetrics().density;
+        View header = (View) home.findViewById(R.id.leftBlock).getParent();
+        int needed = Math.min(Math.round(header.getWidth() * 0.39f), Math.round(330f * density));
+        assertTrue("navigation " + nav.getWidth() + " < " + needed, nav.getWidth() >= needed - Math.round(2 * density));
+        assertTrue("the Wi-Fi name gave way", wifi.getLayout() == null || wifi.getLayout().getEllipsisCount(0) > 0
+                || wifi.getWidth() < Math.round(150f * density));
+    }
+
     @Test public void carouselMovesOnTheFirstFrameAndNeverJumps() throws Exception {
         for (int capacity : new int[] {4, 5, 6}) {
             String at = "capacity " + capacity + ": ";
