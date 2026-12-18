@@ -57,6 +57,28 @@ public class GliderFocusHandoffTest {
         org.junit.Assert.assertFalse("no piece of the cursor may stay behind in the Dock", painted[0]);
     }
 
+    /**
+     * After the Grid has scrolled, a Dock card or a header capsule is given in screen coordinates and
+     * the cursor must be drawn exactly there, not as far above it as the Grid had scrolled.
+     */
+    @Test
+    public void screenTargetsIgnoreTheGridsEarlierScrolling() {
+        Context context = RuntimeEnvironment.getApplication();
+        Glider glider = new Glider(context, false);
+        glider.moveToVisualImmediately(100f, 200f, 220f, 320f, 20f);
+        glider.scrolled(300f);  // the Grid scrolled a row and a half while a tile had focus
+        float[] shape = new float[5];
+
+        glider.moveToScreenImmediately(400f, 900f, 520f, 1020f, 20f);
+        glider.copyVisualBounds(shape);
+        assertEquals("a Dock card's cursor sits on the card", 900f, shape[1], 0.001f);
+        assertEquals(1020f, shape[3], 0.001f);
+
+        glider.moveToVisualImmediately(100f, 500f, 220f, 620f, 20f);
+        glider.copyVisualBounds(shape);
+        assertEquals("back in the Grid it still lands on the tile", 500f, shape[1], 0.001f);
+    }
+
     private static float scrollShift(Glider glider) throws Exception {
         Field field = Glider.class.getDeclaredField("yShift");
         field.setAccessible(true);
