@@ -69,11 +69,13 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         ):
             self.assertIn(token, self.popup)
 
-    def test_schedule_cells_are_read_only_and_azan_has_only_the_three_requested_controls(self):
-        self.assertIn("card.addView(createPrayerPopupText(item.name", self.popup)
+    def test_each_prayer_capsule_is_its_own_azan_switch_and_sunrise_stays_read_only(self):
+        # Owner's request (2026-12-18): every capsule of today's schedule turns that prayer's azan on or off.
+        self.assertIn("words.addView(createPrayerPopupText(item.name", self.popup)
         self.assertIn("prayerPopup24Hour(item.timeFormatted)", self.popup)
-        self.assertNotIn("Azan.on(this, prayerIndex)", self.popup)
-        self.assertNotIn("Azan.set(home, selectedPrayer, enabled)", self.popup)
+        self.assertIn("Azan.set(home, prayerIndex, on)", self.popup)
+        self.assertIn("if (prayerIndex == 1)", self.popup)
+        self.assertIn("focusOrder.addAll(prayerSwitches)", self.popup)
         self.assertIn("Azan.isMasterEnabled(home)", self.popup)
         self.assertIn("Suara Azan", self.popup)
         self.assertIn("Tes Suara", self.popup)

@@ -198,7 +198,7 @@ public class AzanActivity extends Activity {
             player.setDataSource(file.getPath());
             player.setOnCompletionListener(mp -> finish());
             player.setOnErrorListener((mp, what, extra) -> {
-                finish();
+                recordingFailed(soundChoice);
                 return true;
             });
             player.prepare();
@@ -207,8 +207,24 @@ public class AzanActivity extends Activity {
             }
             player.start();
         } catch (Exception e) {
-            finish();
+            recordingFailed(soundChoice);
         }
+    }
+
+    /**
+     * The kept recording would not play: it is thrown away and fetched again, and this time the chime is
+     * heard, with the card saying why, instead of the card closing in silence.
+     */
+    private void recordingFailed(String soundChoice) {
+        android.util.Log.w("TvHome.Azan", "recording would not play: " + soundChoice);
+        if (player != null) {
+            try { player.release(); } catch (RuntimeException ignored) { }
+            player = null;
+        }
+        Azan.forget(this, soundChoice);
+        Azan.fetch(this, soundChoice);
+        if (hint != null) hint.setText(AppLanguage.strAzanPopupDownloadingHint(this, Azan.soundLabel(this, soundChoice)));
+        playChime();
     }
 
     /**

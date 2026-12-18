@@ -319,13 +319,13 @@
     <string name="child_mode_pin_confirm_title">Confirm the PIN</string>
     <string name="child_mode_pin_confirm_message">Enter the 4-digit PIN to change this mode.</string>
     <string name="icon_animation_setting_title">Icon animation</string>
-    <string name="icon_animation_setting_description">Icons grow smoothly while the cursor is on them.</string>
+    <string name="icon_animation_setting_description">On: the chosen icon grows smoothly, and icons rise into place when Home opens. Off: icons stay still; only the cursor moves.</string>
     <string name="glass_effect_setting_title">Glass effect</string>
-    <string name="glass_effect_setting_description">Frosted glass backgrounds. Turn off if the TV feels slow.</string>
+    <string name="glass_effect_setting_description">On: the top capsules, Dock and popups are frosted glass tinted by the wallpaper. Off: plain dark panels, lighter for slow TVs.</string>
     <string name="weather_animation_setting_title">Weather animation</string>
-    <string name="weather_animation_setting_description">Drizzle, rain and lightning that follow the current weather.</string>
+    <string name="weather_animation_setting_description">On: drizzle, rain or lightning play on the home screen to match the weather now. Off: no weather animation on the home screen.</string>
     <string name="icon_glow_setting_title">App colour glow</string>
-    <string name="icon_glow_setting_description">The background takes on the colour of the selected app.</string>
+    <string name="icon_glow_setting_description">On: the home screen takes a soft tint of the chosen app\'s colour. Off: the wallpaper shows as it is.</string>
 
     <string name="security_pin_title">PIN Security</string>
     <string name="pin_continue_prompt">Enter the 4-digit PIN to continue.</string>

@@ -84,6 +84,19 @@ final class SoundEffects {
     private static boolean forced;
     private static final long PRESS_MS = 700;
     private static final android.os.Handler MAIN = new android.os.Handler(Looper.getMainLooper());
+    /** Every popup shown on Home, so the Home key can close them all at once. */
+    private static final Set<Dialog> SHOWN = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** Closes every popup still open, the last one quietly: the Home key's own press is the one sound. */
+    static void closeAllPopups() {
+        for (Dialog dialog : new java.util.ArrayList<>(SHOWN)) {
+            if (dialog != null && dialog.isShowing()) {
+                try { dialog.dismiss(); } catch (RuntimeException ignored) { }
+            }
+        }
+        SHOWN.clear();
+    }
+
     private static final Set<Window> ATTACHED = Collections.newSetFromMap(new WeakHashMap<>());
 
     private SoundEffects() { }
@@ -287,6 +300,7 @@ final class SoundEffects {
     static void attach(Dialog dialog, boolean side) {
         Window window = dialog == null ? null : dialog.getWindow();
         if (window == null || !ATTACHED.add(window)) return;
+        SHOWN.add(dialog);
         View decor = window.getDecorView();
         Window.Callback inner = window.getCallback();
         if (inner != null) window.setCallback(new Keys(inner, decor));

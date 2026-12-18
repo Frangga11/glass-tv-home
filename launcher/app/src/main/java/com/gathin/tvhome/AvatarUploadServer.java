@@ -197,10 +197,12 @@ public final class AvatarUploadServer {
             }
             String expectedUpload = "/avatar-upload/" + token;
             if ("GET".equals(request.method) && pagePath) {
+                // connect-src 'self' lets the page send the photo back to this TV: with default-src 'none' alone,
+                // the phone's browser refused the upload before it started.
                 byte[] page = page(expectedUpload).getBytes(StandardCharsets.UTF_8);
                 out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Length: " + page.length
                         + "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"
-                        + "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\r\n"
+                        + "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'\r\n"
                         + "Connection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
                 out.write(page); out.flush(); return;
             }
@@ -322,9 +324,10 @@ public final class AvatarUploadServer {
                 + "main{max-width:460px;margin:auto;background:#172235;padding:24px;border-radius:20px}button,input{width:100%;padding:14px;margin:12px 0}"
                 + "button{background:#7dd3fc;border:0;border-radius:12px;font-weight:700}#s{color:#bae6fd}</style>"
                 + "<main><h2>📷 " + localized(R.string.avatar_upload_heading) + "</h2><p>" + localized(R.string.avatar_upload_intro) + "</p>"
+                + "<img id='p' alt='' style='display:none;width:150px;height:150px;border-radius:50%;object-fit:cover;border:3px solid #38bdf8;margin:8px auto'>"
                 + "<input id='f' type='file' accept='image/jpeg,image/png,image/webp'><button id='b' disabled>" + localized(R.string.avatar_upload_button) + "</button><button id='c' type='button' hidden>" + localized(R.string.cancel_action) + "</button><p id='s'>" + localized(R.string.avatar_upload_limit) + "</p></main>"
                 + "<script>const f=document.getElementById('f'),b=document.getElementById('b'),s=document.getElementById('s'),c=document.getElementById('c');let active=null;"
-                + "f.onchange=()=>b.disabled=!f.files.length;c.onclick=()=>{if(active)active.abort();};"
+                + "const p=document.getElementById('p');f.onchange=()=>{b.disabled=!f.files.length;if(f.files.length){p.src=URL.createObjectURL(f.files[0]);p.style.display='block';}};c.onclick=()=>{if(active)active.abort();};"
                 + "b.onclick=()=>{const x=f.files[0];if(!x||active)return;b.disabled=true;c.hidden=false;s.textContent='" + localized(R.string.avatar_upload_sending) + "';"
                 + "const r=new XMLHttpRequest();active=r;r.open('POST','" + endpoint + "');r.timeout=" + NetworkFeedbackPolicy.AVATAR_BROWSER_UPLOAD_TIMEOUT_MS + ";r.setRequestHeader('Content-Type',x.type||'application/octet-stream');"
                 + "const finish=retry=>{active=null;c.hidden=true;b.disabled=!retry;};"

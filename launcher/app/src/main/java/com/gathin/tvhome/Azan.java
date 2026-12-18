@@ -152,6 +152,10 @@ final class Azan {
         File kept = new File(ctx.getFilesDir(), targetName);
         // Only the chosen recording: another muezzin in its place would not be what was chosen. Until it has
         // arrived, the azan card says it is on its way and rings the chime.
+        if (kept.isFile() && kept.length() > 50_000 && !looksLikeMp3(kept)) {
+            //noinspection ResultOfMethodCallIgnored
+            kept.delete();  // a web page kept by an older version in the recording's place
+        }
         return kept.isFile() && kept.length() > 50_000 ? kept : null;
     }
 
@@ -173,7 +177,7 @@ final class Azan {
         }
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         final Context app = ctx.getApplicationContext();
-        new Thread(() -> {
+        new Thread(() -> { synchronized (Azan.class) {
             String url = SOURCE_MAKKAH;
             String fileName = "azan-makkah.mp3";
             if (SOUND_MADINAH.equals(soundKey)) {
@@ -195,13 +199,19 @@ final class Azan {
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(30000);
                 c.setRequestProperty("User-Agent", "Mozilla/5.0 (DempoHome; Android)");
+                c.setInstanceFollowRedirects(true);
+                int code = c.getResponseCode();
+                if (code != HttpURLConnection.HTTP_OK) throw new java.io.IOException("HTTP " + code);
                 try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
                     byte[] buf = new byte[16 * 1024];
                     int r;
                     while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
                 }
-                if (part.length() > 100_000 && part.renameTo(dest)) {
+                // Kept only when it is a recording: a web page in its place (an error, a sign-in) is thrown away.
+                if (part.length() > 100_000 && looksLikeMp3(part) && part.renameTo(dest)) {
                     Log.i(TAG, "azan recording kept: " + fileName);
+                } else {
+                    Log.w(TAG, "azan download was not a recording: " + fileName + ", " + part.length() + " bytes");
                 }
             } catch (Exception e) {
                 Log.w(TAG, "azan recording not fetched: " + e.getMessage());
@@ -211,7 +221,30 @@ final class Azan {
                 boolean here = dest.isFile() && dest.length() > 100_000;
                 if (done != null) main.post(() -> done.accept(here));
             }
-        }, "azan-fetch").start();
+        } }, "azan-fetch").start();
+    }
+
+    /** An MP3 starts with an ID3 tag or an MPEG audio frame. */
+    static boolean looksLikeMp3(File file) {
+        byte[] head = new byte[3];
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            if (in.read(head) < 3) return false;
+        } catch (java.io.IOException e) {
+            return false;
+        }
+        boolean id3 = head[0] == 'I' && head[1] == 'D' && head[2] == '3';
+        boolean frame = (head[0] & 0xFF) == 0xFF && (head[1] & 0xE0) == 0xE0;
+        return id3 || frame;
+    }
+
+    /** A kept recording that will not play is deleted, so the next try fetches it again. */
+    static void forget(Context ctx, String soundKey) {
+        File file = recording(ctx, soundKey);
+        if (file != null && file.getParentFile() != null
+                && file.getParentFile().equals(ctx.getApplicationContext().getFilesDir())) {
+            //noinspection ResultOfMethodCallIgnored
+            file.delete();
+        }
     }
 
     static void fetch(Context ctx) {

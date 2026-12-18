@@ -321,13 +321,13 @@
     <string name="child_mode_pin_confirm_title">Konfirmasi PIN</string>
     <string name="child_mode_pin_confirm_message">Masukkan PIN 4 digit untuk mengubah mode ini.</string>
     <string name="icon_animation_setting_title">Animasi ikon</string>
-    <string name="icon_animation_setting_description">Ikon membesar halus saat kursor berada di atasnya.</string>
+    <string name="icon_animation_setting_description">Aktif: ikon yang dipilih membesar halus, dan ikon naik ke tempatnya saat Home dibuka. Nonaktif: ikon diam, hanya kursor yang bergerak.</string>
     <string name="glass_effect_setting_title">Efek kaca</string>
-    <string name="glass_effect_setting_description">Latar kaca buram. Matikan jika TV terasa berat.</string>
+    <string name="glass_effect_setting_description">Aktif: kapsul atas, dock, dan popup berupa kaca buram berwarna wallpaper. Nonaktif: panel gelap polos, lebih ringan untuk TV lambat.</string>
     <string name="weather_animation_setting_title">Animasi cuaca</string>
-    <string name="weather_animation_setting_description">Gerimis, hujan, dan petir mengikuti cuaca saat ini.</string>
+    <string name="weather_animation_setting_description">Aktif: gerimis, hujan, atau petir tampil di layar utama sesuai cuaca saat ini. Nonaktif: layar utama tanpa animasi cuaca.</string>
     <string name="icon_glow_setting_title">Cahaya warna aplikasi</string>
-    <string name="icon_glow_setting_description">Latar ikut berwarna sesuai aplikasi yang dipilih.</string>
+    <string name="icon_glow_setting_description">Aktif: latar layar utama diwarnai lembut sesuai warna aplikasi yang dipilih. Nonaktif: wallpaper tampil apa adanya.</string>
 
     <string name="security_pin_title">Keamanan PIN</string>
     <string name="pin_continue_prompt">Masukkan PIN 4 angka untuk melanjutkan.</string>

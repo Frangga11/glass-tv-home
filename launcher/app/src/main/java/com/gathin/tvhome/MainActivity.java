@@ -382,6 +382,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         return getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).getBoolean("icon_animations_enabled", true);
     }
 
+    /** The header capsules' surfaces, glass or plain, as the Glass effect switch now says. */
+    private void refreshHeaderMaterials() {
+        if (glider == null) return;
+        View navCapsule = findViewById(R.id.navPill);
+        if (navCapsule != null) {
+            navCapsule.setBackground(UniversalGlassMaterial.homeCapsule(this, density, 20f,
+                    TvUiTokens.POPUP_SURFACE, TvUiTokens.BORDER));
+        }
+        for (int id : new int[]{R.id.weatherAirQuality, R.id.locationPill, R.id.btnWifi, R.id.btnAssistant}) {
+            View pill = findViewById(id);
+            if (pill == null) continue;
+            Drawable glassBackground = UniversalGlassMaterial.homeCapsule(this, density, 20f,
+                    TvUiTokens.POPUP_SURFACE, TvUiTokens.BORDER);
+            pill.setBackground(new android.graphics.drawable.LayerDrawable(
+                    new Drawable[]{glassBackground, new GliderFocusDrawable(pill, glider)}));
+        }
+        View shelf = findViewById(R.id.islamicShelf);
+        if (shelf != null) shelf.invalidate();
+    }
+
     void setIconAnimationsEnabled(boolean enabled) {
         getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).edit().putBoolean("icon_animations_enabled", enabled).apply();
         if (adapter != null && grid != null) {
@@ -415,6 +435,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (grid != null) grid.invalidateItemDecorations();
         if (dockRecycler != null) dockRecycler.invalidateItemDecorations();
         if (enabled && wallBitmap != null) blurBackdrop(wallBitmap);
+        // The header capsules take the new material now, not only after Home restarts: with glass off they are
+        // plain dark capsules, with it on they are frosted glass again.
+        refreshHeaderMaterials();
         if (root != null) root.invalidate();
         if (openPopup != null && openPopup.getContentView() != null) {
             openPopup.getContentView().invalidate();
@@ -454,6 +477,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         WatchTimer.listen(this);
         SoundEffects.init(this);
         SoundEffects.follow(getWindow().getDecorView());  // every arrow move on the home screen is heard
+        // A fresh start (switched on, just installed, restarted) begins on Beranda, whatever was focused last.
+        holdBerandaFocus = NavigationState.startAtHome;
+        if (holdBerandaFocus) holdBerandaUntil = android.os.SystemClock.uptimeMillis() + 4000;
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
@@ -1764,12 +1790,20 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             dismissScreensaver();
             return;
         }
-        // Single home pressed on Home
+        // Home pressed on Home: every popup closes (Settings included) and the cursor goes to Beranda, the place
+        // Home always starts from.
         if (cardPrompt != null) cardPrompt.dismiss();
         if (openPopup != null) openPopup.dismiss();
+        if (quickSettingsDialog != null && quickSettingsDialog.isShowing()) quickSettingsDialog.dismiss();
+        SoundEffects.closeAllPopups();
         closeMenu(false);
         if (movingPos >= 0) finishMove();
-        focusTile(0);
+        if (btnHome != null && btnHome.isShown() && btnHome.isFocusable() && btnHome.requestFocus()) {
+            lastFocusWasTopPill = true;
+            lastFocusedTopPillKey = "home";
+        } else {
+            focusTile(0);
+        }
     }
 
     /**
@@ -2087,6 +2121,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) keepBerandaFocus();
         if (hasFocus) DeviceSpecs.markFirstFrame();  // how long Dempo Home took to open, for TV specifications
         updateHomeTabIndicator();
         if (hasFocus) showCardPrompt();
@@ -2820,6 +2855,33 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (id == R.id.btnCandyBox) return "candy_box";
         if (id == R.id.btnSettings) return "settings";
         return null;
+    }
+
+    /** Set on a fresh start: until the first key press, the cursor is kept on Beranda. */
+    private boolean holdBerandaFocus;
+    private long holdBerandaUntil;
+
+    /**
+     * On a fresh start the tiles, the header and the window arrive one after another, and each could take the
+     * focus for itself. Beranda is asked for at once and again as they settle, until the first key press.
+     */
+    private void keepBerandaFocus() {
+        if (!holdBerandaFocus) return;
+        for (long delay : new long[]{0, 250, 700, 1500, 3000}) {
+            handler.postDelayed(() -> {
+                if (!holdBerandaFocus || android.os.SystemClock.uptimeMillis() > holdBerandaUntil) {
+                    holdBerandaFocus = false;
+                    return;
+                }
+                if (isFinishing() || isDestroyed() || btnHome == null || openMenu != null || screensaverActive) return;
+                if (btnHome.hasFocus()) return;
+                if (btnHome.isShown() && btnHome.isFocusable()) {
+                    lastFocusWasTopPill = true;
+                    lastFocusedTopPillKey = "home";
+                    btnHome.requestFocus();
+                }
+            }, delay);
+        }
     }
 
     private View findTopPill(String key) {
@@ -4351,6 +4413,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         SoundEffects.keyDown(event, getWindow().getDecorView());
+        if (event.getAction() == KeyEvent.ACTION_DOWN) holdBerandaFocus = false;  // the owner is driving now
         if (screensaverActive) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 dismissScreensaver();

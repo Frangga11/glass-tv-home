@@ -102,18 +102,21 @@ public final class UserSwitchDialog {
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         rowLp.topMargin = px(density, HomePopupStyle.GAP_DP);
-        rowLp.gravity = Gravity.CENTER_HORIZONTAL;
+        rowLp.gravity = Gravity.START;  // the profiles start at the left edge, like the rows under them
         root.addView(profRow, rowLp);
 
         // Under the profiles: the watch timer, with what it is set to.
         LinearLayout timer = HomePopupStyle.capsule(activity, "profile.watch-timer", R.drawable.ic_timer,
                 activity.getString(R.string.watch_timer_title), WatchTimerSettings.summary(activity));
+        // The timer takes the Profile popup's place, under the Profile capsule; leaving it (Back, Cancel, Start)
+        // puts the cursor back on the Profile capsule, without the Profile popup.
         timer.setOnClickListener(v -> {
             SoundEffects.playSelect();
-            HomeTimerPopup.show(activity, () -> {
-                TextView value = timer.findViewWithTag("profile.watch-timer.value");
-                if (value != null) value.setText(WatchTimerSettings.summary(activity));
-            }, dialogHolder[0]);
+            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
+            HomeTimerPopup.show(activity, null, null, () -> {
+                View profile = activity.findViewById(R.id.btnCandyBox);
+                if (profile != null) profile.requestFocus();
+            });
         });
         root.addView(timer, HomePopupStyle.below(density));
         controls.add(timer);

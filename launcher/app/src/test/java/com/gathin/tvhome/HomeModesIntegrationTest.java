@@ -286,6 +286,63 @@ public class HomeModesIntegrationTest {
         }
     }
 
+    /**
+     * In the Settings popup, for each of the three packs: every arrow press is heard exactly once, moves and
+     * edges alike, and Back closing the popup is heard once (the owner heard doubles with PS2 and Switch).
+     */
+    @Test public void everyPressInSettingsIsHeardOnceInEachPack() throws Exception {
+        for (String pack : SoundEffects.PACKS) {
+            SoundEffects.setTheme(home, pack);
+            frames(10);
+            home.showSettingsPopup();
+            frames(40);
+            Field ref = ModernSettingsDialog.class.getDeclaredField("sSettingsDialog");
+            ref.setAccessible(true);
+            android.app.Dialog dialog = ((java.lang.ref.WeakReference<android.app.AlertDialog>) ref.get(null)).get();
+            assertTrue(pack + ": Settings is open", dialog != null && dialog.isShowing());
+            android.view.Window.Callback keys = dialog.getWindow().getCallback();
+            int[] presses = {KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP,
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT};
+            int step = 0;
+            for (int key : presses) {
+                int before = allSounds(pack);
+                keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+                keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+                frames(30);
+                assertEquals(pack + ", press " + ++step + " (" + KeyEvent.keyCodeToString(key) + ") is heard once",
+                        before + 1, allSounds(pack));
+            }
+            int before = allSounds(pack);
+            keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+            keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+            frames(30);
+            if (dialog.isShowing()) {  // Back went up a level first; once more closes the popup
+                keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+                keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+                frames(30);
+                assertEquals(pack + ": each Back is heard once", before + 2, allSounds(pack));
+            } else {
+                assertEquals(pack + ": closing Settings is heard once", before + 1, allSounds(pack));
+            }
+            assertTrue(pack + ": Settings closed", !dialog.isShowing());
+            frames(30);
+        }
+        SoundEffects.setTheme(home, SoundEffects.THEME_PS5);
+    }
+
+    /** Every sound of {@code pack} played so far. */
+    private static int allSounds(String pack) throws Exception {
+        Field pool = SoundEffects.class.getDeclaredField("pool");
+        pool.setAccessible(true);
+        org.robolectric.shadows.ShadowSoundPool shadow = Shadows.shadowOf((android.media.SoundPool) pool.get(null));
+        int count = 0;
+        for (Field f : R.raw.class.getFields()) {
+            if (f.getName().startsWith(pack + "_")) count += shadow.getResourcePlaybacks(f.getInt(null)).size();
+        }
+        return count;
+    }
+
     /** A TV with HDMI inputs and a long Wi-Fi name keeps the navigation's names whole (seen on a Polytron TV). */
     @Test public void theNavigationKeepsItsRoomOnEveryTv() throws Exception {
         android.widget.TextView wifi = home.findViewById(R.id.btnWifi);
