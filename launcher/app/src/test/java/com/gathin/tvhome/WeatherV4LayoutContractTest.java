@@ -25,20 +25,34 @@ public class WeatherV4LayoutContractTest {
     }
 
     @Test
-    public void weatherDashboardContainsTheApprovedV4MetricSurfaces() {
+    public void weatherIsOnePanelWithEveryApprovedSurfaceAndNoScrolling() {
         Activity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
         View root = LayoutInflater.from(activity).inflate(R.layout.activity_weather, null, false);
 
-        assertNotNull(root.findViewById(R.id.dewPointValText));
-        assertNotNull(root.findViewById(R.id.pm25ValueText));
-        assertNotNull(root.findViewById(R.id.pm10ValueText));
-        assertNotNull(root.findViewById(R.id.coValueText));
-        assertNotNull(root.findViewById(R.id.no2ValueText));
-        assertNotNull(root.findViewById(R.id.so2ValueText));
-        assertNotNull(root.findViewById(R.id.pollutantMissingNote));
-        assertNotNull(root.findViewById(R.id.moonPhaseName));
-        assertNotNull(root.findViewById(R.id.moonriseMoonsetText));
-        assertNotNull(root.findViewById(R.id.uvAdviceText));
-        assertNotNull(root.findViewById(R.id.weatherFooter));
+        for (int id : new int[]{R.id.weatherBgView, R.id.weatherLocation, R.id.weatherUpdated, R.id.weatherRefresh,
+                R.id.weatherMainIcon, R.id.weatherMainTemp, R.id.weatherMainCondition, R.id.weatherFeelsLike,
+                R.id.weatherHigh, R.id.weatherLow, R.id.weatherAqiValue, R.id.weatherAqiLabel,
+                R.id.weatherAqiDescription, R.id.weatherHumidity, R.id.weatherWind, R.id.weatherPressure,
+                R.id.hourlyContainer, R.id.dailyContainer}) {
+            assertNotNull(root.findViewById(id));
+        }
+        assertNoScroller(root);
+
+        // All of it fits the TV's 540dp height.
+        View panel = root.findViewById(R.id.weatherPanel);
+        float density = activity.getResources().getDisplayMetrics().density;
+        panel.measure(View.MeasureSpec.makeMeasureSpec(Math.round(640 * density), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        org.junit.Assert.assertTrue("panel is " + panel.getMeasuredHeight() / density + "dp tall",
+                panel.getMeasuredHeight() <= 520 * density);
+    }
+
+    private static void assertNoScroller(View view) {
+        org.junit.Assert.assertFalse(view instanceof android.widget.ScrollView
+                || view instanceof android.widget.HorizontalScrollView);
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) assertNoScroller(group.getChildAt(i));
+        }
     }
 }

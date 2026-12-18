@@ -250,9 +250,18 @@ final class StandbyWidgetLayoutController {
     private static void buildBentang(Context c, LinearLayout root, Parts p) {
         float d = p.density;
         root.setPadding(dp(d, 8), dp(d, 8), dp(d, 8), dp(d, 8));
-        root.setBackground(null);
         root.setElevation(0f);
         size(root, Math.min(dp(d, 620), screenWidth(c) - dp(d, 40)), -2);
+        // No glass panel, but a soft shade with no edges sits behind the words, so they stay sharp and readable
+        // over a bright picture (a white wall, a sky) as well as a dark one.
+        android.graphics.drawable.GradientDrawable shade = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x80000000, 0x52000000, 0x00000000});
+        shade.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+        shade.setGradientCenter(0.5f, 0.42f);
+        root.setBackground(shade);
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                shade.setGradientRadius(Math.max(r - l, b - t) * 0.62f));
 
         LinearLayout header = new LinearLayout(c);
         header.setGravity(Gravity.CENTER);
@@ -271,8 +280,9 @@ final class StandbyWidgetLayoutController {
         dates.addView(p.weather, topGap(d, 4));
         header.addView(dates, wrap());
         // No glass behind the time here: a deeper shadow keeps it clear over a light sky too.
+        // A close, dark shadow: it outlines each letter instead of blurring it.
         for (TextView open : new TextView[]{p.clock, p.day, p.date, p.hijri, p.weather}) {
-            open.setShadowLayer(6f * d, 0f, 1.5f * d, 0x8C000000);
+            open.setShadowLayer(2.5f * d, 0f, 1f * d, 0xD9000000);
         }
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
         root.addView(diamond(c, d), diamondLp(d, 300, 8, 12));
@@ -290,7 +300,7 @@ final class StandbyWidgetLayoutController {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMarginStart(dp(d, 10));
         line.addView(p.countdown, lp);
-        p.countdown.setShadowLayer(6f * d, 0f, 1.5f * d, 0x8C000000);
+        p.countdown.setShadowLayer(2.5f * d, 0f, 1f * d, 0xD9000000);
         root.addView(line, topGap(d, 12));
     }
 

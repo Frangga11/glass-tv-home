@@ -4426,7 +4426,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 || keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
                 || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                pressedHere.add(keyCode);
+                // Only a fresh press: the repeats of a key held down in a window that has just gone (the azan
+                // card) are not a press made here.
+                if (event.getRepeatCount() == 0) pressedHere.add(keyCode);
+                else if (!pressedHere.contains(keyCode)) return true;
             } else if (event.getAction() == KeyEvent.ACTION_UP && !pressedHere.remove(keyCode)) {
                 return true;
             }

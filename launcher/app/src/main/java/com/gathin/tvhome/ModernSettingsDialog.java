@@ -334,10 +334,34 @@ public final class ModernSettingsDialog {
             categoriesTop.post(() -> {
                 searchBox.setLayoutParams(searchLp);
                 categoriesTop.setLayoutParams(gap);
+                categoriesPlaced[0] = true;  // laid out again before the next frame is drawn
             });
+        });
+        // No frame is drawn until search and the categories are in their places, so they appear there instead of
+        // sliding down into them as the popup opens (a few frames at most).
+        int[] heldFrames = {0};
+        rightContent.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                if (categoriesPlaced[0] || ++heldFrames[0] > 6
+                        || NavigationState.normalizeSettingsTab(activeTab[0]) != TAB_PROFILE) {
+                    if (rightContent.getViewTreeObserver().isAlive()) {
+                        rightContent.getViewTreeObserver().removeOnPreDrawListener(this);
+                    }
+                    return true;
+                }
+                return false;
+            }
         });
         int[] lastRenderedPage = new int[]{PROFILE_MAIN};
         int[] lastRenderedTab = new int[]{activeTab[0]};
+
+        // The page of the category the cursor rests on; posted, and replaced while the cursor keeps moving.
+        Runnable[] pendingPage = new Runnable[1];
+        boolean[] pageWaiting = {false};
+        pendingPage[0] = () -> {
+            pageWaiting[0] = false;
+            if (renderRightPane[0] != null) renderRightPane[0].run();
+        };
 
         Runnable updateSidebarSelection = () -> {
             navigationPrefs.edit().putInt(NavigationState.SETTINGS_TAB, NavigationState.normalizeSettingsTab(activeTab[0])).apply();
@@ -384,11 +408,18 @@ public final class ModernSettingsDialog {
             row.setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus) {
                     activeSidebarView[0] = row;
+                    boolean changed = activeTab[0] != item.tabId || profilePage[0] != PROFILE_MAIN;
                     if (activeTab[0] != item.tabId) SoundEffects.playTab();
                     activeTab[0] = item.tabId;
                     profilePage[0] = PROFILE_MAIN;
                     updateSidebarSelection.run();
-                    if (renderRightPane[0] != null) renderRightPane[0].run();
+                    // The cursor moves at once; the page beside it is built once the cursor rests, so a run of
+                    // Up/Down through the categories is never held back by pages that would be thrown away.
+                    rightContent.removeCallbacks(pendingPage[0]);
+                    if (changed && renderRightPane[0] != null) {
+                        pageWaiting[0] = true;
+                        rightContent.postDelayed(pendingPage[0], 90);
+                    }
                 }
             });
 
@@ -398,6 +429,10 @@ public final class ModernSettingsDialog {
                         searchBox.requestFocus();
                         return true;
                     } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (pageWaiting[0]) {
+                            rightContent.removeCallbacks(pendingPage[0]);
+                            pendingPage[0].run();
+                        }
                         enterPage(rightContent);
                         return true;
                     }
@@ -406,6 +441,8 @@ public final class ModernSettingsDialog {
             });
 
             row.setOnClickListener(v -> {
+                rightContent.removeCallbacks(pendingPage[0]);
+                pageWaiting[0] = false;
                 SoundEffects.playSelect();
                 activeSidebarView[0] = row;
                 activeTab[0] = item.tabId;
@@ -820,7 +857,8 @@ public final class ModernSettingsDialog {
                         () -> activity.getString(R.string.app_count_value, DockPreferences.load(activity).capacity),
                         activity::showDockCapacityDialog));
 
-                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_home_info));
+                // What shows on the home screen, by where it sits: the capsules along the top, then prayer.
+                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_top_capsules));
                 rightContent.addView(buildSwitchRow(activity, density, outfit, "home.location-pill",
                         activity.getString(R.string.location_pill_title),
                         activity.getString(R.string.location_pill_summary),
@@ -829,6 +867,7 @@ public final class ModernSettingsDialog {
                         activity.getString(R.string.weather_widget_title),
                         activity.getString(R.string.weather_widget_summary),
                         activity.isWeatherWidgetEnabled(), activity::setWeatherWidgetEnabled));
+                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_home_prayer));
                 rightContent.addView(buildSwitchRow(activity, density, outfit, "prayer.panel",
                         activity.getString(R.string.prayer_panel_title), activity.getString(R.string.prayer_panel_summary),
                         activity.isIslamicShelfEnabled(), activity::setIslamicShelfEnabled));
@@ -1267,21 +1306,31 @@ public final class ModernSettingsDialog {
         TextView popupTitle = new TextView(activity);
         popupTitle.setText(activity.getString(R.string.settings_popup_title).toUpperCase(java.util.Locale.getDefault()));
         popupTitle.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP);
-        popupTitle.setLetterSpacing(0.18f);
+        popupTitle.setLetterSpacing(0.24f);
         popupTitle.setSingleLine(true);
         popupTitle.setIncludeFontPadding(false);
         popupTitle.setTextColor(TvUiTokens.TEXT_SECONDARY);
         popupTitle.setTypeface(outfit, Typeface.BOLD);
-        popupTitle.setPadding(0, (int) (5 * density), 0, 0);
-        brandWords.addView(popupTitle);
+        // A short accent stroke leads into it, tying the two lines into one mark.
+        LinearLayout eyebrow = new LinearLayout(activity);
+        eyebrow.setGravity(Gravity.CENTER_VERTICAL);
+        eyebrow.setPadding(0, (int) (6 * density), 0, 0);
+        View stroke = new View(activity);
+        GradientDrawable strokeShape = new GradientDrawable();
+        strokeShape.setCornerRadius(density);
+        strokeShape.setColor(TvUiTokens.ACCENT_BLUE);
+        stroke.setBackground(strokeShape);
+        stroke.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams strokeLp = new LinearLayout.LayoutParams((int) (14 * density), Math.max(2, (int) (2 * density)));
+        strokeLp.setMarginEnd((int) (7 * density));
+        eyebrow.addView(stroke, strokeLp);
+        eyebrow.addView(popupTitle);
+        brandWords.addView(eyebrow);
         brandBlock.addView(brandWords);
         // The brand is as wide as the categories, so search begins on the page's left edge.
         header.addView(brandBlock, new LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.MATCH_PARENT));
-        // Search is no longer here: it heads the categories, under the brand. The middle of the header holds a
-        // quiet line of what the popup covers on the home screen: the next prayer and where the TV is.
+        // Search heads the categories, under the brand; the middle of the header is left open.
         android.widget.FrameLayout middle = new android.widget.FrameLayout(activity);
-        middle.addView(headerStatus(activity, density, outfit), new android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         header.addView(middle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
         // The connection MainActivity already watches. OK opens the same Wi-Fi panel as on the home screen.
@@ -1293,32 +1342,50 @@ public final class ModernSettingsDialog {
         wifiBox.setOnClickListener(v -> activity.showWifiPopup(() -> wifiBox.post(wifiBox::requestFocus)));
         // Wi-Fi is not in this header: it is one press away on the home screen, and the header stays calm.
 
-        // The time, and under it the day: the popup covers the home screen's clock.
+        // The time large, a hairline, then the day over the date: the popup covers the home screen's clock.
         LinearLayout when = new LinearLayout(activity);
-        when.setOrientation(LinearLayout.VERTICAL);
-        when.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        when.setTag("settings.header-clock");
+        when.setGravity(Gravity.CENTER_VERTICAL);
         TextClock clock = new TextClock(activity);
         clock.setFormat12Hour("h:mm");
         clock.setFormat24Hour("HH:mm");
-        clock.setTextSize(TvUiTokens.SETTINGS_WORDMARK_SP);
+        clock.setTextSize(TvUiTokens.SETTINGS_WORDMARK_SP + 7);
         clock.setTextColor(TvUiTokens.TEXT_PRIMARY);
         clock.setTypeface(outfit, Typeface.BOLD);
+        clock.setLetterSpacing(0.02f);
         clock.setIncludeFontPadding(false);
         when.addView(clock);
+        View hairline = new View(activity);
+        hairline.setBackgroundColor(0x40FFFFFF);
+        hairline.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams hairLp = new LinearLayout.LayoutParams(Math.max(1, (int) density), (int) (26 * density));
+        hairLp.setMarginStart((int) (12 * density));
+        hairLp.setMarginEnd((int) (12 * density));
+        when.addView(hairline, hairLp);
+        LinearLayout date = new LinearLayout(activity);
+        date.setOrientation(LinearLayout.VERTICAL);
+        TextClock weekday = new TextClock(activity);
+        weekday.setFormat12Hour("EEEE");
+        weekday.setFormat24Hour("EEEE");
+        weekday.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP + 1.5f);
+        weekday.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        weekday.setTypeface(outfit, Typeface.BOLD);
+        weekday.setIncludeFontPadding(false);
+        date.addView(weekday);
         TextClock day = new TextClock(activity);
-        String dayFormat = "EEE, d MMM";
-        day.setFormat12Hour(dayFormat);
-        day.setFormat24Hour(dayFormat);
+        day.setFormat12Hour("d MMMM yyyy");
+        day.setFormat24Hour("d MMMM yyyy");
         day.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP);
         day.setTextColor(TvUiTokens.TEXT_SECONDARY);
         day.setTypeface(outfit, Typeface.NORMAL);
         day.setIncludeFontPadding(false);
         day.setPadding(0, (int) (4 * density), 0, 0);
-        when.addView(day);
+        date.addView(day);
+        when.addView(date);
         LinearLayout.LayoutParams clockLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clockLp.setMarginStart((int) (16 * density));
-        clockLp.setMarginEnd((int) (4 * density));
+        clockLp.setMarginEnd((int) (6 * density));
         header.addView(when, clockLp);
 
         // The footer says what the remote does from here.
@@ -1492,47 +1559,6 @@ public final class ModernSettingsDialog {
         return mark;
     }
 
-    /** "Subuh 04:31 · Pagar Alam", in the header's middle: read only, never a stop for the remote. */
-    private static View headerStatus(Context ctx, float density, Typeface font) {
-        LinearLayout line = new LinearLayout(ctx);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setTag("settings.header-status");
-        line.setFocusable(false);
-        line.setPadding((int) (14 * density), (int) (6 * density), (int) (16 * density), (int) (6 * density));
-        GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadius(16 * density);
-        shape.setColor(0x14FFFFFF);
-        shape.setStroke(Math.max(1, (int) density), 0x26FFFFFF);
-        line.setBackground(shape);
-        ImageView icon = glyph(ctx, R.drawable.ic_mosque);
-        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams((int) (16 * density), (int) (16 * density));
-        iconLp.setMarginEnd((int) (8 * density));
-        line.addView(icon, iconLp);
-        String words = "";
-        try {
-            for (PrayerTimes.ScheduleItem item : PrayerTimes.getFullSchedule(ctx)) {
-                if (!item.isNext) continue;
-                String time = item.timeFormatted;
-                try {
-                    java.util.Date at = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).parse(time);
-                    if (at != null) time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(at);
-                } catch (java.text.ParseException ignored) { }
-                words = item.name + "  " + time;
-                break;
-            }
-            Location.Zone place = Location.chosen(ctx);
-            if (place != null && place.town != null && !place.town.isEmpty()) words += "  ·  " + place.town;
-        } catch (RuntimeException ignored) { }
-        TextView text = new TextView(ctx);
-        text.setText(words);
-        text.setTextSize(TvUiTokens.SETTINGS_HINT_SP + 1);
-        text.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        text.setTypeface(font, Typeface.NORMAL);
-        text.setSingleLine(true);
-        line.addView(text);
-        if (words.isEmpty()) line.setVisibility(View.GONE);
-        return line;
-    }
 
     private static LinearLayout headerCapsule(Context ctx, float density, String tag, String description, int icon) {
         LinearLayout capsule = new LinearLayout(ctx);

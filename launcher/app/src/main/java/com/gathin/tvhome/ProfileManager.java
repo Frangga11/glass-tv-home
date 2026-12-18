@@ -209,7 +209,8 @@ public final class ProfileManager {
                             Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
                             ring.setStyle(Paint.Style.STROKE);
                             ring.setStrokeWidth(inset);
-                            ring.setColor(isChild ? 0xFFF59E0B : 0xF2FFFFFF);  // a quiet white rim; amber for a child
+                            // The rim takes the photo's own strongest colour; amber still marks a child.
+                            ring.setColor(isChild ? 0xFFF59E0B : rimColour(output));
                             canvas.drawCircle(radius, radius, radius - inset / 2f, ring);
                             return new BitmapDrawable(context.getResources(), output);
                         }
@@ -218,6 +219,42 @@ public final class ProfileManager {
             }
         } catch (Exception ignored) {}
         return getCircularAvatarDrawable(context, profile.avatarIndex, sizePx, isChild);
+    }
+
+    /**
+     * The photo's dominant colour, brightened to read as a rim on a dark panel: the colour family that covers most
+     * of the picture, weighted by how vivid each pixel is. A picture with no colour to speak of gets white.
+     */
+    static int rimColour(Bitmap photo) {
+        if (photo == null) return 0xF2FFFFFF;
+        Bitmap small = Bitmap.createScaledBitmap(photo, 24, 24, true);
+        float[] weight = new float[12];
+        float[][] sum = new float[12][3];
+        float[] hsv = new float[3];
+        for (int y = 0; y < small.getHeight(); y++) {
+            for (int x = 0; x < small.getWidth(); x++) {
+                int c = small.getPixel(x, y);
+                if (android.graphics.Color.alpha(c) < 200) continue;
+                android.graphics.Color.colorToHSV(c, hsv);
+                float w = hsv[1] * hsv[2];
+                if (w < 0.12f) continue;
+                int bucket = Math.min(11, (int) (hsv[0] / 30f));
+                weight[bucket] += w;
+                sum[bucket][0] += android.graphics.Color.red(c) * w;
+                sum[bucket][1] += android.graphics.Color.green(c) * w;
+                sum[bucket][2] += android.graphics.Color.blue(c) * w;
+            }
+        }
+        if (small != photo) small.recycle();
+        int best = 0;
+        for (int i = 1; i < 12; i++) if (weight[i] > weight[best]) best = i;
+        if (weight[best] < 8f) return 0xF2FFFFFF;
+        int colour = android.graphics.Color.rgb(Math.round(sum[best][0] / weight[best]),
+                Math.round(sum[best][1] / weight[best]), Math.round(sum[best][2] / weight[best]));
+        android.graphics.Color.colorToHSV(colour, hsv);
+        hsv[1] = Math.min(hsv[1], 0.75f);
+        hsv[2] = Math.max(hsv[2], 0.92f);
+        return android.graphics.Color.HSVToColor(0xF2, hsv);
     }
 
     /** Atomically switches the profile reference, then deletes the superseded private photo. */

@@ -44,7 +44,8 @@ final class HomeQuickPopups {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout side = HomePopupStyle.panel(activity, "wallpaper.collections");
         side.setMinimumWidth(px(density, 215));
-        side.setVisibility(View.GONE);
+        side.setVisibility(View.INVISIBLE);  // its room is kept, so the window never changes size
+        side.setAlpha(0f);
         HomePopupStyle.title(activity, side, R.drawable.ic_wallpaper,
                 activity.getString(R.string.wallpaper_collection_short));
         LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -100,27 +101,30 @@ final class HomeQuickPopups {
         controls.add(own);
         mark.run();
 
-        // The collections open beside the popup and the popup moves left by their width, so the whole stays under
-        // the header where Quick Settings was; closing them moves it back.
-        Runnable shift = () -> {
-            AlertDialog d = dialog[0];
-            if (d == null || d.getWindow() == null) return;
-            int by = side.getVisibility() == View.VISIBLE ? side.getWidth() + px(density, HomePopupStyle.GAP_DP) : 0;
-            d.getWindow().getDecorView().setTag(R.id.popup_left_shift, by);
-            UserSwitchDialog.anchorUnder(activity, d, both, R.id.btnSettings);
-        };
+        // The window is as wide as both panels from the start, with its right edge level with the right edge of
+        // the verse panel (Ayat Pilihan). Closed, the collections are hidden and the main panel is pushed right,
+        // under Settings as Quick Settings is; opening them slides the pair left once, smoothly, into place.
+        int[] slide = {0};
         Runnable openList = () -> {
-            if (side.getVisibility() != View.VISIBLE) side.setVisibility(View.VISIBLE);
             View current = own;
             for (LinearLayout choice : choices) if (choice.isSelected()) current = choice;
             View target = current;
-            side.post(target::requestFocus);
-            side.post(shift);
+            side.setVisibility(View.VISIBLE);
+            side.animate().cancel();
+            side.animate().alpha(1f).setDuration(200).start();
+            both.animate().cancel();
+            both.animate().translationX(0f).setDuration(240)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
+                    .withEndAction(target::requestFocus).start();
         };
         Runnable closeList = () -> {
-            side.setVisibility(View.GONE);
-            collection.requestFocus();
-            both.post(shift);
+            side.animate().cancel();
+            side.animate().alpha(0f).setDuration(160)
+                    .withEndAction(() -> side.setVisibility(View.INVISIBLE)).start();
+            both.animate().cancel();
+            both.animate().translationX(slide[0]).setDuration(240)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
+                    .withEndAction(collection::requestFocus).start();
         };
         collection.setOnClickListener(v -> {
             SoundEffects.playSelect();
@@ -213,8 +217,10 @@ final class HomeQuickPopups {
         controls.add(order);
         for (View tab : new View[]{title, next, order}) tab.setNextFocusRightId(tab.getId());
 
-        dialog[0] = HomePopupStyle.show(activity, both, controls.toArray(new View[0]), collection, null,
-                R.id.btnSettings);
+        slide[0] = wallpaperSlide(activity, both, root, side, density);
+        both.setTranslationX(slide[0]);
+        dialog[0] = HomePopupStyle.prepared(activity, both, controls.toArray(new View[0]), collection, null,
+                R.id.btnSettings, slide[0]);
         // Back closes the list first, then the popup.
         dialog[0].setOnKeyListener((d, keyCode, event) -> {
             if (keyCode != KeyEvent.KEYCODE_BACK) return false;
@@ -225,6 +231,26 @@ final class HomeQuickPopups {
             return true;
         });
         return dialog[0];
+    }
+
+    /**
+     * How far right the pair is pushed while the collections are closed: from where the pair ends (its right edge
+     * level with the verse panel's) to where Quick Settings starts under Settings.
+     */
+    private static int wallpaperSlide(MainActivity activity, View both, View main, View side, float density) {
+        int screen = activity.getResources().getDisplayMetrics().widthPixels;
+        both.measure(View.MeasureSpec.makeMeasureSpec(screen, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int total = both.getMeasuredWidth();
+        int sideRoom = total - main.getMeasuredWidth();
+        View settings = activity.findViewById(R.id.btnSettings);
+        View verse = activity.findViewById(R.id.islamicShelf);
+        if (settings == null || verse == null || !verse.isShown() || verse.getWidth() == 0) return 0;
+        int[] at = new int[2];
+        verse.getLocationOnScreen(at);
+        int pairLeft = at[0] + verse.getWidth() - total;
+        int under = QuickSettingsDialog.panelLeftOnScreen(settings, density);
+        return Math.max(0, Math.min(sideRoom, under - pairLeft));
     }
 
     private static String collectionName(MainActivity activity) {

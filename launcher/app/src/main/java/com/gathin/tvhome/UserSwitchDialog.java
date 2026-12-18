@@ -166,7 +166,7 @@ public final class UserSwitchDialog {
         // Under Settings, a popup starts at Quick Settings' left edge, as if it took its place; elsewhere it is
         // centred under its capsule.
         int wanted = anchorId == R.id.btnSettings
-                ? QuickSettingsDialog.panelLeftOnScreen(anchor, density) - leftShift(dialog)
+                ? QuickSettingsDialog.panelLeftOnScreen(anchor, density) - leftShift(dialog, content)
                 : centre - width / 2;
         int left = Math.max(edge, Math.min(screenWidth - edge - width, wanted));
         WindowManager.LayoutParams params = window.getAttributes();
@@ -177,8 +177,8 @@ public final class UserSwitchDialog {
     }
 
     /** How far a popup reaches left of its usual edge (the wallpaper popup's open collections panel). */
-    static int leftShift(android.app.Dialog dialog) {
-        Object shift = dialog.getWindow() == null ? null : dialog.getWindow().getDecorView().getTag(R.id.popup_left_shift);
+    static int leftShift(android.app.Dialog dialog, View content) {
+        Object shift = content == null ? null : content.getTag(R.id.popup_left_shift);
         return shift instanceof Integer ? (Integer) shift : 0;
     }
 

@@ -643,7 +643,9 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="settings_tab_general">Umum</string>
     <string name="settings_section_dock">Dock</string>
     <string name="settings_section_home_info">Informasi di layar utama</string>
-    <string name="settings_section_sound">Suara</string>
+    <string name="settings_section_top_capsules">Kapsul atas</string>
+    <string name="settings_section_home_prayer">Salat</string>
+    <string name="settings_section_sound">Suara launcher</string>
     <string name="settings_section_wallpaper">Wallpaper</string>
     <string name="settings_section_effects">Efek visual</string>
     <string name="settings_section_prayer_times">Waktu salat</string>
@@ -1058,4 +1060,20 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="azan_audio_failed">Suara %1$s belum bisa diunduh. Sampai berhasil, azan memakai bunyi lonceng; dicoba lagi otomatis.</string>
     <string name="settings_section_location">Lokasi TV</string>
     <string name="avatar_photo_choice">Foto unggahan</string>
+    <string name="weather_updated_at">Diperbarui %s</string>
+    <string name="weather_refresh_action">Perbarui cuaca</string>
+    <string name="weather_refreshing">Memperbarui…</string>
+    <string name="weather_feels_like_short">Terasa seperti</string>
+    <string name="weather_humidity_short">Kelembapan</string>
+    <string name="weather_wind_short">Angin</string>
+    <string name="weather_pressure_short">Tekanan</string>
+    <string name="weather_wind_value">%d km/j</string>
+    <string name="weather_hourly_next3">Prakiraan Per Jam (3 Jam ke Depan)</string>
+    <string name="weather_daily7">Prakiraan 7 Hari</string>
+    <string name="weather_aqi_desc_good">Kualitas udara baik, aman untuk aktivitas luar ruangan.</string>
+    <string name="weather_aqi_desc_moderate">Kualitas udara cukup baik, aman untuk aktivitas luar ruangan.</string>
+    <string name="weather_aqi_desc_sensitive">Kelompok sensitif sebaiknya mengurangi aktivitas luar ruangan.</string>
+    <string name="weather_aqi_desc_unhealthy">Tidak sehat: kurangi aktivitas luar ruangan yang berat.</string>
+    <string name="weather_aqi_desc_very_unhealthy">Sangat tidak sehat: sebaiknya tetap di dalam ruangan.</string>
+    <string name="weather_aqi_desc_hazardous">Berbahaya: hindari aktivitas luar ruangan.</string>
 </resources>

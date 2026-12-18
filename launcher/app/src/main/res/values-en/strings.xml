@@ -643,7 +643,9 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="settings_tab_general">General</string>
     <string name="settings_section_dock">Dock</string>
     <string name="settings_section_home_info">Information on the home screen</string>
-    <string name="settings_section_sound">Sound</string>
+    <string name="settings_section_top_capsules">Top capsules</string>
+    <string name="settings_section_home_prayer">Prayer</string>
+    <string name="settings_section_sound">Launcher sounds</string>
     <string name="settings_section_wallpaper">Wallpaper</string>
     <string name="settings_section_effects">Visual effects</string>
     <string name="settings_section_prayer_times">Prayer times</string>
@@ -1060,4 +1062,20 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="azan_audio_failed">%1$s could not be downloaded yet. Until it is, the azan rings the chime; it will try again by itself.</string>
     <string name="settings_section_location">TV location</string>
     <string name="avatar_photo_choice">Uploaded photo</string>
+    <string name="weather_updated_at">Updated %s</string>
+    <string name="weather_refresh_action">Refresh weather</string>
+    <string name="weather_refreshing">Refreshing…</string>
+    <string name="weather_feels_like_short">Feels like</string>
+    <string name="weather_humidity_short">Humidity</string>
+    <string name="weather_wind_short">Wind</string>
+    <string name="weather_pressure_short">Pressure</string>
+    <string name="weather_wind_value">%d km/h</string>
+    <string name="weather_hourly_next3">Hourly Forecast (Next 3 Hours)</string>
+    <string name="weather_daily7">7-Day Forecast</string>
+    <string name="weather_aqi_desc_good">Air quality is good and safe for outdoor activities.</string>
+    <string name="weather_aqi_desc_moderate">Air quality is acceptable and fine for outdoor activities.</string>
+    <string name="weather_aqi_desc_sensitive">Sensitive groups should cut back on time outdoors.</string>
+    <string name="weather_aqi_desc_unhealthy">Unhealthy: limit hard activity outdoors.</string>
+    <string name="weather_aqi_desc_very_unhealthy">Very unhealthy: better to stay indoors.</string>
+    <string name="weather_aqi_desc_hazardous">Hazardous: avoid going outdoors.</string>
 </resources>

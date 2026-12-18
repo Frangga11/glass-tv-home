@@ -487,6 +487,31 @@ public class SettingsPopupTest {
         onScreen("screen-settings", ShadowAlertDialog.getLatestAlertDialog());
     }
 
+    // TEMPPIC begin
+    @Test public void tempPictures() throws Exception {
+        android.app.Activity weather = Robolectric.buildActivity(WeatherActivity.class).setup().get();
+        View wd = weather.getWindow().getDecorView();
+        wd.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
+        wd.layout(0, 0, 1920, 1080);
+        Bitmap shot = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        wd.draw(new Canvas(shot));
+        File pictures = new File("build/test-results/testReleaseUnitTest/popup");
+        pictures.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(new File(pictures, "screen-weather.png"))) {
+            shot.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+        AlertDialog wall = HomeQuickPopups.wallpaper(home);
+        settle();
+        onScreen("screen-wall-a", wall);
+        wall.getWindow().getDecorView().findViewWithTag("wallpaper.collection").performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
+        onScreen("screen-wall-b", wall);
+        wall.dismiss();
+        settle();
+    }
+    // TEMPPIC end
+
     /** The standby widget editor over the standby screen, as the TV shows it. */
     @Test public void theWidgetEditorShowsItsKeysAndButtons() throws Exception {
         home.showStandbyWidgetEditor();

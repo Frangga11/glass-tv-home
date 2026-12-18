@@ -246,7 +246,10 @@ public class AzanActivity extends Activity {
             return true;
         } else if (event.getRepeatCount() == 0) {
             pressedHere = true;
-            getWindow().getDecorView().setVisibility(View.INVISIBLE);
+            // Hidden, but the window keeps the remote: hiding the window itself handed the rest of the press
+            // (its repeats and release) to Home, which took it as Back and emptied the screen.
+            View content = findViewById(android.R.id.content);
+            if (content != null) content.setAlpha(0f);
             if (player != null) player.setVolume(0f, 0f);
             handler.postDelayed(this::finish, 1_000); // In case the release never comes.
         }

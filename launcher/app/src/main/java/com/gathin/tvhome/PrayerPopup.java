@@ -212,13 +212,15 @@ final class PrayerPopup {
         // Each prayer's capsule is also its own azan switch: OK turns that prayer's call on or off.
         // Sunrise (Terbit) has no call to prayer, so it stays a time to read.
         ArrayList<View> prayerSwitches = new ArrayList<>();
-        for (int pair = 0; pair < schedule.size(); pair += 2) {
+        // Two columns read top to bottom: Subuh, Terbit, Dzuhur on the left; Ashar, Maghrib, Isya on the right.
+        int rowsOfTimes = (schedule.size() + 1) / 2;
+        for (int pair = 0; pair < rowsOfTimes; pair++) {
             LinearLayout gridRow = new LinearLayout(home);
             gridRow.setOrientation(LinearLayout.HORIZONTAL);
             gridRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
-            for (int column = 0; column < 2 && pair + column < schedule.size(); column++) {
-                final PrayerTimes.ScheduleItem item = schedule.get(pair + column);
-                final int prayerIndex = pair + column;
+            for (int column = 0; column < 2 && pair + column * rowsOfTimes < schedule.size(); column++) {
+                final int prayerIndex = pair + column * rowsOfTimes;
+                final PrayerTimes.ScheduleItem item = schedule.get(prayerIndex);
                 LinearLayout card = new LinearLayout(home);
                 card.setOrientation(LinearLayout.HORIZONTAL);
                 card.setGravity(Gravity.CENTER_VERTICAL);
@@ -516,8 +518,12 @@ final class PrayerPopup {
 
     /** The call to prayer for Maghrib, as it would come: the card and the chosen sound. */
     private void startAzanTest() {
-        prayerPopupRestoreFocusPending = prayerPopupReturnAnchor != null;
+        // When the card closes, the cursor comes back to the prayer timetable on Home.
+        View timetable = home.findViewById(R.id.prayerHeader);
+        View back = timetable != null && timetable.isFocusable() ? timetable : prayerPopupReturnAnchor;
         home.closeMenu(false);
+        prayerPopupReturnAnchor = back;
+        prayerPopupRestoreFocusPending = back != null;
         Intent azanIntent = new Intent(home, AzanActivity.class);
         azanIntent.putExtra("prayer", 4);
         azanIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

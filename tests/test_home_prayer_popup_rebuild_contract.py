@@ -48,7 +48,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("Location.chosen(home).altitudeMeters", self.popup)
         self.assertNotIn("±800", self.popup)
         self.assertIn("item.isNext", self.popup)
-        self.assertIn("for (int pair = 0; pair < schedule.size(); pair += 2)", self.popup)
+        self.assertIn("for (int pair = 0; pair < rowsOfTimes; pair++)", self.popup)
         self.assertIn("card.setFocusable(false);", self.popup)
         self.assertNotIn("scheduleFocus", self.popup)
         self.assertNotIn("focusOrder.add(header)", self.popup)

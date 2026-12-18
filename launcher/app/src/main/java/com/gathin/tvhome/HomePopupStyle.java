@@ -138,6 +138,16 @@ final class HomePopupStyle {
         return show(activity, panel, controls, first, onDismiss, R.id.btnCandyBox, above);
     }
 
+    /**
+     * As {@link #show} under Settings, for a popup whose content is pushed right by {@code pushedRight} inside a
+     * window that starts that much further left (the wallpaper popup, which slides left as it opens).
+     */
+    static AlertDialog prepared(MainActivity activity, LinearLayout panel, View[] controls, View first,
+                                Runnable onDismiss, int anchorId, int pushedRight) {
+        panel.setTag(R.id.popup_left_shift, pushedRight);
+        return show(activity, panel, controls, first, onDismiss, anchorId, null);
+    }
+
     private static AlertDialog show(MainActivity activity, LinearLayout panel, View[] controls, View first,
                                     Runnable onDismiss, int anchorId, android.app.Dialog above) {
         float density = activity.getResources().getDisplayMetrics().density;

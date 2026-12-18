@@ -253,22 +253,31 @@ final class StandbyWidgetEditor {
         // they come up just above the widget (or under it, near the top), clear of it, to Save, Cancel or Reset.
         placeBar[0] = () -> {
             if (actions.getHeight() == 0 || overlay.getHeight() == 0) return;
+            // The bar rests at the bottom in the middle, whatever is being chosen. Only when the widget would
+            // touch it does it step aside, to the free side of the widget: above it, or else below it.
             float gap = 14f * density;
+            float widgetLeft = widget.getLeft() + widget.getTranslationX();
+            float widgetRight = widgetLeft + widget.getWidth();
             float widgetTop = widget.getTop() + widget.getTranslationY();
             float widgetBottom = widgetTop + widget.getHeight();
             float restingTop = overlay.getHeight() - actionsLp.bottomMargin - actions.getHeight();
             float topLimit = top.getBottom() + gap;
+            boolean touches = widgetLeft < actions.getRight() + gap && widgetRight > actions.getLeft() - gap
+                    && widgetBottom > restingTop - gap && widgetTop < restingTop + actions.getHeight() + gap;
             float target = restingTop;
-            if (mode[0] == 1) {
+            if (touches) {
                 float above = widgetTop - gap - actions.getHeight();
                 float below = widgetBottom + gap;
                 if (above >= topLimit) target = above;
                 else if (below + actions.getHeight() <= overlay.getHeight() - gap) target = below;
+                else target = topLimit;
             }
+            float by = target - restingTop;
+            if (Math.abs(actions.getTranslationY() - by) < 0.5f) return;
             actions.animate().cancel();
-            actions.animate().translationY(target - restingTop).setDuration(160).start();
-            boolean covers = mode[0] == 0 && restingTop < widgetBottom && restingTop + actions.getHeight() > widgetTop;
-            actions.setAlpha(covers ? 0.35f : 1f);
+            actions.animate().translationY(by).setDuration(200)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            actions.setAlpha(1f);
         };
         // The outline and the buttons follow every change of the widget's size (a new shape) or place.
         widget.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
