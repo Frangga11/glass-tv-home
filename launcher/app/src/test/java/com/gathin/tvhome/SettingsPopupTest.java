@@ -420,6 +420,37 @@ public class SettingsPopupTest {
         }
     }
 
+    /** Pictures of the four standby widget shapes, and of Android's own screensaver layout. */
+    @Test public void standbyWidgetShapes() throws Exception {
+        for (String shape : new String[]{StandbyWidgetLayoutController.COMPACT, StandbyWidgetLayoutController.LINEAR,
+                StandbyWidgetLayoutController.COLUMN, StandbyWidgetLayoutController.BENTANG}) {
+            home.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE).edit()
+                    .putString("widget_layout", shape).commit();
+            home.showNightstandScreensaver();
+            settle();
+            onScreen("screen-standby-" + shape);
+            java.lang.reflect.Method dismiss = MainActivity.class.getDeclaredMethod("dismissScreensaver");
+            dismiss.setAccessible(true);
+            dismiss.invoke(home);
+            settle();
+        }
+        // ClockDream, Android's screensaver, inflates the same layout in its own window.
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(home);
+        View dream = home.getLayoutInflater().inflate(R.layout.view_nightstand, frame, false);
+        frame.addView(dream);
+        StandbyDashboardBinder.updateMetrics(home, dream, false);
+        frame.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
+        frame.layout(0, 0, 1920, 1080);
+        Bitmap screen = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        frame.draw(new Canvas(screen));
+        File pictures = new File("build/test-results/testReleaseUnitTest/popup");
+        pictures.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(new File(pictures, "screen-standby-dream.png"))) {
+            screen.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
     @Test public void theHomeScreenAndItsSettingsTogether() throws Exception {
         onScreen("screen-home");
         open(NavigationState.TAB_HOME_SCREEN, 0);
