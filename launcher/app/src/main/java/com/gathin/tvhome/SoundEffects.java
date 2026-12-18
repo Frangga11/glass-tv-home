@@ -165,7 +165,6 @@ final class SoundEffects {
         long now = SystemClock.uptimeMillis();
         if (kind == NAV && (now - lastSound < 70 || now - lastAction < 120)) return;
         if (kind == lastKind && now - lastSound < 70) return;
-        if (!ready[kind]) return;
         lastSound = now;
         lastKind = kind;
         if (kind != NAV && kind != VOLUME) lastAction = now;

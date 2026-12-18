@@ -643,9 +643,9 @@ public class HomeModesIntegrationTest {
     }
 
     private static int navSounds() throws Exception {
-        Field pool = SoundEffects.class.getDeclaredField("soundPool");
+        Field pool = SoundEffects.class.getDeclaredField("pool");
         pool.setAccessible(true);
-        return Shadows.shadowOf((android.media.SoundPool) pool.get(null)).getResourcePlaybacks(R.raw.ps5_nav).size();
+        return Shadows.shadowOf((android.media.SoundPool) pool.get(null)).getResourcePlaybacks(R.raw.ps5_navigation).size();
     }
 
     private java.util.Map<String, Float> drawnPositions(RecyclerView list, DockAdapter adapter) {
