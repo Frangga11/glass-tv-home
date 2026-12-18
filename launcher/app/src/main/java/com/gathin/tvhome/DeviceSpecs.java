@@ -75,7 +75,8 @@ final class DeviceSpecs {
     static String bits() {
         String[] abis = Build.SUPPORTED_ABIS;
         String first = abis != null && abis.length > 0 ? abis[0] : "?";
-        boolean wide = Build.SUPPORTED_64_BIT_ABIS != null && Build.SUPPORTED_64_BIT_ABIS.length > 0;
+        // What apps run as here: many TV boxes have a 64-bit chip but a 32-bit Android.
+        boolean wide = first.contains("64");
         return (wide ? "64-bit" : "32-bit") + " · " + first;
     }
 
