@@ -46,6 +46,13 @@ final class StandbyWidgetLayoutController {
         }
 
         detachAll(content);
+        // The shared views may still sit in the previous shape's rows: free them before building again,
+        // or switching from one shape to another in the same session crashes Home.
+        detach(s.clock);
+        detach(s.date);
+        detach(s.hijri);
+        detach(s.prayer);
+        detach(s.schedule);
         content.setPadding(dp(density, 14), dp(density, 12), dp(density, 14), dp(density, 12));
         content.setBackground(UniversalGlassMaterial.homeCapsule(
                 context, density, COLUMN.equals(style) ? 24f : 34f, 0xEAF8FFFF, 0xEFFFFFFF));
