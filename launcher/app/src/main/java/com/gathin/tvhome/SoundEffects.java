@@ -71,6 +71,7 @@ final class SoundEffects {
     private static int lastKind = -1;
     private static long lastSound = -1000, lastAction = -1000;
     private static int pending = -1;
+    private static long pendingAt;
     /** Every sound asked for, heard or not: an arrow key that asked for none bumped. */
     private static long requests;
     private static long lastArrow = -1000;
@@ -180,7 +181,11 @@ final class SoundEffects {
         if (kind < 0 || kind >= sounds.length) return;
         requests++;
         if (Looper.myLooper() != Looper.getMainLooper()) return;
+        long now = SystemClock.uptimeMillis();
+        // A wait that never ended (its message was dropped with the window) must not silence every later sound.
+        if (pending >= 0 && (now < pendingAt || now - pendingAt > 500)) pending = -1;
         if (pending < 0) {
+            pendingAt = now;
             pending = kind;
             // Right after the message that asked: a key press and the focus moves it causes ask together.
             MAIN.post(() -> {
