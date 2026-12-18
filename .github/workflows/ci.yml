@@ -62,16 +62,6 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon testReleaseUnitTest assembleRelease
-      - name: TEMP owner-key signing check
-        working-directory: launcher
-        run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/t.keystore" -storetype PKCS12 -storepass temp1234 \
-            -alias dempo -dname "CN=Temp Owner" -keyalg RSA -keysize 2048 -validity 100
-          DEMPO_KEYSTORE="$RUNNER_TEMP/t.keystore" DEMPO_KEYSTORE_PASSWORD=temp1234 DEMPO_KEY_ALIAS=dempo \
-            DEMPO_KEY_PASSWORD=temp1234 ./gradlew --no-daemon assembleRelease -x lint
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -E "DN|SHA-256"
-          ./gradlew --no-daemon assembleRelease -x lint
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -E "DN|SHA-256"
       - name: Upload Android unit test reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
