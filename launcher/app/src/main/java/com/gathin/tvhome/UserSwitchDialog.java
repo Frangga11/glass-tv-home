@@ -112,6 +112,11 @@ public final class UserSwitchDialog {
         plus.setPadding(px(density, 10), px(density, 10), px(density, 10), px(density, 10));
         LinearLayout addCol = tile(activity, density, outfit, "profile.switch.add", plus,
                 activity.getString(R.string.add_user_label), false);
+        // "Tambah Profil" on two lines, as a name never needs.
+        TextView addLabel = (TextView) addCol.getChildAt(1);
+        addLabel.setSingleLine(false);
+        addLabel.setMaxLines(2);
+        addLabel.setEllipsize(null);
         addCol.setOnClickListener(v -> {
             SoundEffects.playSelect();
             showAddProfileDialog(activity, density, () -> {
