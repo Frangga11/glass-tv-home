@@ -39,15 +39,8 @@ public final class UserSwitchDialog {
         Typeface outfit = activity.getResources().getFont(R.font.inter);
         AlertDialog[] dialogHolder = new AlertDialog[1];
 
-        // A caret over the panel points at the Profile capsule it opened from.
         LinearLayout window = new LinearLayout(activity);
         window.setOrientation(LinearLayout.VERTICAL);
-        window.setClipChildren(false);
-        window.setClipToPadding(false);
-        View caret = new View(activity);
-        caret.setTag("profile.caret");
-        caret.setBackground(new CaretDrawable(density));
-        window.addView(caret, new LinearLayout.LayoutParams(px(density, 22), px(density, 10)));
 
         // One sheet of the settings popup's glass.
         LinearLayout root = new LinearLayout(activity);
@@ -98,7 +91,10 @@ public final class UserSwitchDialog {
                 activeLabel.setTextColor(TvUiTokens.ACCENT_SECTION);
                 activeLabel.setTypeface(outfit, Typeface.BOLD);
                 activeLabel.setPadding(0, px(density, 2), 0, 0);
-                itemCol.addView(activeLabel);
+                LinearLayout.LayoutParams activeLp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                activeLp.gravity = Gravity.CENTER_HORIZONTAL;
+                itemCol.addView(activeLabel, activeLp);
             }
             itemCol.setSelected(isActive);
             itemCol.setOnClickListener(v -> {
@@ -153,7 +149,7 @@ public final class UserSwitchDialog {
         TvDialogStyle.applyCustom(dialog, activity, 0, 0, 0.5f);
         Window w = dialog.getWindow();
         if (w != null) w.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        anchorUnderProfile(activity, dialog, window, caret);
+        anchorUnderProfile(activity, dialog, window);
 
         int activeIndex = ProfileManager.indexOfProfile(profiles, activeProfile.id);
         if (activeIndex < 0) activeIndex = 0;
@@ -165,11 +161,14 @@ public final class UserSwitchDialog {
     private static void openTimer(MainActivity activity) {
         AlertDialog timer = WatchTimer.sessionEnd(activity) > System.currentTimeMillis()
                 ? WatchTimerSettings.showRunning(activity) : WatchTimerSettings.startTimer(activity, null);
-        if (timer != null) anchorUnderProfile(activity, timer, null, null);
+        if (timer != null) anchorUnderProfile(activity, timer, null);
     }
 
-    /** Under the Profile capsule, centred on it, kept inside the screen; the caret points at the capsule. */
-    static void anchorUnderProfile(MainActivity activity, android.app.Dialog dialog, View content, View caret) {
+    /** As far under Profile as Quick Settings is under Settings. */
+    static final int GAP_UNDER_NAVIGATION_DP = 5;
+
+    /** Right under the Profile capsule and centred on it, as Quick Settings sits under Settings. */
+    static void anchorUnderProfile(MainActivity activity, android.app.Dialog dialog, View content) {
         View anchor = activity.findViewById(R.id.btnCandyBox);
         Window window = dialog.getWindow();
         if (anchor == null || window == null || !anchor.isShown()) return;
@@ -178,22 +177,25 @@ public final class UserSwitchDialog {
         int[] at = new int[2];
         anchor.getLocationOnScreen(at);
         int centre = at[0] + anchor.getWidth() / 2;
-        View measured = content != null ? content : window.getDecorView();
-        measured.measure(View.MeasureSpec.makeMeasureSpec(screenWidth, View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int width = window.getAttributes().width > 0 ? window.getAttributes().width : measured.getMeasuredWidth();
+        View decor = window.getDecorView();
+        int width = decor.getWidth();
+        if (width <= 0) {
+            View measured = content != null ? content : decor;
+            measured.measure(View.MeasureSpec.makeMeasureSpec(screenWidth, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            width = window.getAttributes().width > 0 ? window.getAttributes().width : measured.getMeasuredWidth();
+            // Once laid out, centre again on the window's real width.
+            decor.post(() -> {
+                if (decor.getWidth() > 0 && dialog.isShowing()) anchorUnderProfile(activity, dialog, content);
+            });
+        }
         int edge = px(density, 24);
         int left = Math.max(edge, Math.min(screenWidth - edge - width, centre - width / 2));
         WindowManager.LayoutParams params = window.getAttributes();
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = left;
-        params.y = at[1] + anchor.getHeight() + px(density, caret != null ? 4 : 14);
+        params.y = at[1] + anchor.getHeight() + px(density, GAP_UNDER_NAVIGATION_DP);
         window.setAttributes(params);
-        if (caret != null) {
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) caret.getLayoutParams();
-            lp.setMarginStart(Math.max(px(density, 20), centre - left - lp.width / 2));
-            caret.setLayoutParams(lp);
-        }
     }
 
     /** A profile or Add profile: picture over name, in the settings capsule with its cursor. */
@@ -216,7 +218,8 @@ public final class UserSwitchDialog {
         label.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
         label.setTextColor(TvUiTokens.TEXT_PRIMARY);
         label.setTypeface(font, active ? Typeface.BOLD : Typeface.NORMAL);
-        label.setMaxLines(2);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         label.setPadding(0, px(density, 8), 0, 0);
         tile.addView(label);
         return tile;
@@ -230,34 +233,6 @@ public final class UserSwitchDialog {
 
     private static int px(float density, float dp) {
         return Math.round(dp * density);
-    }
-
-    /** The small point over the panel: a hairline caret in the panel's edge colour, lightly filled. */
-    private static final class CaretDrawable extends android.graphics.drawable.Drawable {
-        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Paint edge = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-
-        CaretDrawable(float density) {
-            fill.setColor(0x8C2C333B);
-            edge.setColor(0x99DCE5ED);
-            edge.setStyle(android.graphics.Paint.Style.STROKE);
-            edge.setStrokeWidth(Math.max(1f, 1.2f * density));
-            edge.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-        }
-
-        @Override public void draw(android.graphics.Canvas canvas) {
-            android.graphics.Rect b = getBounds();
-            android.graphics.Path path = new android.graphics.Path();
-            path.moveTo(b.left, b.bottom);
-            path.lineTo(b.exactCenterX(), b.top + 1);
-            path.lineTo(b.right, b.bottom);
-            canvas.drawPath(path, fill);
-            canvas.drawPath(path, edge);
-        }
-
-        @Override public void setAlpha(int alpha) { }
-        @Override public void setColorFilter(android.graphics.ColorFilter filter) { }
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** Centralized profile-switch policy shared by every profile entry point. */

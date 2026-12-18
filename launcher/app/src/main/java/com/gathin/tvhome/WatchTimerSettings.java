@@ -223,7 +223,7 @@ final class WatchTimerSettings {
         spec.min = 5;
         spec.max = 360;
         spec.step = 5;
-        spec.quick = new int[]{15, 30, 60, 90, 120};
+        spec.quick = new int[]{15, 30, 45, 60, 120};
         spec.label = minutes -> WatchTimerActivity.minutes(activity, minutes);
         spec.hint = minutes -> activity.getString(R.string.watch_timer_off_at,
                 WatchTimerActivity.clock(minuteOfDay(System.currentTimeMillis() + minutes * 60_000L)));

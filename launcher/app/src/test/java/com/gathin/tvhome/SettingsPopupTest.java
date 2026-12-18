@@ -402,7 +402,13 @@ public class SettingsPopupTest {
         for (AlertDialog window : windows) {
             View decor = window.getWindow().getDecorView();
             canvas.save();
-            canvas.translate((1920 - decor.getWidth()) / 2f + window.getWindow().getAttributes().x, (1080 - decor.getHeight()) / 2f);
+            android.view.WindowManager.LayoutParams at = window.getWindow().getAttributes();
+            if ((at.gravity & android.view.Gravity.TOP) == android.view.Gravity.TOP
+                    && (at.gravity & android.view.Gravity.START) == android.view.Gravity.START) {
+                canvas.translate(at.x, at.y);  // anchored to a capsule, as the Profile popup is
+            } else {
+                canvas.translate((1920 - decor.getWidth()) / 2f + at.x, (1080 - decor.getHeight()) / 2f);
+            }
             decor.draw(canvas);
             canvas.restore();
         }
@@ -494,6 +500,13 @@ public class SettingsPopupTest {
         assertNotNull(decor.findViewWithTag("profile.popup"));
         assertTrue("starts on the profile in use", String.valueOf(decor.findFocus().getTag()).startsWith("profile.switch."));
         assertTrue(decor.findFocus().isSelected());
+        View capsule = home.findViewById(R.id.btnCandyBox);
+        int[] nav = new int[2];
+        capsule.getLocationOnScreen(nav);
+        android.view.WindowManager.LayoutParams at = profiles.getWindow().getAttributes();
+        assertEquals("5dp under the Profile capsule", nav[1] + capsule.getHeight() + 10, at.y);
+        assertEquals("centred on it", nav[0] + capsule.getWidth() / 2f,
+                at.x + decor.getWidth() / 2f, 2f);
         View timer = decor.findViewWithTag("profile.watch-timer");
         assertNotNull("the watch timer is under the profiles", timer);
         onScreen("screen-profile", profiles);
