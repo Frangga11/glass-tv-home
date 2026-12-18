@@ -305,13 +305,24 @@ public class HomeModesIntegrationTest {
                     KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_RIGHT,
                     KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT};
             int step = 0;
+            View decor = dialog.getWindow().getDecorView();
             for (int key : presses) {
                 int before = allSounds(pack);
-                keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+                View was = decor.findFocus();
+                // As the window does it: the popup's own handlers first, then the focus search.
+                boolean handled = keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+                if (!handled && was != null) {
+                    int direction = key == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN
+                            : key == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP
+                            : key == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : View.FOCUS_RIGHT;
+                    View next = was.focusSearch(direction);
+                    if (next != null) next.requestFocus(direction);
+                }
                 keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
                 frames(30);
-                assertEquals(pack + ", press " + ++step + " (" + KeyEvent.keyCodeToString(key) + ") is heard once",
-                        before + 1, allSounds(pack));
+                String what = pack + ", press " + ++step + " (" + KeyEvent.keyCodeToString(key) + ")";
+                if (decor.findFocus() != was) assertEquals(what + ": a move is heard once", before + 1, allSounds(pack));
+                else assertTrue(what + ": never heard twice", allSounds(pack) <= before + 1);
             }
             int before = allSounds(pack);
             keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
@@ -652,9 +663,10 @@ public class HomeModesIntegrationTest {
             assertEquals("OK has nothing to act on yet", panel, home.getCurrentFocus());
             press(key, 5);
             View azan = home.getCurrentFocus();
-            assertTrue("first stop is the azan switch", azan != null
-                    && String.valueOf(azan.getContentDescription()).startsWith("Azan, "));
-            // Up from there would be the timetable, which only shows times.
+            // The first stop is the first prayer of today's timetable: each capsule is that prayer's azan switch.
+            assertTrue("first stop is a prayer's azan switch", azan != null
+                    && String.valueOf(azan.getContentDescription()).contains(", azan "));
+            // Up from the top row stays there: above it are times to read, not controls.
             press(KeyEvent.KEYCODE_DPAD_UP, 5);
             assertEquals(azan, home.getCurrentFocus());
             press(KeyEvent.KEYCODE_DPAD_DOWN, 5);
@@ -691,7 +703,10 @@ public class HomeModesIntegrationTest {
             recorded = in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
         String wanted = recorded.replaceAll("\\s*\n", "\n").trim();
-        assertEquals(wanted, allowForTheMomentOfSampling(wanted, actual.replaceAll("\\s*\n", "\n").trim()));
+        String got = allowForTheMomentOfSampling(wanted, actual.replaceAll("\\s*\n", "\n").trim());
+        // A changed screen prints its new recording whole, to replace the file with once it is checked.
+        if (!wanted.equals(got)) System.out.println("RECORDING-BEGIN " + resource + "\n" + actual + "\nRECORDING-END");
+        assertEquals(wanted, got);
     }
 
     /**

@@ -586,12 +586,21 @@ public class SettingsPopupTest {
         timer.performClick();
         settle();
         AlertDialog picker = ShadowAlertDialog.getLatestAlertDialog();
-        assertTrue(picker != profiles && picker.isShowing() && profiles.isShowing());
-        assertNotNull("the timer's own picker", picker.getWindow().getDecorView().findViewWithTag("timer.value"));
+        // The timer takes the Profile popup's place, under the Profile capsule as far as Quick Settings is
+        // under Settings, with Cancel beside Start.
+        assertTrue("the timer replaces the Profile popup", picker != profiles && picker.isShowing() && !profiles.isShowing());
+        View timerDecor = picker.getWindow().getDecorView();
+        assertNotNull("the timer's own picker", timerDecor.findViewWithTag("timer.value"));
+        assertNotNull("Cancel beside Start", timerDecor.findViewWithTag("timer.cancel"));
         assertEquals("Quick Settings' look: no dimming", 0f, picker.getWindow().getAttributes().dimAmount, 0.001f);
-        onScreen("screen-profile-timer", profiles, picker);
-        picker.dismiss();
-        profiles.dismiss();
+        android.view.WindowManager.LayoutParams timerAt = picker.getWindow().getAttributes();
+        assertEquals("5dp under the Profile capsule", nav[1] + capsule.getHeight() + 10, timerAt.y);
+        assertEquals("centred on it", nav[0] + capsule.getWidth() / 2f, timerAt.x + timerDecor.getWidth() / 2f, 2f);
+        onScreen("screen-profile-timer", picker);
+        timerDecor.findViewWithTag("timer.cancel").performClick();
+        settle();
+        assertTrue("Cancel closes it", !picker.isShowing());
+        assertEquals("the cursor is back on the Profile capsule", capsule, home.getCurrentFocus());
         settle();
     }
 
