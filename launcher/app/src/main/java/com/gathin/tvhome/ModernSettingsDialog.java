@@ -337,6 +337,7 @@ public final class ModernSettingsDialog {
             row.setOnFocusChangeListener((v, hasFocus) -> {
                 if (hasFocus) {
                     activeSidebarView[0] = row;
+                    if (activeTab[0] != item.tabId) SoundEffects.playTab();
                     activeTab[0] = item.tabId;
                     profilePage[0] = PROFILE_MAIN;
                     updateSidebarSelection.run();
@@ -749,6 +750,11 @@ public final class ModernSettingsDialog {
                         activity.getString(R.string.interface_sound_summary),
                         () -> SoundEffects.getThemeDisplayName(SoundEffects.getActiveTheme(activity), activity),
                         activity::showSoundEffectsDialog));
+                rightContent.addView(buildCardRow(activity, density, outfit, "home.interface-sound-volume",
+                        activity.getString(R.string.sound_volume_title),
+                        activity.getString(R.string.sound_volume_summary),
+                        () -> activity.getString(R.string.sound_volume_value, SoundEffects.volume(activity)),
+                        () -> activity.showSoundVolumeDialog(null)));
                 chainBelowSubtabs(rightContent, homeStrip, homeTabs[homeSubtab[0]]);
                 }
 
@@ -1340,6 +1346,7 @@ public final class ModernSettingsDialog {
                 new ViewTreeObserver.OnGlobalFocusChangeListener[1];
         // Home is not darkened: the popup's own glass carries it, with the wallpaper bright around it.
         dialog.setOnDismissListener(d -> {
+            SoundEffects.playSideClose();
             if (focusListener[0] != null && root.getViewTreeObserver().isAlive()) {
                 root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener[0]);
             }
@@ -1363,6 +1370,7 @@ public final class ModernSettingsDialog {
             settingsWindow.setDimAmount(0f);
         }
         dialog.show();
+        SoundEffects.playSideOpen();
 
         // Every move of the cursor is heard here too, as it is on the home screen.
         focusListener[0] = (oldFocus, newFocus) -> {

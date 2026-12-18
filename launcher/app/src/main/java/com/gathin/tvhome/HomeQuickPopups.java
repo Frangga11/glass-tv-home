@@ -170,9 +170,11 @@ final class HomeQuickPopups {
             if (step == 0) return false;
             if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
             int moved = Math.max(0, Math.min(INTERVALS.length - 1, at[0] + step));
-            if (moved != at[0]) {
+            if (moved == at[0]) {
+                SoundEffects.playBump();  // at the end of the lengths
+            } else {
                 at[0] = moved;
-                SoundEffects.playNav();
+                SoundEffects.playVolume();
                 activity.applyWallpaperInterval(INTERVALS[moved]);
                 showInterval.run();
             }

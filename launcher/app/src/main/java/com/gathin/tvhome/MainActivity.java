@@ -5856,10 +5856,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     void showSoundEffectsDialog() {
-        String[] keys = {SoundEffects.THEME_PS5, SoundEffects.THEME_SWITCH,
-                SoundEffects.THEME_XBOX, SoundEffects.THEME_OFF};
-        int[] summaries = {R.string.sound_ps5_summary, R.string.sound_switch_summary,
-                R.string.sound_xbox_summary, R.string.sound_off_summary};
+        String[] keys = {SoundEffects.THEME_PS5, SoundEffects.THEME_PS2, SoundEffects.THEME_SWITCH,
+                SoundEffects.THEME_XBOX, SoundEffects.THEME_PERSONA, SoundEffects.THEME_PIPBOY,
+                SoundEffects.THEME_PORTAL, SoundEffects.THEME_OFF};
+        int[] summaries = {R.string.sound_ps5_summary, R.string.sound_ps2_summary, R.string.sound_switch_summary,
+                R.string.sound_xbox_summary, R.string.sound_persona_summary, R.string.sound_pipboy_summary,
+                R.string.sound_portal_summary, R.string.sound_off_summary};
         String current = SoundEffects.getActiveTheme(this);
         SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_sound, getString(R.string.interface_sound_title),
                 getString(R.string.interface_sound_summary));
@@ -5878,6 +5880,26 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             });
         }
         sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
+
+    /** How loud the navigation sounds are, 10 to 100%; each step plays the chosen pack's volume sound. */
+    void showSoundVolumeDialog(Runnable changed) {
+        ValuePicker.Spec spec = new ValuePicker.Spec();
+        spec.icon = R.drawable.ic_sound;
+        spec.title = getString(R.string.sound_volume_title);
+        spec.summary = getString(R.string.sound_volume_summary);
+        spec.value = Math.max(10, SoundEffects.volume(this));
+        spec.min = 10;
+        spec.max = 100;
+        spec.step = 10;
+        spec.quick = new int[]{30, 50, 70, 100};
+        spec.label = level -> getString(R.string.sound_volume_value, level);
+        spec.action = getString(R.string.save_action);
+        ValuePicker.show(this, spec, level -> {
+            SoundEffects.setVolume(this, level);
+            SoundEffects.playSelect();
+            if (changed != null) changed.run();
+        });
     }
 
     void showLanguageDialog() {

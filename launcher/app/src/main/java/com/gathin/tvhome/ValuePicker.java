@@ -115,8 +115,10 @@ final class ValuePicker {
             next = clamp(spec, next);
             if (next != value[0]) {
                 value[0] = next;
-                SoundEffects.playNav();
+                SoundEffects.playVolume();
                 show.run();
+            } else {
+                SoundEffects.playBump();  // at the end of the range
             }
             return true;
         });

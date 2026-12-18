@@ -355,8 +355,8 @@ final class SettingsRows {
         sw.setTrackTintList(new ColorStateList(states, new int[]{TvUiTokens.ACCENT_SECTION, TvUiTokens.SETTINGS_SWITCH_OFF}));
         LinearLayout card = buildRow(ctx, density, font, id, title, subtitle, sw);
         card.setOnClickListener(v -> {
-            SoundEffects.playSelect();
             boolean newVal = !sw.isChecked();
+            SoundEffects.playToggle(newVal);
             sw.setChecked(newVal);
             if (callback != null) callback.onChanged(newVal);
         });

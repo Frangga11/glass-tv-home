@@ -1043,4 +1043,11 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_now">now</string>
     <string name="widget_editor_shape">Shape: %1$s</string>
     <string name="duration_hours_half">%1$d.5 hr</string>
+    <string name="sound_ps2_summary">A deep, retro PS2 menu chime.</string>
+    <string name="sound_persona_summary">Sharp and stylish, like the Persona 5 menus.</string>
+    <string name="sound_pipboy_summary">Green-terminal clicks with a Pip-Boy feel.</string>
+    <string name="sound_portal_summary">Clean lab tones in the style of Portal 2.</string>
+    <string name="sound_volume_title">Sound volume</string>
+    <string name="sound_volume_summary">How loud navigation sounds play compared with the TV.</string>
+    <string name="sound_volume_value">%1$d%%</string>
 </resources>

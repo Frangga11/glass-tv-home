@@ -32,3 +32,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Interface sounds
+
+The seven sound packs (PlayStation 5, PS2 System, Nintendo Switch, Xbox Series, Persona 5, Pip-Boy and Portal 2)
+were taken from TV Home Universal by Mihir Gupta and trimmed, levelled and converted to Ogg for Dempo Home. Their
+source files are listed in [docs/SOUND-SOURCES.json](docs/SOUND-SOURCES.json). These recordings, and the console
+and game names and trademarks, remain with their respective rights holders; they are not covered by this
+project's MIT licence, and no separate licence to redistribute them has been verified. Inclusion does not imply
+endorsement.

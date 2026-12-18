@@ -1041,4 +1041,11 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_now">sekarang</string>
     <string name="widget_editor_shape">Bentuk: %1$s</string>
     <string name="duration_hours_half">%1$d,5 jam</string>
+    <string name="sound_ps2_summary">Dentang dalam ala menu PS2, bernuansa retro.</string>
+    <string name="sound_persona_summary">Tegas dan bergaya, seperti menu Persona 5.</string>
+    <string name="sound_pipboy_summary">Klik terminal hijau bernuansa Pip-Boy.</string>
+    <string name="sound_portal_summary">Nada laboratorium yang bersih ala Portal 2.</string>
+    <string name="sound_volume_title">Volume suara</string>
+    <string name="sound_volume_summary">Seberapa keras suara navigasi dibanding suara TV.</string>
+    <string name="sound_volume_value">%1$d%%</string>
 </resources>

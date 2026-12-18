@@ -64,7 +64,7 @@ final class HomeTimerPopup {
             int next = Math.max(5, Math.min(360, minutes[0] + direction * 5 * (event.getRepeatCount() > 8 ? 4 : 1)));
             if (next != minutes[0]) {
                 minutes[0] = next;
-                SoundEffects.playNav();
+                SoundEffects.playVolume();
                 show.run();
             }
             return true;

@@ -137,6 +137,7 @@ final class HomePopupStyle {
         dialog.setCanceledOnTouchOutside(false);
         Glider[] cursor = new Glider[1];
         dialog.setOnDismissListener(d -> {
+            SoundEffects.playClose();
             if (cursor[0] != null) {
                 cursor[0].hideNow();
                 if (cursor[0].getParent() instanceof ViewGroup) ((ViewGroup) cursor[0].getParent()).removeView(cursor[0]);
@@ -172,6 +173,7 @@ final class HomePopupStyle {
             window.setGravity(Gravity.CENTER);  // in the middle of the screen
         }
         dialog.show();
+        SoundEffects.playOpen();
         return dialog;
     }
 
