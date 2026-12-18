@@ -105,7 +105,7 @@ final class TvUiTokens {
     static final float SETTINGS_HINT_SP = 12f;
     static final int SETTINGS_CONTROL_HEIGHT_DP = 40;
     static final int SETTINGS_NAV_ROW_HEIGHT_DP = 42;
-    static final int SETTINGS_NAV_ROW_GAP_DP = 6;
+    static final int SETTINGS_NAV_ROW_GAP_DP = 4;
     static final int SETTINGS_ROW_MIN_HEIGHT_DP = 56;
     static final int SETTINGS_FRONT_ROW_HEIGHT_DP = 50;
     static final int SETTINGS_ROW_PADDING_HORIZONTAL_DP = 16;

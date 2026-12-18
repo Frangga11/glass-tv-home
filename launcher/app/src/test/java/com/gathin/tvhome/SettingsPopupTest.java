@@ -220,13 +220,23 @@ public class SettingsPopupTest {
         assertEquals("settings.tab." + NavigationState.TAB_PROFILE, focusTag(popup));
     }
 
-    @Test public void searchBeginsOnThePagesLeftEdge() {
-        View popup = open(NavigationState.TAB_HOME_SCREEN, 0);
-        int[] search = new int[2];
-        int[] page = new int[2];
-        popup.findViewWithTag("settings.search").getLocationInWindow(search);
-        ((View) pagePane(popup).getParent()).getLocationInWindow(page);
-        assertEquals(page[0], search[0]);
+    /** Search heads the categories, under the brand; Profile's top is level with the page's first box. */
+    @Test public void searchHeadsTheCategoriesAndProfileIsLevelWithThePage() {
+        View popup = open(NavigationState.TAB_PROFILE, 0);
+        View search = popup.findViewWithTag("settings.search");
+        View gap = popup.findViewWithTag("settings.categories-top");
+        assertEquals("search and the categories share one column", search.getParent(), gap.getParent());
+        ViewGroup page = (ViewGroup) pagePane(popup).getChildAt(0);
+        View firstBox = page.getChildAt(1);
+        ViewGroup column = (ViewGroup) gap.getParent();
+        View categories = column.getChildAt(column.indexOfChild(gap) + 1);
+        View profileTab = ((ViewGroup) ((ViewGroup) categories).getChildAt(0)).getChildAt(0);
+        int[] box = new int[2], tab = new int[2], s = new int[2];
+        firstBox.getLocationInWindow(box);
+        profileTab.getLocationInWindow(tab);
+        search.getLocationInWindow(s);
+        assertTrue("search is above Profile", s[1] + search.getHeight() <= tab[1]);
+        assertEquals("Profile's top is level with the first box", box[1], tab[1], 2f);
     }
 
     /** Category, page, and the row whose popup is opened; after ">" a row inside that popup. */
@@ -238,14 +248,14 @@ public class SettingsPopupTest {
             {NavigationState.TAB_PROFILE, 3, "profile.pin"},
             {NavigationState.TAB_HOME_SCREEN, 0, "home.dock-orientation"},
             {NavigationState.TAB_HOME_SCREEN, 0, "home.dock-capacity"},
-            {NavigationState.TAB_HOME_SCREEN, 0, "home.interface-sound"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "home.interface-sound"},
             {NavigationState.TAB_APPEARANCE, 0, "appearance.wallpaper-collection"},
             {NavigationState.TAB_APPEARANCE, 0, "appearance.wallpaper-interval"},
             {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper"},
             {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper>photos.delete-all"},
             {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper>photos.file."},
-            {NavigationState.TAB_GENERAL, 0, "prayer.azan"},
-            {NavigationState.TAB_GENERAL, 0, "prayer.azan>azan.sound"},
+            {NavigationState.TAB_HOME_SCREEN, 0, "prayer.azan"},
+            {NavigationState.TAB_HOME_SCREEN, 0, "prayer.azan>azan.sound"},
             {NavigationState.TAB_STANDBY, 2, "standby.shape"},
             {NavigationState.TAB_HOME_SCREEN, 1, "home.apps-order"},
             {NavigationState.TAB_HOME_SCREEN, 1, "home.apps-hide"},
@@ -262,7 +272,7 @@ public class SettingsPopupTest {
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key>homekey.service"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.input-key"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.notification-access"},
-            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.information"},
+            {NavigationState.TAB_GENERAL, 0, "device.information"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.power"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.restart"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.clear-cache"},
