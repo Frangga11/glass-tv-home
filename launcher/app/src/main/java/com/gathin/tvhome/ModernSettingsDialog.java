@@ -1192,8 +1192,7 @@ public final class ModernSettingsDialog {
         clock.setIncludeFontPadding(false);
         when.addView(clock);
         TextClock day = new TextClock(activity);
-        String dayFormat = android.text.format.DateFormat.getBestDateTimePattern(
-                java.util.Locale.getDefault(), "EEEdMMM");
+        String dayFormat = "EEE, d MMM";
         day.setFormat12Hour(dayFormat);
         day.setFormat24Hour(dayFormat);
         day.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP);
