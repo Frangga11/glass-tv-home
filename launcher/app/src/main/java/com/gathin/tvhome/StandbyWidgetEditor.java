@@ -73,15 +73,17 @@ final class StandbyWidgetEditor {
                     else if (key == KeyEvent.KEYCODE_DPAD_RIGHT) x += move;
                     else if (key == KeyEvent.KEYCODE_DPAD_UP) y -= move;
                     else if (key == KeyEvent.KEYCODE_DPAD_DOWN) y += move;
-                    // Close to the middle it settles exactly there, and a guide line shows it.
-                    centred[0] = Math.abs(x - maxX / 2f) < step * 0.75f;
-                    centred[1] = Math.abs(y - maxY / 2f) < step * 0.75f;
-                    if (centred[0]) x = maxX / 2f;
-                    if (centred[1]) y = maxY / 2f;
                     else if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
                         mode[0] = 1;
                         renderActionSelection(actionViews, selectedAction[0], density);
                         showKeys(keyHints[0], 1, density);
+                    }
+                    // Close to the middle it settles exactly there, and a guide line shows it.
+                    if (mode[0] == 0) {
+                        centred[0] = Math.abs(x - maxX / 2f) < step * 0.75f;
+                        centred[1] = Math.abs(y - maxY / 2f) < step * 0.75f;
+                        if (centred[0]) x = maxX / 2f;
+                        if (centred[1]) y = maxY / 2f;
                     }
                     widget.setTranslationX(Math.max(0f, Math.min(maxX, x)));
                     widget.setTranslationY(Math.max(0f, Math.min(maxY, y)));
