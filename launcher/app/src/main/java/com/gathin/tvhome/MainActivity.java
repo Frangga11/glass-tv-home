@@ -441,6 +441,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         WallpaperUploadServer.cleanupOrphanedCustomWallpaperUploads(this);
         ProfileManager.cleanupOrphanedAvatarUploads(this);
         sInstance = new java.lang.ref.WeakReference<>(this);
+        WatchTimer.listen(this);
         SoundEffects.init(this);
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
@@ -1898,6 +1899,30 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
      * Every step into the card code runs under CardFeature: if it fails, the tiles are the ordinary
      * ones and cards stay off for this process.
      */
+    /** The apps in their order on Home, for Settings; the Home settings tile is not one of them. */
+    List<AppAdapter.Entry> homeAppsInOrder() {
+        List<AppAdapter.Entry> apps = new ArrayList<>();
+        if (adapter == null) return apps;
+        for (AppAdapter.Entry entry : adapter.allEntriesSnapshot()) {
+            if (entry.kind != AppAdapter.Entry.HOME_SETTINGS) apps.add(entry);
+        }
+        return apps;
+    }
+
+    /** Moves an app in Home's one order, as holding OK on its tile does, and lays Home out again. */
+    boolean moveHomeApp(int from, int to) {
+        if (adapter == null || dockAdapter == null || adapter.isMoveTransactionActive()) return false;
+        if (!adapter.moveAllEntries(from, to)) return false;
+        dockAdapter.refreshAfterMove();
+        applyDockLayout();
+        return true;
+    }
+
+    /** Whether the first apps in the order make up the Dock (Vertical), or all of them do (Horizontal). */
+    boolean homeDockIsFirstApps() {
+        return DockPreferences.load(this).orientation == DockPreferences.Orientation.VERTICAL;
+    }
+
     boolean reloadTiles() {
         updateTopBarUserIcon();
         // Read these before reload(): rebinding can move focus to the first tile and overwrite them.

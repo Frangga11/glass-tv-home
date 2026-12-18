@@ -53,6 +53,8 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        // The service runs all day, so the watch timer hears the screen go on and off through it.
+        WatchTimer.listen(this);
         instance = this;
         settingsScancodes = getResources().getIntArray(R.array.settings_key_scancodes);
         Log.i(TAG, "HomeKeyService connected");

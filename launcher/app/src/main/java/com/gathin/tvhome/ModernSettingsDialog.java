@@ -69,8 +69,11 @@ public final class ModernSettingsDialog {
     private static final int PROFILE_AVATAR = 1;
     private static final int PROFILE_LIST = 2;
     private static final int PROFILE_PARENTAL = 3;
+    private static final int PROFILE_TIMER = 4;
     /** The front-page row that leads to each page. */
-    static final String[] PROFILE_PAGE_ROWS = {null, "profile.avatars", "profile.list", "profile.parental"};
+    static final String[] PROFILE_PAGE_ROWS = {null, "profile.avatars", "profile.list", "profile.parental", "profile.timer"};
+    /** The Home screen tab's two subtabs. */
+    static final int HOME_SUBTAB_SCREEN = 0, HOME_SUBTAB_APPS = 1;
 
     private static WeakReference<MainActivity> sSettingsHost;
     private static WeakReference<AlertDialog> sSettingsDialog;
@@ -169,6 +172,7 @@ public final class ModernSettingsDialog {
         AlertDialog[] dialogHolder = new AlertDialog[1];
         android.content.SharedPreferences navigationPrefs = activity.getSharedPreferences(NavigationState.PREFS, Context.MODE_PRIVATE);
         int[] activeTab = new int[]{NavigationState.normalizeSettingsTab(navigationPrefs.getInt(NavigationState.SETTINGS_TAB, TAB_PROFILE))};
+        int[] homeSubtab = new int[]{navigationPrefs.getInt("home_subtab", HOME_SUBTAB_SCREEN)};
         int[] standbySubtab = new int[]{activity.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE)
                 .getInt("settings_subtab", 0)};
 
@@ -629,6 +633,10 @@ public final class ModernSettingsDialog {
                             activity.getString(R.string.change_pin_summary),
                             () -> ChildModeManager.isDefaultPin(activity) ? activity.getString(R.string.default_pin_label) : "••••",
                             () -> showChangePinDialog(activity, density, outfit)));
+                } else if (page == PROFILE_TIMER) {
+                    WatchTimerSettings.addPage(activity, rightContent, density, outfit, back, () -> {
+                        if (renderRightPane[0] != null) renderRightPane[0].run();
+                    });
                 } else {
                     rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_person,
                             activity.getString(R.string.settings_tab_profile),
@@ -676,6 +684,10 @@ public final class ModernSettingsDialog {
                             activity.getString(R.string.parent_controls_section),
                             valueLabel(activity, outfit, () -> serviceState(activity, activeChildMode)),
                             () -> openProfilePage.accept(PROFILE_PARENTAL)));
+                    frontRows.addView(frontRow(activity, density, outfit, PROFILE_PAGE_ROWS[PROFILE_TIMER],
+                            activity.getString(R.string.watch_timer_title),
+                            valueLabel(activity, outfit, () -> WatchTimerSettings.summary(activity)),
+                            () -> openProfilePage.accept(PROFILE_TIMER)));
                     rightContent.addView(front);
                 }
 
@@ -683,6 +695,35 @@ public final class ModernSettingsDialog {
                 // === TAB 1: HOME SCREEN ===
                 rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_header_home,
                         activity.getString(R.string.settings_tab_home), activity.getString(R.string.settings_page_home), null));
+                if (homeSubtab[0] != HOME_SUBTAB_APPS) homeSubtab[0] = HOME_SUBTAB_SCREEN;
+                TextView[] homeTabs = addSubtabs(activity, density, outfit, rightContent, new String[]{
+                        activity.getString(R.string.home_subtab_screen), activity.getString(R.string.home_subtab_apps)},
+                        homeSubtab[0], target -> {
+                            homeSubtab[0] = target;
+                            navigationPrefs.edit().putInt("home_subtab", target).apply();
+                            if (renderRightPane[0] != null) renderRightPane[0].run();
+                        });
+                View homeStrip = homeTabs[0].getParent() instanceof View ? (View) homeTabs[0].getParent() : null;
+                if (homeSubtab[0] == HOME_SUBTAB_APPS) {
+                    addSectionHeader(rightContent, outfit, activity.getString(R.string.home_apps_on_home_section));
+                    rightContent.addView(buildCardRow(activity, density, outfit, "home.apps-order",
+                            activity.getString(R.string.home_apps_order_title),
+                            activity.getString(R.string.home_apps_order_summary),
+                            () -> activity.getString(R.string.app_count_value, activity.homeAppsInOrder().size()),
+                            () -> HomeAppsSettings.showOrder(activity)));
+                    rightContent.addView(buildCardRow(activity, density, outfit, "home.apps-hide",
+                            activity.getString(R.string.home_apps_hide_title),
+                            activity.getString(R.string.home_apps_hide_summary),
+                            () -> activity.getString(R.string.home_apps_hidden_value, HomeApps.hidden(activity).size()),
+                            () -> HomeAppsSettings.showHidden(activity)));
+                    addSectionHeader(rightContent, outfit, activity.getString(R.string.home_apps_installed_section));
+                    rightContent.addView(buildCardRow(activity, density, outfit, "home.apps-remove",
+                            activity.getString(R.string.home_apps_remove_title),
+                            activity.getString(R.string.home_apps_remove_summary),
+                            () -> activity.getString(R.string.app_count_value, HomeAppsSettings.removableCount(activity)),
+                            () -> HomeAppsSettings.showRemove(activity)));
+                    chainBelowSubtabs(rightContent, homeStrip, homeTabs[homeSubtab[0]]);
+                } else {
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_dock));
                 rightContent.addView(buildCardRow(activity, density, outfit, "home.dock-orientation",
@@ -709,6 +750,8 @@ public final class ModernSettingsDialog {
                         activity.getString(R.string.interface_sound_summary),
                         () -> SoundEffects.getThemeDisplayName(SoundEffects.getActiveTheme(activity), activity),
                         activity::showSoundEffectsDialog));
+                chainBelowSubtabs(rightContent, homeStrip, homeTabs[homeSubtab[0]]);
+                }
 
             } else if (tab == TAB_APPEARANCE) {
                 // === TAB 2: APPEARANCE ===
@@ -1103,6 +1146,7 @@ public final class ModernSettingsDialog {
                                 results.dialog.dismiss();
                                 activeTab[0] = match.tabId;
                                 if (match.tabId == TAB_STANDBY) standbySubtab[0] = match.page;
+                                if (match.tabId == TAB_HOME_SCREEN) homeSubtab[0] = match.page;
                                 profilePage[0] = match.tabId == TAB_PROFILE ? match.page : PROFILE_MAIN;
                                 for (NavItem item : navItems) {
                                     if (item.tabId == match.tabId) activeSidebarView[0] = item.rowView;
@@ -1467,6 +1511,76 @@ public final class ModernSettingsDialog {
         }
     }
 
+    /** A strip of subtabs under a page's title, styled as the StandBy tab's. {@code choose} draws the page again. */
+    private static TextView[] addSubtabs(MainActivity activity, float density, Typeface font, LinearLayout page,
+                                         String[] labels, int selected, IntConsumer choose) {
+        LinearLayout bar = new LinearLayout(activity);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(0, (int) (4 * density), 0, (int) (10 * density));
+        bar.setClipChildren(false);
+        bar.setClipToPadding(false);
+        TextView[] tabs = new TextView[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            final int target = i;
+            TextView tab = new TextView(activity);
+            tabs[i] = tab;
+            tab.setText(labels[i]);
+            tab.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
+            tab.setTypeface(font, Typeface.BOLD);
+            tab.setGravity(Gravity.CENTER);
+            tab.setSingleLine(true);
+            tab.setFocusable(true);
+            tab.setClickable(true);
+            tab.setPadding((int) (8 * density), 0, (int) (8 * density), 0);
+            tab.setContentDescription(labels[i]);
+            tab.setId(View.generateViewId());
+            tab.setSelected(selected == i);
+            tab.setTag("settings.subtab");
+            tab.setDefaultFocusHighlightEnabled(false);
+            tab.setBackground(capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP));
+            tab.setTextColor(selected == i ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, (int) (TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP * density), 1f);
+            if (i > 0) lp.setMarginStart((int) (6 * density));
+            bar.addView(tab, lp);
+            tab.setOnFocusChangeListener((v, hasFocus) -> tab.setTextColor(hasFocus || selected == target
+                    ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY));
+            tab.setOnClickListener(v -> {
+                SoundEffects.playSelect();
+                choose.accept(target);
+                page.post(() -> {
+                    ArrayList<View> strip = new ArrayList<>();
+                    collectFocusable(page, strip);
+                    int seen = 0;
+                    for (View control : strip) {
+                        if (!"settings.subtab".equals(control.getTag())) continue;
+                        if (seen++ == target) {
+                            control.requestFocus();
+                            return;
+                        }
+                    }
+                });
+            });
+        }
+        page.addView(bar);
+        return tabs;
+    }
+
+    /** Down from the shown subtab leads to the page's first control, and Up from that one back to it. */
+    private static void chainBelowSubtabs(LinearLayout page, View strip, TextView shown) {
+        if (strip == null || shown == null) return;
+        ArrayList<View> controls = new ArrayList<>();
+        collectFocusableAfter(page, strip, controls);
+        if (controls.isEmpty()) return;
+        shown.setNextFocusDownId(controls.get(0).getId());
+        for (int i = 0; i < controls.size(); i++) {
+            View control = controls.get(i);
+            control.setNextFocusUpId(i > 0 ? controls.get(i - 1).getId() : shown.getId());
+            if (i + 1 < controls.size()) control.setNextFocusDownId(controls.get(i + 1).getId());
+        }
+    }
+
     /** Into the page, on its first control; on a page with subtabs, on the one that is showing. */
     private static void enterPage(ViewGroup page) {
         ArrayList<View> controls = new ArrayList<>();
@@ -1661,6 +1775,14 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.profile_list_title), activity.getString(R.string.profile_list_summary));
         addSearchEntry(entries, PROFILE_PAGE_ROWS[PROFILE_PARENTAL], TAB_PROFILE,
                 activity.getString(R.string.parent_controls_section), activity.getString(R.string.child_mode_switch_description));
+        addSearchEntry(entries, PROFILE_PAGE_ROWS[PROFILE_TIMER], TAB_PROFILE,
+                activity.getString(R.string.watch_timer_title), activity.getString(R.string.watch_timer_page_summary));
+        addSearchEntry(entries, "timer.start", TAB_PROFILE, PROFILE_TIMER,
+                activity.getString(R.string.watch_timer_start_title), activity.getString(R.string.watch_timer_start_summary));
+        addSearchEntry(entries, "timer.daily", TAB_PROFILE, PROFILE_TIMER,
+                activity.getString(R.string.watch_timer_daily_title), activity.getString(R.string.watch_timer_daily_summary));
+        addSearchEntry(entries, "timer.bedtime", TAB_PROFILE, PROFILE_TIMER,
+                activity.getString(R.string.watch_timer_bedtime_title), activity.getString(R.string.watch_timer_bedtime_summary));
         addSearchEntry(entries, "profile.rename", TAB_PROFILE,
                 activity.getString(R.string.profile_rename_title), activity.getString(R.string.profile_rename_summary));
         ProfileManager.UserProfile activeProfile = ProfileManager.getActiveProfile(activity);
@@ -1692,6 +1814,12 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.weather_widget_title), activity.getString(R.string.weather_widget_summary));
         addSearchEntry(entries, "home.interface-sound", TAB_HOME_SCREEN,
                 activity.getString(R.string.interface_sound_title), activity.getString(R.string.interface_sound_summary));
+        addSearchEntry(entries, "home.apps-order", TAB_HOME_SCREEN, HOME_SUBTAB_APPS,
+                activity.getString(R.string.home_apps_order_title), activity.getString(R.string.home_apps_order_summary));
+        addSearchEntry(entries, "home.apps-hide", TAB_HOME_SCREEN, HOME_SUBTAB_APPS,
+                activity.getString(R.string.home_apps_hide_title), activity.getString(R.string.home_apps_hide_summary));
+        addSearchEntry(entries, "home.apps-remove", TAB_HOME_SCREEN, HOME_SUBTAB_APPS,
+                activity.getString(R.string.home_apps_remove_title), activity.getString(R.string.home_apps_remove_summary));
 
         addSearchEntry(entries, "appearance.wallpaper-collection", TAB_APPEARANCE,
                 activity.getString(R.string.wallpaper_collection_title), activity.getString(R.string.wallpaper_collection_summary));

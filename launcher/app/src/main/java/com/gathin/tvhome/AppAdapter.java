@@ -277,6 +277,8 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
         Set<String> childHidden = ChildModeManager.isChildModeEnabled(ctx)
                 ? ChildModeManager.getHiddenApps(ctx) : Collections.emptySet();
         for (String pkg : childHidden) parts.add("@hidden:" + pkg);
+        Set<String> chosenHidden = HomeApps.hidden(ctx);
+        for (String pkg : chosenHidden) parts.add("@chosen-hidden:" + pkg);
         Collections.sort(parts);
         String signature = android.text.TextUtils.join(";", parts);
         if (signature.equals(builtFrom) && !items.isEmpty()) return false;
@@ -290,7 +292,8 @@ public class AppAdapter extends RecyclerView.Adapter<AppAdapter.Holder> {
             if (ri.activityInfo == null) continue;
             String pkg = ri.activityInfo.packageName;
             if (!seenPackages.add(pkg)) continue;
-            if (pkg.equals(ctx.getPackageName()) || hidden.contains(pkg) || childHidden.contains(pkg)) continue;
+            if (pkg.equals(ctx.getPackageName()) || hidden.contains(pkg) || childHidden.contains(pkg)
+                    || chosenHidden.contains(pkg)) continue;
             ComponentName component = new ComponentName(pkg, ri.activityInfo.name);
             Cards.Card card = cardByPkg.get(pkg);
             if (card != null && !card.component.equals(component)) continue;   // the card stands in for this tile

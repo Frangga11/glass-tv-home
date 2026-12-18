@@ -206,6 +206,11 @@ final class CacheCleaner {
         return "shell:cmd notification allow_listener '" + listener + "' && echo " + TRIM_SUCCESS_MARKER;
     }
 
+    /** Puts the TV in standby, as its remote's power key does. */
+    static String sleepCommand() {
+        return "shell:input keyevent KEYCODE_SLEEP && echo " + TRIM_SUCCESS_MARKER;
+    }
+
     /** What a person types after {@code adb shell} to do the same by hand. */
     static String typed(String command) {
         if (command == null) return "";

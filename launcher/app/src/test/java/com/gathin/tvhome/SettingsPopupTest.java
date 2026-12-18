@@ -87,7 +87,9 @@ public class SettingsPopupTest {
         File pictures = new File("build/test-results/testReleaseUnitTest/popup");
         pictures.mkdirs();
         for (int tab : TABS) {
-            for (int subtab = 0; subtab < (tab == NavigationState.TAB_STANDBY || tab == NavigationState.TAB_PROFILE ? 4 : 1); subtab++) {
+            int pages = tab == NavigationState.TAB_STANDBY ? 4 : tab == NavigationState.TAB_PROFILE ? 5
+                    : tab == NavigationState.TAB_HOME_SCREEN ? 2 : 1;
+            for (int subtab = 0; subtab < pages; subtab++) {
                 View popup = open(tab, subtab);
                 String at = "tab " + tab + "." + subtab;
                 picture(popup, new File(pictures, "tab-" + prefix + tab + "-" + subtab + ".png"));
@@ -247,6 +249,13 @@ public class SettingsPopupTest {
             {NavigationState.TAB_PRAYER, 0, "prayer.azan"},
             {NavigationState.TAB_PRAYER, 0, "prayer.azan>azan.sound"},
             {NavigationState.TAB_STANDBY, 2, "standby.shape"},
+            {NavigationState.TAB_HOME_SCREEN, 1, "home.apps-order"},
+            {NavigationState.TAB_HOME_SCREEN, 1, "home.apps-hide"},
+            {NavigationState.TAB_HOME_SCREEN, 1, "home.apps-remove"},
+            {NavigationState.TAB_PROFILE, 4, "timer.start"},
+            {NavigationState.TAB_PROFILE, 4, "timer.daily"},
+            {NavigationState.TAB_PROFILE, 4, "timer.bed-start"},
+            {NavigationState.TAB_PROFILE, 4, "timer.end"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.default-launcher"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.default-launcher>launcher.adb"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key"},
@@ -433,6 +442,29 @@ public class SettingsPopupTest {
         assertFalse(editor.isShowing());
     }
 
+    /** The watch timer's countdown card, as it shows over a video. */
+    @Test public void theWatchTimerCardCountsDown() throws Exception {
+        WatchTimer.startSession(home, 1, System.currentTimeMillis() - 40_000L);
+        for (int mode : new int[]{WatchTimerActivity.MODE_WARN, WatchTimerActivity.MODE_COUNTDOWN}) {
+            android.content.Intent intent = new android.content.Intent(home, WatchTimerActivity.class)
+                    .putExtra(WatchTimerActivity.EXTRA_MODE, mode);
+            WatchTimerActivity card = Robolectric.buildActivity(WatchTimerActivity.class, intent).setup().get();
+            settle();
+            View decor = card.getWindow().getDecorView();
+            int width = Math.round((mode == WatchTimerActivity.MODE_WARN ? 440 : 520) * 2f);
+            decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.AT_MOST));
+            decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
+            assertNotNull(decor.findViewWithTag("watch_timer_card"));
+            assertNotNull("the remote starts somewhere", decor.findFocus());
+            File pictures = new File("build/test-results/testReleaseUnitTest/popup");
+            pictures.mkdirs();
+            picture(decor, new File(pictures, "screen-timer-card-" + mode + ".png"));
+            card.finish();
+        }
+        WatchTimer.stopSession(home);
+    }
+
     /** The two Home capsules divide on the same vertical line, whatever the weather says. */
     @Test public void theHomeCapsulesShareOneCentreLine() throws Exception {
         View location = home.findViewById(R.id.locationPill);
@@ -509,7 +541,8 @@ public class SettingsPopupTest {
         AlertDialog before = ShadowAlertDialog.getLatestAlertDialog();
         if (before != null) before.dismiss();
         home.getSharedPreferences(NavigationState.PREFS, Context.MODE_PRIVATE).edit().clear()
-                .putInt(NavigationState.SETTINGS_TAB, tab).commit();
+                .putInt(NavigationState.SETTINGS_TAB, tab)
+                .putInt("home_subtab", tab == NavigationState.TAB_HOME_SCREEN ? page : 0).commit();
         home.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE).edit()
                 .putInt("settings_subtab", tab == NavigationState.TAB_STANDBY ? page : 0).commit();
         ModernSettingsDialog.show(home);
