@@ -51,6 +51,7 @@ final class SettingsRows {
         ICONS.put("timer.bed-end", R.drawable.ic_weather_sun);
         ICONS.put("timer.warn", R.drawable.ic_timer);
         ICONS.put("timer.end", R.drawable.ic_power);
+        ICONS.put("timer.auto-off", R.drawable.ic_sleep);
         ICONS.put("timer.pin", R.drawable.ic_key);
         ICONS.put("home.apps-order", R.drawable.ic_apps_manage);
         ICONS.put("home.apps-hide", R.drawable.ic_eye_off);

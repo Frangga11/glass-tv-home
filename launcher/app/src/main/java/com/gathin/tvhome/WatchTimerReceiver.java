@@ -7,7 +7,7 @@ import android.os.PowerManager;
 import android.util.Log;
 
 /**
- * One step of the watch timer: the warning, the countdown, or the end. Each step looks at the plan again
+ * One step of the watch timer: the warning, "time is up", or standby when nobody answered it. Each step looks at the plan again
  * first, because more time may have been given or a limit changed since the alarm was set.
  * After a restart the screen is on: the sitting starts counting, and bedtime applies at once.
  */
@@ -26,21 +26,31 @@ public class WatchTimerReceiver extends BroadcastReceiver {
         WatchTimer.Plan plan = WatchTimer.plan(ctx, now);
         if (!plan.active()) return;
         int stage = intent.getIntExtra("stage", 0);
-        long left = plan.deadline - now;
-        if (stage == WatchTimer.STAGE_OFF && left <= 2_000L) {
-            WatchTimer.turnOff(ctx);
-            return;
-        }
-        if (stage == WatchTimer.STAGE_WARN && left > WatchTimer.COUNTDOWN_MS) {
+        if (WatchTimer.timeIsUp(ctx, now)) {
+            if (stage == WatchTimer.STAGE_AUTO_OFF) {
+                // Nobody answered the "time is up" screen for as long as was chosen.
+                WatchTimer.turnOff(ctx);
+                return;
+            }
+            WatchTimer.markTimeUp(ctx, now);
+            show(ctx, WatchTimerActivity.MODE_TIME_UP);
+        } else if (stage == WatchTimer.STAGE_WARN) {
             show(ctx, WatchTimerActivity.MODE_WARN);
-        } else if (left <= WatchTimer.COUNTDOWN_MS + 2_000L) {
-            show(ctx, WatchTimerActivity.MODE_COUNTDOWN);
         }
         WatchTimer.reschedule(ctx);
     }
 
+    /** The screen can come back after Home or a restart: the launcher asks this whenever it is shown. */
+    static void showIfTimeIsUp(Context ctx) {
+        long now = System.currentTimeMillis();
+        if (!WatchTimer.timeIsUp(ctx, now)) return;
+        WatchTimer.markTimeUp(ctx, now);
+        WatchTimer.reschedule(ctx);
+        show(ctx, WatchTimerActivity.MODE_TIME_UP);
+    }
+
     /** The card over whatever is on screen. Without it, the end still comes at its time. */
-    private static void show(Context ctx, int mode) {
+    static void show(Context ctx, int mode) {
         try {
             ctx.startActivity(new Intent(ctx, WatchTimerActivity.class)
                     .putExtra(WatchTimerActivity.EXTRA_MODE, mode)

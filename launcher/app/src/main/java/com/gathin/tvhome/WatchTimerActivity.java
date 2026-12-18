@@ -19,18 +19,22 @@ import android.widget.TextView;
 import java.util.Locale;
 
 /**
- * The watch timer's card over whatever is playing. A warning in the corner some minutes before the end,
- * which leaves by itself; then, in the middle, the last 30 seconds counting down. Either offers fifteen
- * more minutes (with the parent PIN when it is protected). Back only hides the card: the end comes anyway.
+ * The watch timer over whatever is playing.
+ * <ul>
+ * <li>Warning: a card in the corner some minutes before the end. It leaves by itself.</li>
+ * <li>Time is up: the screen is covered, so whatever played stops behind it. Two ways on: turn the TV off,
+ * or go on watching, which asks for the parent PIN and then how much longer. Back does not get past it, and
+ * Home brings it back.</li>
+ * </ul>
  */
 public class WatchTimerActivity extends Activity {
     static final String EXTRA_MODE = "mode";
-    static final int MODE_WARN = 1, MODE_COUNTDOWN = 2;
+    static final int MODE_WARN = 1, MODE_TIME_UP = 2;
     private static final long WARN_SHOWN_MS = 15_000L;
 
     private final Handler ticks = new Handler(Looper.getMainLooper());
     private TextView time;
-    private TextView title;
+    private TextView autoOff;
     private int mode;
     private final Runnable tick = this::tick;
     private final Runnable leave = this::finish;
@@ -51,131 +55,212 @@ public class WatchTimerActivity extends Activity {
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        mode = intent.getIntExtra(EXTRA_MODE, mode);
+        int next = intent.getIntExtra(EXTRA_MODE, mode);
+        // A warning never replaces "time is up".
+        if (mode == MODE_TIME_UP && next == MODE_WARN) return;
+        mode = next;
         build();
     }
 
     private void build() {
         ticks.removeCallbacksAndMessages(null);
+        if (mode == MODE_TIME_UP) buildTimeUp();
+        else buildWarning();
+        tick();
+    }
+
+    private void buildWarning() {
         float density = getResources().getDisplayMetrics().density;
         Typeface font = getResources().getFont(R.font.inter);
-        boolean countdown = mode == MODE_COUNTDOWN;
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setTag("watch_timer_card");
-        card.setPadding(px(24), px(20), px(24), px(20));
-        card.setBackground(SettingsRows.panel(this, card, density));
-        card.setClipToOutline(true);
-
+        LinearLayout card = card(density, 22, 18);
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView icon = SettingsRows.glyph(this, R.drawable.ic_timer);
-        head.addView(icon, new LinearLayout.LayoutParams(px(24), px(24)));
+        head.addView(SettingsRows.glyph(this, R.drawable.ic_timer), new LinearLayout.LayoutParams(px(24), px(24)));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPadding(px(12), 0, 0, 0);
-        title = text(countdown ? R.string.watch_timer_ending : R.string.watch_timer_soon,
-                TvUiTokens.SETTINGS_ROW_TITLE_SP, TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD);
-        words.addView(title);
-        TextView why = text(0, TvUiTokens.SETTINGS_VALUE_SP, TvUiTokens.TEXT_SECONDARY, font, Typeface.NORMAL);
-        why.setText(reason(this, WatchTimer.plan(this, System.currentTimeMillis()).reason));
+        words.addView(text(getString(R.string.watch_timer_soon), TvUiTokens.SETTINGS_ROW_TITLE_SP,
+                TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD));
+        TextView why = text(reason(this, WatchTimer.plan(this, System.currentTimeMillis()).reason),
+                TvUiTokens.SETTINGS_VALUE_SP, TvUiTokens.TEXT_SECONDARY, font, Typeface.NORMAL);
         why.setPadding(0, px(3), 0, 0);
         words.addView(why);
         head.addView(words);
         card.addView(head);
-
-        time = text(0, countdown ? 56f : 34f, TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD);
+        time = text("", 30f, TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD);
         time.setTag("watch_timer_time");
-        time.setGravity(countdown ? Gravity.CENTER : Gravity.START);
-        time.setPadding(0, px(countdown ? 14 : 10), 0, px(countdown ? 4 : 2));
-        card.addView(time, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (countdown) {
-            TextView then = text(WatchTimer.END_POWER_OFF.equals(WatchTimer.endAction(this))
-                    ? R.string.watch_timer_then_off : R.string.watch_timer_then_sleep,
-                    TvUiTokens.SETTINGS_VALUE_SP, TvUiTokens.TEXT_SECONDARY, font, Typeface.NORMAL);
-            then.setGravity(Gravity.CENTER);
-            card.addView(then, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT));
-        }
-
+        time.setPadding(0, px(10), 0, px(2));
+        card.addView(time);
         LinearLayout buttons = new LinearLayout(this);
         buttons.setGravity(Gravity.END);
-        buttons.setPadding(0, px(16), 0, 0);
-        TextView more = button(getString(R.string.watch_timer_more, WatchTimer.EXTEND_MINUTES), R.drawable.ic_plus,
-                "watch_timer.more", font, this::askForMore);
-        buttons.addView(more, buttonLp(false));
-        TextView done = countdown
-                ? button(getString(R.string.watch_timer_off_now), R.drawable.ic_power, "watch_timer.off", font, () -> {
-                    finish();
-                    WatchTimer.turnOff(getApplicationContext());
-                })
-                : button(getString(R.string.watch_timer_ok), R.drawable.ic_check, "watch_timer.ok", font, this::finish);
-        buttons.addView(done, buttonLp(true));
-        card.addView(buttons, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
+        buttons.setPadding(0, px(12), 0, 0);
+        TextView ok = button(getString(R.string.watch_timer_ok), R.drawable.ic_check, "watch_timer.ok", font, this::finish);
+        buttons.addView(ok, buttonLp(false));
+        card.addView(buttons, matchWidth());
         setContentView(card);
         Window window = getWindow();
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        window.setLayout(px(countdown ? 520 : 440), ViewGroup.LayoutParams.WRAP_CONTENT);
+        window.setLayout(px(400), ViewGroup.LayoutParams.WRAP_CONTENT);
         WindowManager.LayoutParams params = window.getAttributes();
-        params.gravity = countdown ? Gravity.CENTER : Gravity.TOP | Gravity.END;
-        params.x = countdown ? 0 : px(40);
-        params.y = countdown ? 0 : px(40);
+        params.gravity = Gravity.TOP | Gravity.END;
+        params.x = px(40);
+        params.y = px(40);
         window.setAttributes(params);
-        // OK on Off would surprise; the first press lands on "more time" while counting, on OK otherwise.
-        (countdown ? more : done).requestFocus();
-        tick();
-        if (!countdown) ticks.postDelayed(leave, WARN_SHOWN_MS);
+        ok.requestFocus();
+        ticks.postDelayed(leave, WARN_SHOWN_MS);
+    }
+
+    private void buildTimeUp() {
+        float density = getResources().getDisplayMetrics().density;
+        Typeface font = getResources().getFont(R.font.inter);
+        long now = System.currentTimeMillis();
+        WatchTimer.Plan plan = WatchTimer.plan(this, now);
+
+        // The whole screen, darkened: the programme behind stops and cannot be watched past this.
+        android.widget.FrameLayout screen = new android.widget.FrameLayout(this);
+        screen.setTag("watch_timer_screen");
+        screen.setBackgroundColor(0xEB0B1117);
+
+        LinearLayout card = card(density, 32, 28);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView icon = SettingsRows.glyph(this, R.drawable.ic_timer);
+        card.addView(icon, new LinearLayout.LayoutParams(px(44), px(44)));
+        TextView title = text(getString(R.string.watch_timer_ending), 26f, TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, px(14), 0, 0);
+        card.addView(title, matchWidth());
+        TextView why = text(reachedReason(this, plan.reason), TvUiTokens.SETTINGS_ROW_TITLE_SP,
+                TvUiTokens.TEXT_SECONDARY, font, Typeface.NORMAL);
+        why.setGravity(Gravity.CENTER);
+        why.setPadding(0, px(6), 0, 0);
+        card.addView(why, matchWidth());
+
+        // Two small facts: the time now, and how long the TV has been on today.
+        LinearLayout facts = new LinearLayout(this);
+        facts.setGravity(Gravity.CENTER);
+        facts.setPadding(0, px(20), 0, px(4));
+        time = fact(facts, getString(R.string.watch_timer_fact_now), clock(WatchTimerSettings.minuteOfDay(now)), font);
+        fact(facts, getString(R.string.watch_timer_fact_today),
+                minutes(this, (int) (WatchTimer.usedToday(this, now) / 60_000L)), font);
+        card.addView(facts, matchWidth());
+
+        autoOff = text("", TvUiTokens.SETTINGS_VALUE_SP, TvUiTokens.TEXT_SECONDARY, font, Typeface.NORMAL);
+        autoOff.setGravity(Gravity.CENTER);
+        autoOff.setPadding(0, px(8), 0, 0);
+        card.addView(autoOff, matchWidth());
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setGravity(Gravity.CENTER);
+        buttons.setPadding(0, px(22), 0, 0);
+        TextView off = button(getString(R.string.watch_timer_turn_off_tv), R.drawable.ic_power, "watch_timer.off", font, () -> {
+            finish();
+            WatchTimer.turnOff(getApplicationContext());
+        });
+        buttons.addView(off, buttonLp(false));
+        boolean pin = WatchTimer.pinProtected(this);
+        TextView more = button(getString(R.string.watch_timer_continue), pin ? R.drawable.ic_lock : R.drawable.ic_play,
+                "watch_timer.continue", font, this::askToContinue);
+        buttons.addView(more, buttonLp(true));
+        card.addView(buttons, matchWidth());
+        if (pin) {
+            TextView note = text(getString(R.string.watch_timer_continue_pin_note), TvUiTokens.SETTINGS_HINT_SP,
+                    TvUiTokens.TEXT_SECONDARY, font, Typeface.NORMAL);
+            note.setGravity(Gravity.CENTER);
+            note.setPadding(0, px(12), 0, 0);
+            card.addView(note, matchWidth());
+        }
+
+        android.widget.FrameLayout.LayoutParams cardLp = new android.widget.FrameLayout.LayoutParams(
+                px(560), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        screen.addView(card, cardLp);
+        setContentView(screen);
+        Window window = getWindow();
+        window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        WindowManager.LayoutParams params = window.getAttributes();
+        params.gravity = Gravity.CENTER;
+        params.x = 0;
+        params.y = 0;
+        window.setAttributes(params);
+        // OK alone turns the TV off; going on needs a choice and, usually, the PIN.
+        off.requestFocus();
     }
 
     private void tick() {
         long now = System.currentTimeMillis();
         WatchTimer.Plan plan = WatchTimer.plan(this, now);
-        long left = plan.deadline - now;
-        if (!plan.active()) {
-            finish();  // turned off from settings, or more time was given elsewhere
+        if (!plan.active() || (mode == MODE_TIME_UP && !WatchTimer.timeIsUp(this, now))) {
+            finish();  // turned off in settings, or more time was given elsewhere
             return;
         }
-        if (mode == MODE_COUNTDOWN) {
-            long seconds = Math.max(0L, (left + 999) / 1000);
-            time.setText(String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60));
-            if (seconds == 0) {
-                title.setText(R.string.watch_timer_turning_off);
-                ticks.postDelayed(leave, 4000);
-                return;
+        if (mode == MODE_TIME_UP) {
+            time.setText(clock(WatchTimerSettings.minuteOfDay(now)));
+            int wait = WatchTimer.autoOffMinutes(this);
+            long shown = WatchTimer.timeUpAt(this);
+            if (wait > 0 && shown > 0) {
+                autoOff.setText(getString(R.string.watch_timer_auto_off_in,
+                        WatchTimerSettings.countdown(shown + wait * 60_000L - now)));
+                autoOff.setVisibility(View.VISIBLE);
+            } else {
+                autoOff.setVisibility(View.GONE);
             }
+            ticks.postDelayed(tick, 1000);
         } else {
-            long minutes = Math.max(1L, (left + 59_999) / 60_000);
+            long minutes = Math.max(1L, (plan.deadline - now + 59_999) / 60_000);
             time.setText(getResources().getQuantityString(R.plurals.watch_timer_minutes_left, (int) minutes, (int) minutes));
+            ticks.postDelayed(tick, 5000);
         }
-        ticks.postDelayed(tick, mode == MODE_COUNTDOWN ? 250 : 5000);
     }
 
-    private void askForMore() {
-        Runnable give = () -> {
-            WatchTimer.extend(getApplicationContext(), WatchTimer.EXTEND_MINUTES);
-            TvFeedback.show(getApplicationContext(),
-                    getString(R.string.watch_timer_more_given, WatchTimer.EXTEND_MINUTES), android.widget.Toast.LENGTH_LONG);
-            finish();
+    /** The PIN, then how much longer: the watch timer's own picker, over this screen. */
+    private void askToContinue() {
+        Runnable choose = () -> {
+            ValuePicker.Spec spec = new ValuePicker.Spec();
+            spec.icon = R.drawable.ic_timer;
+            spec.title = getString(R.string.watch_timer_continue_title);
+            spec.summary = getString(R.string.watch_timer_continue_summary);
+            spec.value = 30;
+            spec.min = 5;
+            spec.max = 360;
+            spec.step = 5;
+            spec.quick = new int[]{15, 30, 60, 90, 120};
+            spec.label = minutes -> minutes(this, minutes);
+            spec.hint = minutes -> getString(R.string.watch_timer_until,
+                    clock(WatchTimerSettings.minuteOfDay(System.currentTimeMillis() + minutes * 60_000L)));
+            spec.action = getString(R.string.watch_timer_continue_action);
+            ValuePicker.show(this, spec, minutes -> {
+                WatchTimer.extend(getApplicationContext(), minutes);
+                TvFeedback.show(getApplicationContext(), getString(R.string.watch_timer_until,
+                        clock(WatchTimerSettings.minuteOfDay(System.currentTimeMillis() + minutes * 60_000L))),
+                        android.widget.Toast.LENGTH_LONG);
+                finish();
+            });
         };
         if (!WatchTimer.pinProtected(this)) {
-            give.run();
+            choose.run();
             return;
         }
-        ticks.removeCallbacks(leave);
         ChildModeManager.promptPin(this, getString(R.string.watch_timer_pin_title),
-                getString(R.string.watch_timer_pin_message, WatchTimer.EXTEND_MINUTES), new ChildModeManager.PinCallback() {
+                getString(R.string.watch_timer_pin_continue), new ChildModeManager.PinCallback() {
                     @Override public void onSuccess() {
-                        give.run();
+                        choose.run();
                     }
 
-                    @Override public void onCancelled() {
-                        if (mode == MODE_WARN) ticks.postDelayed(leave, WARN_SHOWN_MS);
-                    }
+                    @Override public void onCancelled() { }
                 });
+    }
+
+    /** Why time is up, in a sentence. */
+    static String reachedReason(Context ctx, int reason) {
+        switch (reason) {
+            case WatchTimer.REASON_SESSION:
+                return ctx.getString(R.string.watch_timer_reached_session);
+            case WatchTimer.REASON_DAILY:
+                return ctx.getString(R.string.watch_timer_reached_daily, minutes(ctx, WatchTimer.dailyLimit(ctx)));
+            case WatchTimer.REASON_BEDTIME:
+                return ctx.getString(R.string.watch_timer_reached_bedtime,
+                        clock(WatchTimer.bedStart(ctx)), clock(WatchTimer.bedEnd(ctx)));
+            default:
+                return "";
+        }
     }
 
     /** Why the TV turns off, in a few words. */
@@ -206,6 +291,12 @@ public class WatchTimerActivity extends Activity {
     }
 
     @Override
+    public void onBackPressed() {
+        if (mode == MODE_TIME_UP) return;  // only a choice gets past it
+        super.onBackPressed();
+    }
+
+    @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         // Any key while the warning shows keeps it a moment longer.
         if (mode == MODE_WARN && event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -221,14 +312,45 @@ public class WatchTimerActivity extends Activity {
         super.onDestroy();
     }
 
-    private TextView text(int res, float sp, int color, Typeface font, int style) {
+    private TextView text(String value, float sp, int color, Typeface font, int style) {
         TextView view = new TextView(this);
-        if (res != 0) view.setText(res);
+        view.setText(value);
         view.setTextSize(sp);
         view.setTextColor(color);
         view.setTypeface(font, style);
         view.setIncludeFontPadding(false);
         return view;
+    }
+
+    private LinearLayout card(float density, int padH, int padV) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setTag("watch_timer_card");
+        card.setPadding(px(padH), px(padV), px(padH), px(padV));
+        card.setBackground(SettingsRows.panel(this, card, density));
+        card.setClipToOutline(true);
+        return card;
+    }
+
+    /** A small label over a larger value, side by side with the others. Returns the value. */
+    private TextView fact(LinearLayout row, String label, String value, Typeface font) {
+        LinearLayout block = new LinearLayout(this);
+        block.setOrientation(LinearLayout.VERTICAL);
+        block.setGravity(Gravity.CENTER);
+        block.setPadding(px(22), 0, px(22), 0);
+        TextView small = text(label.toUpperCase(Locale.getDefault()), TvUiTokens.SETTINGS_EYEBROW_SP,
+                TvUiTokens.TEXT_SECONDARY, font, Typeface.BOLD);
+        small.setLetterSpacing(0.14f);
+        block.addView(small);
+        TextView big = text(value, 22f, TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD);
+        big.setPadding(0, px(6), 0, 0);
+        block.addView(big);
+        row.addView(block);
+        return big;
+    }
+
+    private static LinearLayout.LayoutParams matchWidth() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
     private TextView button(String label, int icon, String tag, Typeface font, Runnable action) {

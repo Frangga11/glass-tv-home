@@ -60,15 +60,29 @@ public class WatchTimerTest {
         assertEquals(at(21, 0), plan.deadline);
     }
 
-    @Test public void warningThenCountdownThenOff() {
+    @Test public void warningThenTimeIsUpAndNeverOffUnlessChosen() {
         long now = at(19, 0);
         long end = now + 20 * MIN;
         assertArrayEquals(new long[]{WatchTimer.STAGE_WARN, end - 5 * MIN}, WatchTimer.nextStage(now, end, 5 * MIN));
-        assertArrayEquals(new long[]{WatchTimer.STAGE_COUNTDOWN, end - 30_000L},
-                WatchTimer.nextStage(end - 5 * MIN, end, 5 * MIN));
-        assertArrayEquals(new long[]{WatchTimer.STAGE_OFF, end}, WatchTimer.nextStage(end - 30_000L, end, 5 * MIN));
-        // A limit already used up when the TV is turned on: off now, after the countdown card.
-        assertArrayEquals(new long[]{WatchTimer.STAGE_OFF, now}, WatchTimer.nextStage(now, now, 5 * MIN));
+        assertArrayEquals(new long[]{WatchTimer.STAGE_TIME_UP, end}, WatchTimer.nextStage(end - 5 * MIN, end, 5 * MIN));
+        // Time already up when the TV is turned on: the screen shows at once.
+        assertArrayEquals(new long[]{WatchTimer.STAGE_TIME_UP, now + 1000}, WatchTimer.afterTimeUp(now, 0, 0));
+        // Once it showed, the TV stays on until someone chooses...
+        assertNull(WatchTimer.afterTimeUp(now + MIN, now, 0));
+        // ...unless standby after a wait without an answer was chosen.
+        assertArrayEquals(new long[]{WatchTimer.STAGE_AUTO_OFF, now + 10 * MIN},
+                WatchTimer.afterTimeUp(now + MIN, now, 10 * MIN));
+    }
+
+    @Test public void moreTimeCoversWhicheverLimitRanOut() {
+        long late = at(22, 10);
+        // Bedtime, with thirty minutes given by a parent: until then, and then time is up again.
+        WatchTimer.Plan plan = WatchTimer.plan(late, 0, 120, 200 * MIN, 0, true, 21 * 60, 5 * 60, 0,
+                late + 30 * MIN, clock());
+        assertEquals(late + 30 * MIN, plan.deadline);
+        plan = WatchTimer.plan(late + 31 * MIN, 0, 120, 231 * MIN, 0, true, 21 * 60, 5 * 60, 0,
+                late + 30 * MIN, clock());
+        assertEquals(late + 31 * MIN, plan.deadline);
     }
 
     @Test public void countdownTextAndClock() {

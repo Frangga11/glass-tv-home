@@ -36,7 +36,7 @@ final class ValuePicker {
         String action;
     }
 
-    static void show(MainActivity activity, Spec spec, IntConsumer chosen) {
+    static void show(android.app.Activity activity, Spec spec, IntConsumer chosen) {
         float density = activity.getResources().getDisplayMetrics().density;
         Typeface font = activity.getResources().getFont(R.font.inter);
         int[] value = {clamp(spec, spec.value)};

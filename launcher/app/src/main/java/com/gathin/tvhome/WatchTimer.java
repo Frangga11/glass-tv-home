@@ -20,17 +20,17 @@ import java.util.Locale;
  * <li>a daily limit, counted only while the screen is on and starting afresh at midnight,</li>
  * <li>bedtime: between two clock times the TV turns itself off, also when someone turns it on again.</li>
  * </ul>
- * Before the end a card warns, then counts the last 30 seconds down, then the TV goes to standby (or is
- * powered off). Each step is one exact alarm, so nothing runs in between. With a parent PIN set, more time
- * needs that PIN. Turning the TV off needs the Home button service or the TV's debugging service.
+ * Some minutes before the end a card warns in the corner. At the end the TV does not switch off by itself:
+ * a "time is up" screen covers whatever plays, with two ways on: turn the TV off, or go on watching, which
+ * asks for the parent PIN and then for how much longer. Only if nobody answers for a set time (off unless
+ * chosen) does the TV go to standby. Each step is one exact alarm, so nothing runs in between.
  */
 final class WatchTimer {
     private static final String TAG = "TvHome.WatchTimer";
     static final String PREFS = "watch_timer";
 
     static final String ACTION_ALARM = "id.dempo.home.WATCH_TIMER";
-    static final int STAGE_WARN = 1, STAGE_COUNTDOWN = 2, STAGE_OFF = 3;
-    static final long COUNTDOWN_MS = 30_000L;
+    static final int STAGE_WARN = 1, STAGE_TIME_UP = 2, STAGE_AUTO_OFF = 3;
     static final int EXTEND_MINUTES = 15;
 
     static final int REASON_NONE = 0, REASON_SESSION = 1, REASON_DAILY = 2, REASON_BEDTIME = 3;
@@ -43,6 +43,12 @@ final class WatchTimer {
     private static final String BEDTIME = "bedtime", BED_START = "bed_start", BED_END = "bed_end",
             BED_SNOOZE = "bed_snooze";
     private static final String WARN_MINUTES = "warn_minutes", END_ACTION = "end_action", PIN = "pin";
+    /** Watching allowed until then, whatever the limits say: given with the PIN after time ran out. */
+    private static final String GRANT_UNTIL = "grant_until";
+    /** Minutes the "time is up" screen waits for an answer before standby; 0: it waits for ever. */
+    private static final String AUTO_OFF = "auto_off";
+    /** When the "time is up" screen first showed for the limit that ran out; 0 while time is left. */
+    private static final String TIME_UP_AT = "time_up_at";
 
     private WatchTimer() { }
 
@@ -59,13 +65,20 @@ final class WatchTimer {
     static int bedStart(Context ctx) { return prefs(ctx).getInt(BED_START, 21 * 60); }
     static int bedEnd(Context ctx) { return prefs(ctx).getInt(BED_END, 5 * 60); }
     static int warnMinutes(Context ctx) { return prefs(ctx).getInt(WARN_MINUTES, 5); }
+    static int autoOffMinutes(Context ctx) { return prefs(ctx).getInt(AUTO_OFF, 0); }
+
+    static void setAutoOffMinutes(Context ctx, int minutes) {
+        prefs(ctx).edit().putInt(AUTO_OFF, Math.max(0, minutes)).commit();
+        reschedule(ctx);
+    }
+
     static String endAction(Context ctx) { return prefs(ctx).getString(END_ACTION, END_SLEEP); }
     /** More time needs the parent PIN. On by default, so a child cannot simply add time. */
     static boolean pinProtected(Context ctx) { return prefs(ctx).getBoolean(PIN, true); }
 
     static void startSession(Context ctx, int minutes, long now) {
         prefs(ctx).edit().putInt(SESSION_MINUTES, minutes)
-                .putLong(SESSION_END, now + minutes * 60_000L).commit();
+                .putLong(SESSION_END, now + minutes * 60_000L).putLong(TIME_UP_AT, 0L).putLong(GRANT_UNTIL, 0L).commit();
         reschedule(ctx);
     }
 
@@ -144,6 +157,21 @@ final class WatchTimer {
      */
     static Plan plan(long now, long sessionEnd, int dailyLimitMinutes, long usedToday, long extraToday,
                      boolean bedtime, int bedStart, int bedEnd, long bedSnooze, Calendar clock) {
+        return plan(now, sessionEnd, dailyLimitMinutes, usedToday, extraToday, bedtime, bedStart, bedEnd,
+                bedSnooze, 0L, clock);
+    }
+
+    /** @param grantUntil no limit ends before this; 0 for none */
+    static Plan plan(long now, long sessionEnd, int dailyLimitMinutes, long usedToday, long extraToday,
+                     boolean bedtime, int bedStart, int bedEnd, long bedSnooze, long grantUntil, Calendar clock) {
+        Plan plan = earliest(now, sessionEnd, dailyLimitMinutes, usedToday, extraToday, bedtime, bedStart, bedEnd,
+                bedSnooze, clock);
+        if (plan.active() && grantUntil > plan.deadline) return new Plan(grantUntil, plan.reason);
+        return plan;
+    }
+
+    private static Plan earliest(long now, long sessionEnd, int dailyLimitMinutes, long usedToday, long extraToday,
+                                 boolean bedtime, int bedStart, int bedEnd, long bedSnooze, Calendar clock) {
         long best = Long.MAX_VALUE;
         int reason = REASON_NONE;
         if (sessionEnd > 0) {
@@ -199,17 +227,36 @@ final class WatchTimer {
         long extra = today.equals(p.getString(USED_DAY, "")) ? p.getLong(EXTRA_MS, 0L) : 0L;
         return plan(now, sessionEnd, p.getInt(DAILY_LIMIT, 0), usedToday(ctx, now), extra,
                 p.getBoolean(BEDTIME, false), p.getInt(BED_START, 21 * 60), p.getInt(BED_END, 5 * 60),
-                p.getLong(BED_SNOOZE, 0L), Calendar.getInstance());
+                p.getLong(BED_SNOOZE, 0L), p.getLong(GRANT_UNTIL, 0L), Calendar.getInstance());
     }
 
-    /** Which step is due next, and when: the warning, the countdown, then off. */
+    /** Which step is due next while time is left, and when: the warning, then "time is up". */
     static long[] nextStage(long now, long deadline, long warnMs) {
         if (deadline == Long.MAX_VALUE) return null;
-        if (warnMs > COUNTDOWN_MS && deadline - warnMs > now + 1000) {
-            return new long[]{STAGE_WARN, deadline - warnMs};
-        }
-        if (deadline - COUNTDOWN_MS > now + 1000) return new long[]{STAGE_COUNTDOWN, deadline - COUNTDOWN_MS};
-        return new long[]{STAGE_OFF, Math.max(deadline, now)};
+        if (warnMs > 0 && deadline - warnMs > now + 1000) return new long[]{STAGE_WARN, deadline - warnMs};
+        return new long[]{STAGE_TIME_UP, Math.max(deadline, now + 1000)};
+    }
+
+    /** After "time is up" showed at {@code shownAt}: standby when nobody answered, only if that was chosen. */
+    static long[] afterTimeUp(long now, long shownAt, long autoOffMs) {
+        if (shownAt <= 0) return new long[]{STAGE_TIME_UP, now + 1000};
+        if (autoOffMs <= 0) return null;
+        return new long[]{STAGE_AUTO_OFF, Math.max(now + 1000, shownAt + autoOffMs)};
+    }
+
+    static void markTimeUp(Context ctx, long now) {
+        if (prefs(ctx).getLong(TIME_UP_AT, 0L) == 0L) prefs(ctx).edit().putLong(TIME_UP_AT, now).commit();
+    }
+
+    /** When "time is up" first showed, or 0. */
+    static long timeUpAt(Context ctx) {
+        return prefs(ctx).getLong(TIME_UP_AT, 0L);
+    }
+
+    /** Time is up and nobody has given more: the "time is up" screen belongs in front. */
+    static boolean timeIsUp(Context ctx, long now) {
+        Plan plan = plan(ctx, now);
+        return plan.active() && plan.deadline <= now + 1000;
     }
 
     // ---------------------------------------------------------------- screen time
@@ -252,7 +299,8 @@ final class WatchTimer {
         long now = System.currentTimeMillis();
         SharedPreferences p = prefs(ctx);
         long used = usedToday(ctx, now);
-        SharedPreferences.Editor e = p.edit().putLong(ON_SINCE, 0L).putLong(USED_MS, used).putLong(SESSION_END, 0L);
+        SharedPreferences.Editor e = p.edit().putLong(ON_SINCE, 0L).putLong(USED_MS, used).putLong(SESSION_END, 0L)
+                .putLong(TIME_UP_AT, 0L).putLong(GRANT_UNTIL, 0L);
         String today = day(now);
         if (!today.equals(p.getString(USED_DAY, ""))) e.putString(USED_DAY, today).putLong(EXTRA_MS, 0L);
         e.commit();
@@ -290,29 +338,16 @@ final class WatchTimer {
 
     // ---------------------------------------------------------------- more time
 
-    /** Fifteen more minutes for whatever ends first. */
+    /**
+     * Watching goes on for {@code minutes} from now (or from the end, before it), whichever limit stopped it:
+     * one grant covers the sitting's timer, the daily limit and bedtime alike.
+     */
     static void extend(Context ctx, int minutes) {
         long now = System.currentTimeMillis();
         Plan plan = plan(ctx, now);
-        SharedPreferences p = prefs(ctx);
-        long more = minutes * 60_000L;
-        SharedPreferences.Editor e = p.edit();
-        if (plan.reason == REASON_SESSION) {
-            e.putLong(SESSION_END, Math.max(plan.deadline, now) + more);
-        } else if (plan.reason == REASON_DAILY) {
-            String today = day(now);
-            long extra = p.getLong(EXTRA_MS, 0L);
-            if (!today.equals(p.getString(USED_DAY, ""))) {
-                // A new day: what is counted so far today is the sitting that is on now.
-                e.putString(USED_DAY, today).putLong(USED_MS, 0L);
-                extra = 0L;
-            }
-            // A limit already used up gives fifteen minutes from now, not from when it ran out.
-            long overdue = Math.max(0L, now - plan.deadline);
-            e.putLong(EXTRA_MS, extra + overdue + more);
-        } else if (plan.reason == REASON_BEDTIME) {
-            e.putLong(BED_SNOOZE, Math.max(plan.deadline, now) + more);
-        }
+        long from = plan.active() ? Math.max(plan.deadline, now) : now;
+        SharedPreferences.Editor e = prefs(ctx).edit().putLong(TIME_UP_AT, 0L).putLong(GRANT_UNTIL, from + minutes * 60_000L);
+        if (sessionEnd(ctx) > 0 && sessionEnd(ctx) <= now) e.putLong(SESSION_END, 0L);
         e.commit();
         reschedule(ctx);
     }
@@ -326,7 +361,9 @@ final class WatchTimer {
         long now = System.currentTimeMillis();
         Plan plan = plan(ctx, now);
         if (!plan.active()) return;
-        long[] stage = nextStage(now, plan.deadline, warnMinutes(ctx) * 60_000L);
+        long[] stage = plan.deadline <= now + 1000
+                ? afterTimeUp(now, timeUpAt(ctx), autoOffMinutes(ctx) * 60_000L)
+                : nextStage(now, plan.deadline, warnMinutes(ctx) * 60_000L);
         if (stage == null) return;
         AlarmManager am = ctx.getSystemService(AlarmManager.class);
         if (am == null) return;
@@ -355,8 +392,8 @@ final class WatchTimer {
     static void turnOff(Context ctx) {
         long now = System.currentTimeMillis();
         Plan plan = plan(ctx, now);
-        prefs(ctx).edit().putLong(SESSION_END, 0L).commit();
-        Log.i(TAG, "time is up (reason " + plan.reason + "): turning the TV off");
+        prefs(ctx).edit().putLong(SESSION_END, 0L).putLong(TIME_UP_AT, 0L).putLong(GRANT_UNTIL, 0L).commit();
+        Log.i(TAG, "turning the TV off (reason " + plan.reason + ")");
         if (END_POWER_OFF.equals(endAction(ctx)) && HomeKeyService.turnOffTv(ctx)) return;
         if (HomeKeyService.sleepScreen()) return;
         CacheCleaner.run(ctx, CacheCleaner.sleepCommand(), result ->

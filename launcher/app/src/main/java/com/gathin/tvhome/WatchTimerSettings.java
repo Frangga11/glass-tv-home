@@ -152,6 +152,11 @@ final class WatchTimerSettings {
                 activity.getString(R.string.watch_timer_warn_summary),
                 () -> warnLabel(activity, WatchTimer.warnMinutes(activity)),
                 () -> guarded(activity, () -> pickWarn(activity, refresh))));
+        page.addView(buildCardRow(activity, density, font, "timer.auto-off",
+                activity.getString(R.string.watch_timer_auto_off_title),
+                activity.getString(R.string.watch_timer_auto_off_summary),
+                () -> autoOffLabel(activity, WatchTimer.autoOffMinutes(activity)),
+                () -> guarded(activity, () -> pickAutoOff(activity, refresh))));
         page.addView(buildCardRow(activity, density, font, "timer.end",
                 activity.getString(R.string.watch_timer_end_title),
                 activity.getString(R.string.watch_timer_end_summary),
@@ -299,6 +304,25 @@ final class WatchTimerSettings {
                     refresh.run();
                 });
         sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
+
+    private static void pickAutoOff(MainActivity activity, Runnable refresh) {
+        SettingsSheet sheet = new SettingsSheet(activity, R.drawable.ic_sleep,
+                activity.getString(R.string.watch_timer_auto_off_title),
+                activity.getString(R.string.watch_timer_auto_off_summary));
+        int current = WatchTimer.autoOffMinutes(activity);
+        for (int minutes : new int[]{0, 5, 10, 30}) {
+            sheet.choice("timer.auto-off." + minutes, 0, autoOffLabel(activity, minutes), null, minutes == current, () -> {
+                WatchTimer.setAutoOffMinutes(activity, minutes);
+                refresh.run();
+            });
+        }
+        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+    }
+
+    private static String autoOffLabel(MainActivity activity, int minutes) {
+        return minutes == 0 ? activity.getString(R.string.watch_timer_auto_off_never)
+                : activity.getString(R.string.watch_timer_auto_off_after, WatchTimerActivity.minutes(activity, minutes));
     }
 
     private static String warnLabel(MainActivity activity, int minutes) {

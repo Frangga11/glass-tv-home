@@ -256,6 +256,7 @@ public class SettingsPopupTest {
             {NavigationState.TAB_PROFILE, 4, "timer.daily"},
             {NavigationState.TAB_PROFILE, 4, "timer.bed-start"},
             {NavigationState.TAB_PROFILE, 4, "timer.end"},
+            {NavigationState.TAB_PROFILE, 4, "timer.auto-off"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.default-launcher"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.default-launcher>launcher.adb"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key"},
@@ -442,27 +443,45 @@ public class SettingsPopupTest {
         assertFalse(editor.isShowing());
     }
 
-    /** The watch timer's countdown card, as it shows over a video. */
-    @Test public void theWatchTimerCardCountsDown() throws Exception {
-        WatchTimer.startSession(home, 1, System.currentTimeMillis() - 40_000L);
-        for (int mode : new int[]{WatchTimerActivity.MODE_WARN, WatchTimerActivity.MODE_COUNTDOWN}) {
-            android.content.Intent intent = new android.content.Intent(home, WatchTimerActivity.class)
-                    .putExtra(WatchTimerActivity.EXTRA_MODE, mode);
-            WatchTimerActivity card = Robolectric.buildActivity(WatchTimerActivity.class, intent).setup().get();
-            settle();
-            View decor = card.getWindow().getDecorView();
-            int width = Math.round((mode == WatchTimerActivity.MODE_WARN ? 440 : 520) * 2f);
-            decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.AT_MOST));
-            decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
-            assertNotNull(decor.findViewWithTag("watch_timer_card"));
-            assertNotNull("the remote starts somewhere", decor.findFocus());
-            File pictures = new File("build/test-results/testReleaseUnitTest/popup");
-            pictures.mkdirs();
-            picture(decor, new File(pictures, "screen-timer-card-" + mode + ".png"));
-            card.finish();
-        }
+    /** The watch timer's warning, and its "time is up" screen over a video. */
+    @Test public void theWatchTimerWarnsThenAsks() throws Exception {
+        File pictures = new File("build/test-results/testReleaseUnitTest/popup");
+        pictures.mkdirs();
+        WatchTimer.startSession(home, 30, System.currentTimeMillis() - 26 * 60_000L);
+        WatchTimerActivity warning = showCard(WatchTimerActivity.MODE_WARN, 400 * 2, pictures);
+        assertEquals("watch_timer.ok", String.valueOf(warning.getWindow().getDecorView().findFocus().getTag()));
+        warning.finish();
+        WatchTimer.startSession(home, 30, System.currentTimeMillis() - 31 * 60_000L);
+        assertTrue(WatchTimer.timeIsUp(home, System.currentTimeMillis()));
+        WatchTimerActivity up = showCard(WatchTimerActivity.MODE_TIME_UP, 1920, pictures);
+        View decor = up.getWindow().getDecorView();
+        assertEquals("OK alone turns it off", "watch_timer.off", String.valueOf(decor.findFocus().getTag()));
+        assertNotNull(decor.findViewWithTag("watch_timer.continue"));
+        up.onBackPressed();
+        assertFalse("Back does not get past it", up.isFinishing());
+        // Going on: the PIN first, then how long.
+        decor.findViewWithTag("watch_timer.continue").performClick();
+        settle();
+        WatchTimer.extend(home, 30);
+        assertFalse(WatchTimer.timeIsUp(home, System.currentTimeMillis()));
+        up.finish();
         WatchTimer.stopSession(home);
+    }
+
+    private WatchTimerActivity showCard(int mode, int width, File pictures) throws Exception {
+        android.content.Intent intent = new android.content.Intent(home, WatchTimerActivity.class)
+                .putExtra(WatchTimerActivity.EXTRA_MODE, mode);
+        WatchTimerActivity card = Robolectric.buildActivity(WatchTimerActivity.class, intent).setup().get();
+        settle();
+        View decor = card.getWindow().getDecorView();
+        decor.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                mode == WatchTimerActivity.MODE_TIME_UP ? View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
+                        : View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.AT_MOST));
+        decor.layout(0, 0, decor.getMeasuredWidth(), decor.getMeasuredHeight());
+        assertNotNull(decor.findViewWithTag("watch_timer_card"));
+        assertNotNull("the remote starts somewhere", decor.findFocus());
+        picture(decor, new File(pictures, "screen-timer-" + (mode == WatchTimerActivity.MODE_TIME_UP ? "up" : "warn") + ".png"));
+        return card;
     }
 
     /** The two Home capsules divide on the same vertical line, whatever the weather says. */

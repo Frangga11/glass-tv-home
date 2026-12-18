@@ -1785,6 +1785,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     @Override
     protected void onResume() {
         super.onResume();
+        // Home is no way around the watch timer: when time is up, its screen comes back in front.
+        WatchTimerReceiver.showIfTimeIsUp(this);
         activityResumed = true;
         standbyCoordinator = StandbyCoordinator.get(this);
         standbyCoordinator.bindHome(this);
