@@ -700,12 +700,12 @@ adb shell pm disable-user --user 0 %1$s</string>
     <plurals name="profile_count_value">
         <item quantity="other">%1$d profil</item>
     </plurals>
-    <string name="settings_page_home">Dock, informasi, dan suara navigasi.</string>
+    <string name="settings_page_home">Dock, aplikasi, informasi, dan azan.</string>
     <string name="settings_page_appearance">Wallpaper dan efek visual.</string>
     <string name="settings_page_prayer">Lokasi, azan, dan jadwal di layar utama.</string>
     <string name="settings_page_standby">Jam dan foto saat TV tidak dipakai.</string>
-    <string name="settings_page_device">Remote, daya, perawatan, dan informasi TV.</string>
-    <string name="settings_page_general">Lokasi, azan, bahasa, pembaruan, dan bantuan.</string>
+    <string name="settings_page_device">Remote, suara, daya, dan perawatan TV.</string>
+    <string name="settings_page_general">Lokasi, bahasa, pembaruan, spesifikasi, dan bantuan.</string>
     <string name="azan_sheet_summary">Pengingat saat waktu salat tiba, di atas aplikasi apa pun.</string>
     <string name="azan_master_title">Pengingat waktu salat</string>
     <string name="azan_master_summary">Kartu azan muncul di layar. Tutup dengan OK atau Kembali.</string>
@@ -1054,4 +1054,5 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="azan_audio_downloading">%1$s dipilih. Mengunduh suaranya…</string>
     <string name="azan_audio_ready">Suara %1$s siap.</string>
     <string name="azan_audio_failed">Suara %1$s belum bisa diunduh. Sampai berhasil, azan memakai bunyi lonceng; dicoba lagi otomatis.</string>
+    <string name="settings_section_location">Lokasi TV</string>
 </resources>

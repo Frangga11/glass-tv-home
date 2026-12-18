@@ -261,7 +261,31 @@ public final class ModernSettingsDialog {
         menuList.setClipChildren(false);
         menuList.setClipToPadding(false);
         leftScroll.addView(menuList);
+        // Search heads the categories, under the brand; the categories follow, Profile's top level with the
+        // top of the page's first box (the profile card), measured once the page is laid out.
+        leftCol.addView(searchBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP * density)));
+        View categoriesTop = new View(activity);
+        categoriesTop.setTag("settings.categories-top");
+        leftCol.addView(categoriesTop, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (10 * density)));
         leftCol.addView(leftScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        rightContent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (NavigationState.normalizeSettingsTab(activeTab[0]) != TAB_PROFILE || rightContent.getChildCount() < 2
+                    || menuList.getChildCount() == 0) return;
+            View firstBox = rightContent.getChildAt(1);
+            View firstTab = menuList.getChildAt(0);
+            int[] box = new int[2], tabAt = new int[2];
+            firstBox.getLocationInWindow(box);
+            firstTab.getLocationInWindow(tabAt);
+            int shift = box[1] - tabAt[1];
+            if (Math.abs(shift) < 1) return;
+            ViewGroup.LayoutParams gap = categoriesTop.getLayoutParams();
+            int height = Math.max(0, gap.height + shift);
+            if (height == gap.height) return;
+            gap.height = height;
+            categoriesTop.post(() -> categoriesTop.setLayoutParams(gap));
+        });
 
         class NavItem {
             final int tabId;
@@ -756,18 +780,11 @@ public final class ModernSettingsDialog {
                             activity.showAyah(WeeklyAyah.last(activity));
                             if (isChecked) activity.updateAyah();
                         }));
+                rightContent.addView(buildCardRow(activity, density, outfit, "prayer.azan",
+                        activity.getString(R.string.azan_settings_row_title),
+                        activity.getString(R.string.azan_settings_row_summary), null,
+                        activity::showAzanSettingsDialog));
 
-                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_sound));
-                rightContent.addView(buildCardRow(activity, density, outfit, "home.interface-sound",
-                        activity.getString(R.string.interface_sound_title),
-                        activity.getString(R.string.interface_sound_summary),
-                        () -> SoundEffects.getThemeDisplayName(SoundEffects.getActiveTheme(activity), activity),
-                        activity::showSoundEffectsDialog));
-                rightContent.addView(buildCardRow(activity, density, outfit, "home.interface-sound-volume",
-                        activity.getString(R.string.sound_volume_title),
-                        activity.getString(R.string.sound_volume_summary),
-                        () -> activity.getString(R.string.sound_volume_value, SoundEffects.volume(activity)),
-                        () -> activity.showSoundVolumeDialog(null)));
                 chainBelowSubtabs(rightContent, homeStrip, homeTabs[homeSubtab[0]]);
                 }
 
@@ -1026,6 +1043,18 @@ public final class ModernSettingsDialog {
                                 R.string.notification_access_purpose, R.string.notification_access_page,
                                 ModernSettingsDialog::refreshPane)));
 
+                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_sound));
+                rightContent.addView(buildCardRow(activity, density, outfit, "home.interface-sound",
+                        activity.getString(R.string.interface_sound_title),
+                        activity.getString(R.string.interface_sound_summary),
+                        () -> SoundEffects.getThemeDisplayName(SoundEffects.getActiveTheme(activity), activity),
+                        activity::showSoundEffectsDialog));
+                rightContent.addView(buildCardRow(activity, density, outfit, "home.interface-sound-volume",
+                        activity.getString(R.string.sound_volume_title),
+                        activity.getString(R.string.sound_volume_summary),
+                        () -> activity.getString(R.string.sound_volume_value, SoundEffects.volume(activity)),
+                        () -> activity.showSoundVolumeDialog(null)));
+
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.power_maintenance_section));
                 rightContent.addView(buildCardRow(activity, density, outfit, "device.power",
                         activity.getString(R.string.power_tv_title), activity.getString(R.string.power_tv_summary), null,
@@ -1037,19 +1066,14 @@ public final class ModernSettingsDialog {
                         activity.getString(R.string.clear_tv_cache_title), activity.getString(R.string.clear_tv_cache_summary), null,
                         activity::showCleanTvCacheDialog));
 
-                addSectionHeader(rightContent, outfit, activity.getString(R.string.device_information_section));
-                // Everything about this TV in one popup of tiles, read from Android when it opens.
-                rightContent.addView(buildCardRow(activity, density, outfit, "device.information",
-                        activity.getString(R.string.device_specs_title), activity.getString(R.string.device_specs_row_summary),
-                        DeviceInfoSheet::model, () -> DeviceInfoSheet.show(activity)));
 
             } else if (tab == TAB_GENERAL) {
                 // === TAB: LANGUAGE, UPDATES, HELP ===
                 rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_settings,
                         activity.getString(R.string.settings_tab_general), activity.getString(R.string.settings_page_general), null));
 
-                // Where the TV is (prayer times, weather and air quality) and the call to prayer.
-                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_prayer_times));
+                // Where the TV is: prayer times, weather and air quality follow it.
+                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_location));
                 rightContent.addView(buildCardRow(activity, density, outfit, "prayer.location",
                         activity.getString(R.string.location_prayer_title),
                         activity.getString(R.string.location_prayer_summary), () -> {
@@ -1057,10 +1081,6 @@ public final class ModernSettingsDialog {
                             return place == null || place.town == null ? "" : place.town;
                         },
                         () -> activity.startActivity(new Intent(activity, LocationActivity.class))));
-                rightContent.addView(buildCardRow(activity, density, outfit, "prayer.azan",
-                        activity.getString(R.string.azan_settings_row_title),
-                        activity.getString(R.string.azan_settings_row_summary), null,
-                        activity::showAzanSettingsDialog));
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_app));
                 rightContent.addView(buildCardRow(activity, density, outfit, "general.language",
@@ -1079,6 +1099,10 @@ public final class ModernSettingsDialog {
                         }));
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_help));
+                // Everything about this TV in one popup of tiles, read from Android when it opens.
+                rightContent.addView(buildCardRow(activity, density, outfit, "device.information",
+                        activity.getString(R.string.device_specs_title), activity.getString(R.string.device_specs_row_summary),
+                        DeviceInfoSheet::model, () -> DeviceInfoSheet.show(activity)));
                 rightContent.addView(buildCardRow(activity, density, outfit, "general.info-actions",
                         activity.getString(R.string.info_actions_title_card), activity.getString(R.string.info_actions_summary_card), null,
                         activity::showInfoActionsDialog));
@@ -1194,10 +1218,7 @@ public final class ModernSettingsDialog {
         brandBlock.addView(brandWords);
         // The brand is as wide as the categories, so search begins on the page's left edge.
         header.addView(brandBlock, new LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout.LayoutParams searchLp = new LinearLayout.LayoutParams(
-                (int) (232 * density), ViewGroup.LayoutParams.MATCH_PARENT);
-        searchLp.setMarginStart(rightLp.getMarginStart());
-        header.addView(searchBox, searchLp);
+        // Search is no longer here: it heads the categories, under the brand.
         header.addView(new View(activity), new LinearLayout.LayoutParams(0, 0, 1f));
 
         // The connection MainActivity already watches. OK opens the same Wi-Fi panel as on the home screen.
@@ -1809,7 +1830,7 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.location_pill_title), activity.getString(R.string.location_pill_summary));
         addSearchEntry(entries, "home.weather", TAB_HOME_SCREEN,
                 activity.getString(R.string.weather_widget_title), activity.getString(R.string.weather_widget_summary));
-        addSearchEntry(entries, "home.interface-sound", TAB_HOME_SCREEN,
+        addSearchEntry(entries, "home.interface-sound", TAB_DEVICE_SETTINGS,
                 activity.getString(R.string.interface_sound_title), activity.getString(R.string.interface_sound_summary));
         addSearchEntry(entries, "home.apps-order", TAB_HOME_SCREEN, HOME_SUBTAB_APPS,
                 activity.getString(R.string.home_apps_order_title), activity.getString(R.string.home_apps_order_summary));
@@ -1835,7 +1856,7 @@ public final class ModernSettingsDialog {
 
         addSearchEntry(entries, "prayer.location", TAB_GENERAL,
                 activity.getString(R.string.location_prayer_title), activity.getString(R.string.location_prayer_summary));
-        addSearchEntry(entries, "prayer.azan", TAB_GENERAL,
+        addSearchEntry(entries, "prayer.azan", TAB_HOME_SCREEN,
                 activity.getString(R.string.azan_settings_row_title), activity.getString(R.string.azan_settings_row_summary));
         addSearchEntry(entries, "prayer.panel", TAB_HOME_SCREEN,
                 activity.getString(R.string.prayer_panel_title), activity.getString(R.string.prayer_panel_summary));
@@ -1877,7 +1898,7 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.restart_tv_title), activity.getString(R.string.restart_tv_summary));
         addSearchEntry(entries, "device.clear-cache", TAB_DEVICE_SETTINGS,
                 activity.getString(R.string.clear_tv_cache_title), activity.getString(R.string.clear_tv_cache_summary));
-        addSearchEntry(entries, "device.information", TAB_DEVICE_SETTINGS,
+        addSearchEntry(entries, "device.information", TAB_GENERAL,
                 activity.getString(R.string.device_specs_title), activity.getString(R.string.device_information_keywords));
 
         addSearchEntry(entries, "general.language", TAB_GENERAL,
