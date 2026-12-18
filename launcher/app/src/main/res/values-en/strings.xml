@@ -708,7 +708,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="settings_page_prayer">Location, azan and the times on the home screen.</string>
     <string name="settings_page_standby">A clock and photos while the TV is idle.</string>
     <string name="settings_page_device">Remote, power, care and TV information.</string>
-    <string name="settings_page_general">Language, updates and help.</string>
+    <string name="settings_page_general">Location, azan, language, updates and help.</string>
     <string name="azan_sheet_summary">A reminder at prayer time, over any app.</string>
     <string name="azan_master_title">Prayer time reminder</string>
     <string name="azan_master_summary">The adhan card appears on screen. Close it with OK or Back.</string>

@@ -59,6 +59,7 @@ final class SettingsRows {
         ICONS.put("home.apps-remove", R.drawable.ic_trash);
         ICONS.put("home.dock-orientation", R.drawable.ic_dock);
         ICONS.put("home.dock-capacity", R.drawable.ic_grid);
+        ICONS.put("home.location-pill", R.drawable.ic_header_mountain);
         ICONS.put("home.weather", R.drawable.ic_weather_cloud);
         ICONS.put("home.interface-sound", R.drawable.ic_sound);
         ICONS.put("appearance.wallpaper-collection", R.drawable.ic_wallpaper);

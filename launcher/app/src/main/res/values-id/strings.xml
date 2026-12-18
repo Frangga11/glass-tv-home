@@ -705,7 +705,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="settings_page_prayer">Lokasi, azan, dan jadwal di layar utama.</string>
     <string name="settings_page_standby">Jam dan foto saat TV tidak dipakai.</string>
     <string name="settings_page_device">Remote, daya, perawatan, dan informasi TV.</string>
-    <string name="settings_page_general">Bahasa, pembaruan, dan bantuan.</string>
+    <string name="settings_page_general">Lokasi, azan, bahasa, pembaruan, dan bantuan.</string>
     <string name="azan_sheet_summary">Pengingat saat waktu salat tiba, di atas aplikasi apa pun.</string>
     <string name="azan_master_title">Pengingat waktu salat</string>
     <string name="azan_master_summary">Kartu azan muncul di layar. Tutup dengan OK atau Kembali.</string>
