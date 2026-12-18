@@ -52,11 +52,12 @@ final class NavigationState {
             case TAB_PROFILE:
             case TAB_HOME_SCREEN:
             case TAB_APPEARANCE:
-            case TAB_PRAYER:
             case TAB_GENERAL:
             case TAB_STANDBY:
             case TAB_DEVICE_SETTINGS:
                 return tab;
+            case TAB_PRAYER:  // that tab is gone: its rows now sit on the home screen page and in General
+                return TAB_HOME_SCREEN;
             default:
                 return DEFAULT_SETTINGS_TAB;
         }

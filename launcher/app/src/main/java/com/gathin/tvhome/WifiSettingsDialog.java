@@ -372,6 +372,7 @@ final class WifiSettingsDialog {
         HomePopupStyle.sameEntrance(activity, screen.dialog.getWindow());
         screen.applyAnchoredPopup();
         screen.dialog.show();
+        SoundEffects.attach(screen.dialog, false);
         return screen.dialog;
     }
 

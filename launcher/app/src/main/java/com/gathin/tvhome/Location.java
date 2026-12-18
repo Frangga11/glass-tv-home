@@ -88,16 +88,43 @@ final class Location {
         return null;
     }
 
+    /** A place found by searching (a kelurahan, a desa, a kecamatan), kept as the TV's own zone. */
+    static final String CUSTOM = "ID_CUSTOM";
+
+    static Zone custom(String town, String state, String districts, double lat, double lon, Integer altitude) {
+        return new Zone(new String[]{CUSTOM, state, town, districts, String.valueOf(lat), String.valueOf(lon),
+                altitude == null ? "" : String.valueOf(altitude)});
+    }
+
     /** The zone chosen on the TV, or null when none has been chosen there. */
     static Zone chosen(Context ctx) {
-        Zone selected = byCode(prefs(ctx).getString("zone", null));
+        SharedPreferences p = prefs(ctx);
+        if (CUSTOM.equals(p.getString("zone", null)) && p.contains("custom_town")) {
+            try {
+                return custom(p.getString("custom_town", ""), p.getString("custom_state", ""),
+                        p.getString("custom_districts", ""), Double.parseDouble(p.getString("custom_lat", "0")),
+                        Double.parseDouble(p.getString("custom_lon", "0")),
+                        p.contains("custom_altitude") ? p.getInt("custom_altitude", 0) : null);
+            } catch (NumberFormatException ignored) {
+                // fall through to the list
+            }
+        }
+        Zone selected = byCode(p.getString("zone", null));
         // This build is localized for Indonesia; migrate an unset or former non-Indonesian zone.
         if (selected == null || !selected.code.startsWith("ID_")) return byCode("ID_PGA");
         return selected;
     }
 
     static void choose(Context ctx, Zone z) {
-        prefs(ctx).edit().putString("zone", z.code).apply();
+        SharedPreferences.Editor edit = prefs(ctx).edit().putString("zone", z.code);
+        if (CUSTOM.equals(z.code)) {
+            edit.putString("custom_town", z.town).putString("custom_state", z.state)
+                    .putString("custom_districts", z.districts)
+                    .putString("custom_lat", String.valueOf(z.lat)).putString("custom_lon", String.valueOf(z.lon));
+            if (z.altitudeMeters != null) edit.putInt("custom_altitude", z.altitudeMeters);
+            else edit.remove("custom_altitude");
+        }
+        edit.apply();
     }
 
     /** Whether the Location screen has opened by itself once already (first start with no zone). */

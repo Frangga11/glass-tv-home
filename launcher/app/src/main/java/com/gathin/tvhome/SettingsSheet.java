@@ -255,8 +255,7 @@ final class SettingsSheet {
 
     AlertDialog show(int widthDp) {
         Runnable back = buttons == null ? () -> {
-            SoundEffects.playBack();
-            dialog.cancel();
+            dialog.cancel();  // heard as the popup closing
         } : null;
         LinearLayout header = SettingsRows.pageHeader(context, density, font, icon, title, summary, back);
         root.addView(header);
@@ -293,7 +292,6 @@ final class SettingsSheet {
         // The window itself is clear: the popup's glass is painted once, by the sheet.
         TvDialogStyle.applyCustom(dialog, context, widthDp, 0, 0.5f);
         ModernSettingsDialog.centreOnPage(dialog);
-        SoundEffects.playOpen();
 
         View target = firstFocus;
         if (target == null && primary != null) target = primary;

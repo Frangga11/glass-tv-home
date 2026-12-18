@@ -434,6 +434,7 @@ final class QuickSettingsDialog {
             });
         });
         dialog.show();
+        SoundEffects.attach(dialog, false);
         return dialog;
     }
 

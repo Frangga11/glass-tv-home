@@ -280,7 +280,6 @@ public final class ModernSettingsDialog {
         navItems.add(new NavItem(TAB_PROFILE, activity.getString(R.string.settings_tab_profile), R.drawable.ic_person));
         navItems.add(new NavItem(TAB_HOME_SCREEN, activity.getString(R.string.settings_tab_home), R.drawable.ic_header_home));
         navItems.add(new NavItem(TAB_APPEARANCE, activity.getString(R.string.settings_tab_appearance), R.drawable.ic_appearance));
-        navItems.add(new NavItem(TAB_PRAYER, activity.getString(R.string.settings_tab_prayer), R.drawable.ic_mosque));
         navItems.add(new NavItem(TAB_STANDBY, activity.getString(R.string.settings_tab_standby), R.drawable.ic_standby_clock));
         navItems.add(new NavItem(TAB_DEVICE_SETTINGS, activity.getString(R.string.settings_tab_device), R.drawable.ic_tv_display));
         String generalLabel = activity.getString(R.string.settings_tab_general);
@@ -739,10 +738,24 @@ public final class ModernSettingsDialog {
                         activity::showDockCapacityDialog));
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_home_info));
+                rightContent.addView(buildSwitchRow(activity, density, outfit, "home.location-pill",
+                        activity.getString(R.string.location_pill_title),
+                        activity.getString(R.string.location_pill_summary),
+                        activity.isLocationPillEnabled(), activity::setLocationPillEnabled));
                 rightContent.addView(buildSwitchRow(activity, density, outfit, "home.weather",
                         activity.getString(R.string.weather_widget_title),
                         activity.getString(R.string.weather_widget_summary),
                         activity.isWeatherWidgetEnabled(), activity::setWeatherWidgetEnabled));
+                rightContent.addView(buildSwitchRow(activity, density, outfit, "prayer.panel",
+                        activity.getString(R.string.prayer_panel_title), activity.getString(R.string.prayer_panel_summary),
+                        activity.isIslamicShelfEnabled(), activity::setIslamicShelfEnabled));
+                rightContent.addView(buildSwitchRow(activity, density, outfit, "prayer.daily-ayah",
+                        activity.getString(R.string.daily_ayah_switch_title), activity.getString(R.string.daily_ayah_switch_summary),
+                        WeeklyAyah.shown(activity), isChecked -> {
+                            WeeklyAyah.setShown(activity, isChecked);
+                            activity.showAyah(WeeklyAyah.last(activity));
+                            if (isChecked) activity.updateAyah();
+                        }));
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_sound));
                 rightContent.addView(buildCardRow(activity, density, outfit, "home.interface-sound",
@@ -807,36 +820,6 @@ public final class ModernSettingsDialog {
                         activity.isDynamicWeatherEffectsEnabled(), isChecked -> {
                             activity.setDynamicWeatherEffectsEnabled(isChecked);
                             TvFeedback.show(activity, isChecked ? R.string.weather_animation_enabled : R.string.weather_animation_disabled, Toast.LENGTH_SHORT);
-                        }));
-
-            } else if (tab == TAB_PRAYER) {
-                // === TAB 3: PRAYER TIMES & LOCATION ===
-                rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_mosque,
-                        activity.getString(R.string.settings_tab_prayer), activity.getString(R.string.settings_page_prayer), null));
-
-                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_prayer_times));
-                rightContent.addView(buildCardRow(activity, density, outfit, "prayer.location",
-                        activity.getString(R.string.location_prayer_title),
-                        activity.getString(R.string.location_prayer_summary), () -> {
-                            Location.Zone place = Location.chosen(activity);
-                            return place == null || place.town == null ? "" : place.town;
-                        },
-                        () -> activity.startActivity(new Intent(activity, LocationActivity.class))));
-                rightContent.addView(buildCardRow(activity, density, outfit, "prayer.azan",
-                        activity.getString(R.string.azan_settings_row_title),
-                        activity.getString(R.string.azan_settings_row_summary), null,
-                        activity::showAzanSettingsDialog));
-
-                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_prayer_home));
-                rightContent.addView(buildSwitchRow(activity, density, outfit, "prayer.panel",
-                        activity.getString(R.string.prayer_panel_title), activity.getString(R.string.prayer_panel_summary),
-                        activity.isIslamicShelfEnabled(), activity::setIslamicShelfEnabled));
-                rightContent.addView(buildSwitchRow(activity, density, outfit, "prayer.daily-ayah",
-                        activity.getString(R.string.daily_ayah_switch_title), activity.getString(R.string.daily_ayah_switch_summary),
-                        WeeklyAyah.shown(activity), isChecked -> {
-                            WeeklyAyah.setShown(activity, isChecked);
-                            activity.showAyah(WeeklyAyah.last(activity));
-                            if (isChecked) activity.updateAyah();
                         }));
 
             } else if (tab == TAB_STANDBY) {
@@ -1064,6 +1047,20 @@ public final class ModernSettingsDialog {
                 // === TAB: LANGUAGE, UPDATES, HELP ===
                 rightContent.addView(pageHeader(activity, density, outfit, R.drawable.ic_settings,
                         activity.getString(R.string.settings_tab_general), activity.getString(R.string.settings_page_general), null));
+
+                // Where the TV is (prayer times, weather and air quality) and the call to prayer.
+                addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_prayer_times));
+                rightContent.addView(buildCardRow(activity, density, outfit, "prayer.location",
+                        activity.getString(R.string.location_prayer_title),
+                        activity.getString(R.string.location_prayer_summary), () -> {
+                            Location.Zone place = Location.chosen(activity);
+                            return place == null || place.town == null ? "" : place.town;
+                        },
+                        () -> activity.startActivity(new Intent(activity, LocationActivity.class))));
+                rightContent.addView(buildCardRow(activity, density, outfit, "prayer.azan",
+                        activity.getString(R.string.azan_settings_row_title),
+                        activity.getString(R.string.azan_settings_row_summary), null,
+                        activity::showAzanSettingsDialog));
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.settings_section_app));
                 rightContent.addView(buildCardRow(activity, density, outfit, "general.language",
@@ -1307,7 +1304,10 @@ public final class ModernSettingsDialog {
                 }
                 if (!backIsOurs[0]) return false;
                 backIsOurs[0] = false;
-                if (!event.isCanceled()) upOneLevel.run();
+                if (!event.isCanceled()) {
+                    SoundEffects.playBack();  // out of the page, the panel stays
+                    upOneLevel.run();
+                }
                 return true;
             }
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
@@ -1346,7 +1346,6 @@ public final class ModernSettingsDialog {
                 new ViewTreeObserver.OnGlobalFocusChangeListener[1];
         // Home is not darkened: the popup's own glass carries it, with the wallpaper bright around it.
         dialog.setOnDismissListener(d -> {
-            SoundEffects.playSideClose();
             if (focusListener[0] != null && root.getViewTreeObserver().isAlive()) {
                 root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener[0]);
             }
@@ -1370,7 +1369,7 @@ public final class ModernSettingsDialog {
             settingsWindow.setDimAmount(0f);
         }
         dialog.show();
-        SoundEffects.playSideOpen();
+        SoundEffects.attach(dialog, true);
 
         // Every move of the cursor is heard here too, as it is on the home screen.
         focusListener[0] = (oldFocus, newFocus) -> {
@@ -1806,6 +1805,8 @@ public final class ModernSettingsDialog {
                 activity.getString(R.string.dock_orientation_title), activity.getString(R.string.dock_orientation_summary));
         addSearchEntry(entries, "home.dock-capacity", TAB_HOME_SCREEN,
                 activity.getString(R.string.dock_capacity_title), activity.getString(R.string.dock_capacity_summary));
+        addSearchEntry(entries, "home.location-pill", TAB_HOME_SCREEN,
+                activity.getString(R.string.location_pill_title), activity.getString(R.string.location_pill_summary));
         addSearchEntry(entries, "home.weather", TAB_HOME_SCREEN,
                 activity.getString(R.string.weather_widget_title), activity.getString(R.string.weather_widget_summary));
         addSearchEntry(entries, "home.interface-sound", TAB_HOME_SCREEN,
@@ -1832,13 +1833,13 @@ public final class ModernSettingsDialog {
         addSearchEntry(entries, "effects.weather", TAB_APPEARANCE,
                 activity.getString(R.string.weather_animation_setting_title), activity.getString(R.string.weather_animation_setting_description));
 
-        addSearchEntry(entries, "prayer.location", TAB_PRAYER,
+        addSearchEntry(entries, "prayer.location", TAB_GENERAL,
                 activity.getString(R.string.location_prayer_title), activity.getString(R.string.location_prayer_summary));
-        addSearchEntry(entries, "prayer.azan", TAB_PRAYER,
+        addSearchEntry(entries, "prayer.azan", TAB_GENERAL,
                 activity.getString(R.string.azan_settings_row_title), activity.getString(R.string.azan_settings_row_summary));
-        addSearchEntry(entries, "prayer.panel", TAB_PRAYER,
+        addSearchEntry(entries, "prayer.panel", TAB_HOME_SCREEN,
                 activity.getString(R.string.prayer_panel_title), activity.getString(R.string.prayer_panel_summary));
-        addSearchEntry(entries, "prayer.daily-ayah", TAB_PRAYER,
+        addSearchEntry(entries, "prayer.daily-ayah", TAB_HOME_SCREEN,
                 activity.getString(R.string.daily_ayah_switch_title), activity.getString(R.string.daily_ayah_switch_summary));
 
         addSearchEntry(entries, "standby.enabled", TAB_STANDBY, STANDBY_GENERAL,

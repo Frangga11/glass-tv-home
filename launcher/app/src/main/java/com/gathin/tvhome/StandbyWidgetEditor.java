@@ -313,6 +313,7 @@ final class StandbyWidgetEditor {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         dialog.show();
+        SoundEffects.attach(dialog, false);
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawableResource(android.R.color.transparent);

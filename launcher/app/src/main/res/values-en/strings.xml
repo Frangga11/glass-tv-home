@@ -765,7 +765,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="profile_delete_summary">Needs the parent PIN.</string>
     <string name="sound_ps5_summary">Soft and short. The default.</string>
     <string name="sound_switch_summary">A crisp click.</string>
-    <string name="sound_xbox_summary">A smooth tone.</string>
     <string name="sound_off_summary">The cursor moves silently.</string>
     <string name="standby_photos_needed">No photos yet. Upload some from your phone first.</string>
     <string name="update_no_release_yet">There is no public release yet, so there is nothing to check from here. For now, new versions are installed by hand from the APK file.</string>
@@ -1044,10 +1043,16 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="widget_editor_shape">Shape: %1$s</string>
     <string name="duration_hours_half">%1$d.5 hr</string>
     <string name="sound_ps2_summary">A deep, retro PS2 menu chime.</string>
-    <string name="sound_persona_summary">Sharp and stylish, like the Persona 5 menus.</string>
-    <string name="sound_pipboy_summary">Green-terminal clicks with a Pip-Boy feel.</string>
-    <string name="sound_portal_summary">Clean lab tones in the style of Portal 2.</string>
     <string name="sound_volume_title">Sound volume</string>
     <string name="sound_volume_summary">How loud navigation sounds play compared with the TV.</string>
     <string name="sound_volume_value">%1$d%%</string>
+    <string name="location_pill_title">Location and altitude</string>
+    <string name="location_pill_summary">The capsule with your area and its altitude at the top of the home screen.</string>
+    <string name="location_search_hint">Type a village, district or town name</string>
+    <string name="location_search_action">Search</string>
+    <string name="location_search_short">Type at least 3 letters.</string>
+    <string name="location_search_busy">Searching…</string>
+    <string name="location_search_offline">Can\'t search right now. Check the internet, or pick from the list.</string>
+    <string name="location_search_none">Nothing found. Try another name or add the town.</string>
+    <string name="location_search_credit">Place data © OpenStreetMap contributors</string>
 </resources>

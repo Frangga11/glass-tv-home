@@ -53,6 +53,8 @@ public class WatchTimerActivity extends Activity {
         super.onCreate(savedInstanceState);
         mode = getIntent().getIntExtra(EXTRA_MODE, MODE_WARN);
         build();
+        SoundEffects.init(this);
+        SoundEffects.follow(getWindow().getDecorView());
     }
 
     @Override
@@ -327,6 +329,7 @@ public class WatchTimerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        SoundEffects.keyDown(event, getWindow().getDecorView());
         // Any key while the warning shows keeps it a moment longer.
         if (mode == MODE_WARN && event.getAction() == KeyEvent.ACTION_DOWN) {
             ticks.removeCallbacks(leave);

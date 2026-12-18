@@ -206,6 +206,7 @@ public class WeatherActivity extends Activity {
         builder.setNegativeButton(R.string.close_label, (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
         dialog.show();
+        SoundEffects.attach(dialog, false);
         TvDialogStyle.apply(dialog, this, 520, 0);
     }
 
@@ -250,6 +251,7 @@ public class WeatherActivity extends Activity {
         builder.setNegativeButton(R.string.back_action, (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
         dialog.show();
+        SoundEffects.attach(dialog, false);
         TvDialogStyle.apply(dialog, this, 520, 0);
     }
 
@@ -278,6 +280,7 @@ public class WeatherActivity extends Activity {
         builder.setNegativeButton(R.string.back_action, (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
         dialog.show();
+        SoundEffects.attach(dialog, false);
         TvDialogStyle.apply(dialog, this, 520, 0);
     }
 
@@ -311,6 +314,7 @@ public class WeatherActivity extends Activity {
         builder.setNegativeButton(R.string.back_action, (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
         dialog.show();
+        SoundEffects.attach(dialog, false);
         TvDialogStyle.apply(dialog, this, 520, 0);
     }
 

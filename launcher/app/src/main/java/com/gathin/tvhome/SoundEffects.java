@@ -1,16 +1,42 @@
 package com.gathin.tvhome;
 
+import android.app.Dialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
+import android.os.Looper;
 import android.os.SystemClock;
+import android.view.ActionMode;
+import android.view.KeyEvent;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.view.MotionEvent;
+import android.view.SearchEvent;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
+import android.widget.EditText;
+
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
- * Interface sounds, adopted from TV Home Universal: seven packs with thirteen events each (move, confirm,
- * back, launch, open, close, side panel open and close, on, off, tab, volume step, edge bump). Only the
- * chosen pack is loaded. The recordings were trimmed of silence, cut short with a fade where they dragged,
- * levelled to the same peak and stored as Ogg; their sources are in docs/SOUND-SOURCES.json.
+ * Interface sounds, adopted from TV Home Universal: three packs (PlayStation 5, PS2 System, Nintendo Switch)
+ * with thirteen kinds of sound each. Only the chosen pack is loaded.
+ *
+ * <p>Who plays what:
+ * <ul>
+ * <li>NAV: the cursor moves with an arrow key, in every window ({@link #attach}, {@link #keyDown}).</li>
+ * <li>BUMP: an arrow key that moves nothing, at the end of a row, a list or a popup.</li>
+ * <li>CONFIRM: OK on something that acts in place. ON / OFF: a switch. VOLUME: a value stepping.</li>
+ * <li>OPEN / CLOSE: a popup appears or goes; SIDE_OPEN / SIDE_CLOSE: the big Settings panel.</li>
+ * <li>TAB: another Settings tab. BACK: Back that steps out without closing a window. LAUNCH: an app opens.</li>
+ * </ul>
+ * One press is one sound: sounds asked for together are held until the main thread is idle, and only the
+ * most telling one plays (OK that opens a popup is heard as the popup opening, Cancel as it closing).
  */
 final class SoundEffects {
     private static final String PREFS_NAME = "sound_prefs";
@@ -20,28 +46,20 @@ final class SoundEffects {
     public static final String THEME_PS5 = "ps5";
     public static final String THEME_PS2 = "ps2";
     public static final String THEME_SWITCH = "switch";
-    public static final String THEME_XBOX = "xbox";
-    public static final String THEME_PERSONA = "persona";
-    public static final String THEME_PIPBOY = "pipboy";
-    public static final String THEME_PORTAL = "portal";
     public static final String THEME_OFF = "off";
 
-    static final String[] PACKS = {THEME_PS5, THEME_PS2, THEME_SWITCH, THEME_XBOX, THEME_PERSONA, THEME_PIPBOY,
-            THEME_PORTAL};
-    private static final String[] NAMES = {"PlayStation 5", "PS2 System", "Nintendo Switch", "Xbox Series",
-            "Persona 5", "Pip-Boy", "Portal 2"};
+    static final String[] PACKS = {THEME_PS5, THEME_PS2, THEME_SWITCH};
+    private static final String[] NAMES = {"PlayStation 5", "PS2 System", "Nintendo Switch"};
 
     static final int NAV = 0, CONFIRM = 1, BACK = 2, LAUNCH = 3, OPEN = 4, CLOSE = 5, SIDE_OPEN = 6,
             SIDE_CLOSE = 7, ON = 8, OFF = 9, TAB = 10, VOLUME = 11, BUMP = 12;
+    /** Which of several sounds asked for together is heard. */
+    private static final int[] RANK = {1, 3, 5, 9, 8, 6, 8, 6, 5, 5, 4, 2, 0};
 
     private static final int[][] RESOURCES = {
             {R.raw.ps5_navigation, R.raw.ps5_confirm, R.raw.ps5_back, R.raw.ps5_launch, R.raw.ps5_open, R.raw.ps5_close, R.raw.ps5_side_open, R.raw.ps5_side_close, R.raw.ps5_on, R.raw.ps5_off, R.raw.ps5_tab, R.raw.ps5_volume, R.raw.ps5_bump},
             {R.raw.ps2_navigation, R.raw.ps2_confirm, R.raw.ps2_back, R.raw.ps2_launch, R.raw.ps2_open, R.raw.ps2_close, R.raw.ps2_side_open, R.raw.ps2_side_close, R.raw.ps2_on, R.raw.ps2_off, R.raw.ps2_tab, R.raw.ps2_volume, R.raw.ps2_bump},
-            {R.raw.switch_navigation, R.raw.switch_confirm, R.raw.switch_back, R.raw.switch_launch, R.raw.switch_open, R.raw.switch_close, R.raw.switch_side_open, R.raw.switch_side_close, R.raw.switch_on, R.raw.switch_off, R.raw.switch_tab, R.raw.switch_volume, R.raw.switch_bump},
-            {R.raw.xbox_navigation, R.raw.xbox_confirm, R.raw.xbox_back, R.raw.xbox_launch, R.raw.xbox_open, R.raw.xbox_close, R.raw.xbox_side_open, R.raw.xbox_side_close, R.raw.xbox_on, R.raw.xbox_off, R.raw.xbox_tab, R.raw.xbox_volume, R.raw.xbox_bump},
-            {R.raw.persona_navigation, R.raw.persona_confirm, R.raw.persona_back, R.raw.persona_launch, R.raw.persona_open, R.raw.persona_close, R.raw.persona_side_open, R.raw.persona_side_close, R.raw.persona_on, R.raw.persona_off, R.raw.persona_tab, R.raw.persona_volume, R.raw.persona_bump},
-            {R.raw.pipboy_navigation, R.raw.pipboy_confirm, R.raw.pipboy_back, R.raw.pipboy_launch, R.raw.pipboy_open, R.raw.pipboy_close, R.raw.pipboy_side_open, R.raw.pipboy_side_close, R.raw.pipboy_on, R.raw.pipboy_off, R.raw.pipboy_tab, R.raw.pipboy_volume, R.raw.pipboy_bump},
-            {R.raw.portal_navigation, R.raw.portal_confirm, R.raw.portal_back, R.raw.portal_launch, R.raw.portal_open, R.raw.portal_close, R.raw.portal_side_open, R.raw.portal_side_close, R.raw.portal_on, R.raw.portal_off, R.raw.portal_tab, R.raw.portal_volume, R.raw.portal_bump}
+            {R.raw.switch_navigation, R.raw.switch_confirm, R.raw.switch_back, R.raw.switch_launch, R.raw.switch_open, R.raw.switch_close, R.raw.switch_side_open, R.raw.switch_side_close, R.raw.switch_on, R.raw.switch_off, R.raw.switch_tab, R.raw.switch_volume, R.raw.switch_bump}
     };
 
     private static SoundPool pool;
@@ -49,10 +67,14 @@ final class SoundEffects {
     private static String loaded = "";
     private static int volume = 70;
     private static final int[] sounds = new int[13];
-    private static final boolean[] ready = new boolean[13];
     private static int stream;
     private static int lastKind = -1;
     private static long lastSound = -1000, lastAction = -1000;
+    private static int pending = -1;
+    /** Every sound asked for, heard or not: an arrow key that asked for none bumped. */
+    private static long requests;
+    private static long lastArrow = -1000;
+    private static final Set<Window> ATTACHED = Collections.newSetFromMap(new WeakHashMap<>());
 
     private SoundEffects() { }
 
@@ -70,16 +92,11 @@ final class SoundEffects {
         if (THEME_OFF.equals(activeTheme) || context == null) return;
         loaded = activeTheme;
         try {
-            SoundPool created = new SoundPool.Builder().setMaxStreams(2).setAudioAttributes(new AudioAttributes.Builder()
+            pool = new SoundPool.Builder().setMaxStreams(2).setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
-            pool = created;
-            created.setOnLoadCompleteListener((p, id, status) -> {
-                if (p != pool) return;
-                for (int i = 0; i < sounds.length; i++) if (sounds[i] == id) ready[i] = status == 0;
-            });
             int[] resources = RESOURCES[index(activeTheme)];
-            for (int i = 0; i < resources.length; i++) sounds[i] = created.load(context, resources[i], 1);
+            for (int i = 0; i < resources.length; i++) sounds[i] = pool.load(context, resources[i], 1);
         } catch (RuntimeException ignored) {
             release();
         }
@@ -156,24 +173,140 @@ final class SoundEffects {
         if (!THEME_OFF.equalsIgnoreCase(theme)) play(CONFIRM);
     }
 
-    /**
-     * One sound at a time, the newest wins. A move right after an action stays quiet, and a repeat of the same
-     * sound within 70 ms is skipped, so holding a key or opening and confirming at once never stacks noise.
-     */
+    /** Asks for a sound; it plays when the main thread is idle, unless a more telling one was asked for too. */
     static void play(int kind) {
-        if (THEME_OFF.equals(activeTheme) || volume == 0 || pool == null || kind < 0 || kind >= sounds.length) return;
+        if (kind < 0 || kind >= sounds.length) return;
+        requests++;
+        if (Looper.myLooper() != Looper.getMainLooper()) return;
+        if (pending < 0) {
+            pending = kind;
+            Looper.myQueue().addIdleHandler(() -> {
+                int chosen = pending;
+                pending = -1;
+                sound(chosen);
+                return false;
+            });
+        } else if (RANK[kind] >= RANK[pending]) {
+            pending = kind;
+        }
+    }
+
+    /**
+     * A move right after an action stays quiet, and the same sound twice within 70 ms is heard once, so a held
+     * key or two listeners on one move never stack.
+     */
+    private static void sound(int kind) {
+        if (kind < 0 || THEME_OFF.equals(activeTheme) || volume == 0 || pool == null) return;
         long now = SystemClock.uptimeMillis();
         if (now < lastSound || now < lastAction) lastSound = lastAction = -1000;  // the clock started again
-        if (kind == NAV && (now - lastSound < 70 || now - lastAction < 120)) return;
+        if ((kind == NAV || kind == BUMP) && (now - lastSound < 70 || now - lastAction < 120)) return;
         if (kind == lastKind && now - lastSound < 70) return;
         lastSound = now;
         lastKind = kind;
-        if (kind != NAV && kind != VOLUME) lastAction = now;
-        float gain = volume / 100f * (kind == NAV ? 0.8f : 1f);
+        if (kind != NAV && kind != VOLUME && kind != BUMP) lastAction = now;
+        float gain = volume / 100f * (kind == NAV || kind == BUMP ? 0.8f : 1f);
         try {
             if (stream != 0) pool.stop(stream);
             stream = pool.play(sounds[kind], gain, gain, 1, 0, 1f);
         } catch (RuntimeException ignored) { }
+    }
+
+    // ---- Every window: moves, bumps, opening and closing -------------------------------------------------
+
+    /**
+     * Called for each key a window receives, before it is handled. An arrow key notes the time, so the focus
+     * move it causes is heard; if it moves nothing and asks for no sound, it is heard as a bump.
+     */
+    static void keyDown(KeyEvent event, View root) {
+        if (event == null || root == null || event.getAction() != KeyEvent.ACTION_DOWN) return;
+        int code = event.getKeyCode();
+        if (code < KeyEvent.KEYCODE_DPAD_UP || code > KeyEvent.KEYCODE_DPAD_RIGHT) return;
+        lastArrow = SystemClock.uptimeMillis();
+        if (event.getRepeatCount() > 0) return;  // a held key at an edge bumps once, not on every repeat
+        View before = root.findFocus();
+        long asked = requests;
+        root.postDelayed(() -> {
+            if (!root.isAttachedToWindow() || !root.hasWindowFocus()) return;
+            View now = root.findFocus();
+            if (now == before && requests == asked && !(now instanceof EditText)) play(BUMP);
+        }, 140);
+    }
+
+    /** The home screen and other full-screen windows: arrow moves are heard. */
+    static void follow(View root) {
+        if (root == null) return;
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((before, now) -> {
+            if (before != null && now != null && SystemClock.uptimeMillis() - lastArrow < 400) play(NAV);
+        });
+    }
+
+    /**
+     * A popup's sounds, set once when it is shown: its opening now, its closing when it goes, every cursor move
+     * and bump inside it. {@code side} is the big Settings panel.
+     */
+    static void attach(Dialog dialog, boolean side) {
+        Window window = dialog == null ? null : dialog.getWindow();
+        if (window == null || !ATTACHED.add(window)) return;
+        View decor = window.getDecorView();
+        Window.Callback inner = window.getCallback();
+        if (inner != null) window.setCallback(new Keys(inner, decor));
+        follow(decor);
+        decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+
+            @Override public void onViewDetachedFromWindow(View v) {
+                play(side ? SIDE_CLOSE : CLOSE);
+            }
+        });
+        play(side ? SIDE_OPEN : OPEN);
+    }
+
+    /** Passes everything on; only notes the arrow keys. */
+    private static final class Keys implements Window.Callback {
+        private final Window.Callback inner;
+        private final View root;
+
+        Keys(Window.Callback inner, View root) {
+            this.inner = inner;
+            this.root = root;
+        }
+
+        @Override public boolean dispatchKeyEvent(KeyEvent event) {
+            keyDown(event, root);
+            return inner.dispatchKeyEvent(event);
+        }
+
+        @Override public boolean dispatchKeyShortcutEvent(KeyEvent event) { return inner.dispatchKeyShortcutEvent(event); }
+        @Override public boolean dispatchTouchEvent(MotionEvent event) { return inner.dispatchTouchEvent(event); }
+        @Override public boolean dispatchTrackballEvent(MotionEvent event) { return inner.dispatchTrackballEvent(event); }
+        @Override public boolean dispatchGenericMotionEvent(MotionEvent event) { return inner.dispatchGenericMotionEvent(event); }
+        @Override public boolean dispatchPopulateAccessibilityEvent(AccessibilityEvent event) {
+            return inner.dispatchPopulateAccessibilityEvent(event);
+        }
+        @Override public View onCreatePanelView(int featureId) { return inner.onCreatePanelView(featureId); }
+        @Override public boolean onCreatePanelMenu(int featureId, Menu menu) { return inner.onCreatePanelMenu(featureId, menu); }
+        @Override public boolean onPreparePanel(int featureId, View view, Menu menu) {
+            return inner.onPreparePanel(featureId, view, menu);
+        }
+        @Override public boolean onMenuOpened(int featureId, Menu menu) { return inner.onMenuOpened(featureId, menu); }
+        @Override public boolean onMenuItemSelected(int featureId, MenuItem item) { return inner.onMenuItemSelected(featureId, item); }
+        @Override public void onWindowAttributesChanged(WindowManager.LayoutParams attrs) { inner.onWindowAttributesChanged(attrs); }
+        @Override public void onContentChanged() { inner.onContentChanged(); }
+        @Override public void onWindowFocusChanged(boolean hasFocus) { inner.onWindowFocusChanged(hasFocus); }
+        @Override public void onAttachedToWindow() { inner.onAttachedToWindow(); }
+        @Override public void onDetachedFromWindow() { inner.onDetachedFromWindow(); }
+        @Override public void onPanelClosed(int featureId, Menu menu) { inner.onPanelClosed(featureId, menu); }
+        @Override public boolean onSearchRequested() { return inner.onSearchRequested(); }
+        @Override public boolean onSearchRequested(SearchEvent searchEvent) { return inner.onSearchRequested(searchEvent); }
+        @Override public ActionMode onWindowStartingActionMode(ActionMode.Callback callback) {
+            return inner.onWindowStartingActionMode(callback);
+        }
+        @Override public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) {
+            return inner.onWindowStartingActionMode(callback, type);
+        }
+        @Override public void onActionModeStarted(ActionMode mode) { inner.onActionModeStarted(mode); }
+        @Override public void onActionModeFinished(ActionMode mode) { inner.onActionModeFinished(mode); }
+        @Override public void onPointerCaptureChanged(boolean hasCapture) { inner.onPointerCaptureChanged(hasCapture); }
     }
 
     static void release() {
@@ -182,7 +315,6 @@ final class SoundEffects {
         loaded = "";
         stream = 0;
         java.util.Arrays.fill(sounds, 0);
-        java.util.Arrays.fill(ready, false);
     }
 
     private static int index(String theme) {
@@ -193,6 +325,6 @@ final class SoundEffects {
     private static String known(String theme) {
         if (THEME_OFF.equalsIgnoreCase(theme)) return THEME_OFF;
         for (String pack : PACKS) if (pack.equalsIgnoreCase(theme)) return pack;
-        return THEME_PS5;
+        return THEME_PS5;  // a pack that is no longer offered falls back to the first
     }
 }

@@ -422,6 +422,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (openMenu != null) openMenu.invalidate();
     }
 
+    /** The location and altitude capsule on the home screen. */
+    boolean isLocationPillEnabled() {
+        return getSharedPreferences("theme_prefs", MODE_PRIVATE).getBoolean("location_pill_enabled", true);
+    }
+
+    void setLocationPillEnabled(boolean enabled) {
+        getSharedPreferences("theme_prefs", MODE_PRIVATE).edit().putBoolean("location_pill_enabled", enabled).apply();
+        updateLocationPill();
+    }
+
     public void setWeatherWidgetEnabled(boolean enabled) {
         getSharedPreferences("theme_prefs", MODE_PRIVATE).edit().putBoolean("weather_widget_enabled", enabled).apply();
         if (weatherAirQualityView != null) {
@@ -443,6 +453,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         sInstance = new java.lang.ref.WeakReference<>(this);
         WatchTimer.listen(this);
         SoundEffects.init(this);
+        SoundEffects.follow(getWindow().getDecorView());  // every arrow move on the home screen is heard
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
@@ -2157,6 +2168,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     private void handleBackPress() {
+        SoundEffects.playBack();
         if (openMenu != null) {
             closeMenu(true);
             return;
@@ -4337,6 +4349,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        SoundEffects.keyDown(event, getWindow().getDecorView());
         if (screensaverActive) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 dismissScreensaver();
@@ -4897,7 +4910,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         View pill = findViewById(R.id.locationPill);
         if (name == null || altitude == null || pill == null) return;
         Location.Zone zone = Location.chosen(this);
-        if (zone == null || zone.town == null || zone.town.trim().isEmpty()) {
+        if (!isLocationPillEnabled() || zone == null || zone.town == null || zone.town.trim().isEmpty()) {
             pill.setVisibility(View.GONE);
             return;
         }
@@ -5857,11 +5870,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
 
     void showSoundEffectsDialog() {
         String[] keys = {SoundEffects.THEME_PS5, SoundEffects.THEME_PS2, SoundEffects.THEME_SWITCH,
-                SoundEffects.THEME_XBOX, SoundEffects.THEME_PERSONA, SoundEffects.THEME_PIPBOY,
-                SoundEffects.THEME_PORTAL, SoundEffects.THEME_OFF};
+                SoundEffects.THEME_OFF};
         int[] summaries = {R.string.sound_ps5_summary, R.string.sound_ps2_summary, R.string.sound_switch_summary,
-                R.string.sound_xbox_summary, R.string.sound_persona_summary, R.string.sound_pipboy_summary,
-                R.string.sound_portal_summary, R.string.sound_off_summary};
+                R.string.sound_off_summary};
         String current = SoundEffects.getActiveTheme(this);
         SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_sound, getString(R.string.interface_sound_title),
                 getString(R.string.interface_sound_summary));
