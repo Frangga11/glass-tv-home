@@ -326,7 +326,7 @@ public class WeatherActivity extends Activity {
                 ? getString(R.string.weather_data_unavailable) : w.condition);
         boolean night = conditionType == WeatherBackgroundView.ConditionType.NIGHT
                 || (w.isDayAvailable && !w.isDay);
-        weatherMainIcon.setImageResource(getIconDrawable(w.icon, night ? "23:00" : "12:00"));
+        weatherMainIcon.setImageResource(getIconDrawable(w.icon, night ? "11 PM" : "12 PM"));
         weatherFeelsLike.setText(w.weatherAvailable && w.apparentTemp >= -100 && w.apparentTemp <= 100 ? w.apparentTemp + "°" : "—");
         boolean hasRange = w.weatherAvailable && w.highTemp >= -100 && w.lowTemp >= -100;
         weatherHigh.setText(hasRange ? arrow("▲ ", 0xFFFF8A80, w.highTemp + "°") : "");
@@ -426,7 +426,7 @@ public class WeatherActivity extends Activity {
         TextView label = text(item.day, 11.5f, today ? 700 : 600, today ? 0xFFFFFFFF : 0xFFD5DEE8);
         label.setId(R.id.dailyDay);
         cell.addView(label);
-        cell.addView(sky(item.icon, "12:00", 28), skyLp(28, 0, 0, 5));
+        cell.addView(sky(item.icon, "12 PM", 28), skyLp(28, 0, 0, 5));  // a day's sky by daylight
         boolean valid = item.minTemp >= -100 && item.maxTemp <= 100 && item.maxTemp >= item.minTemp;
         android.text.SpannableStringBuilder range = new android.text.SpannableStringBuilder();
         if (valid) {
