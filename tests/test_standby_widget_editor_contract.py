@@ -15,7 +15,8 @@ class StandbyWidgetEditorContractTest(unittest.TestCase):
     def test_editor_supports_move_save_cancel_and_reset(self):
         editor = EDITOR.read_text(encoding="utf-8")
         for token in ("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_UP",
-                      "KEYCODE_DPAD_DOWN", '"widget_x"', '"widget_y"', "Simpan", "Batal", "Reset",
+                      "KEYCODE_DPAD_DOWN", '"widget_x"', '"widget_y"', "R.string.widget_editor_save",
+                      "R.string.widget_editor_cancel", "R.string.widget_editor_reset",
                       "dispatchKeyEvent", "selectedAction", "perform[0].run()"):
             self.assertIn(token, editor)
         self.assertNotIn("button.setOnKeyListener", editor)

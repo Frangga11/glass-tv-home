@@ -36,6 +36,29 @@ final class SystemSettingsAccess {
                 });
     }
 
+    /**
+     * A page some TVs list but cannot show: Android then answers "No app can handle this action"
+     * instead of failing, so ask first. Returns the page to open, or null when there is none.
+     */
+    static Intent page(Context context, String action) {
+        if (context == null || action == null) return null;
+        Intent intent = new Intent(action);
+        android.content.pm.PackageManager pm = context.getPackageManager();
+        java.util.List<android.content.pm.ResolveInfo> found;
+        try {
+            found = pm.queryIntentActivities(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+        for (android.content.pm.ResolveInfo info : found) {
+            android.content.pm.ActivityInfo activity = info.activityInfo;
+            if (activity == null || !activity.exported || !activity.enabled) continue;
+            if (activity.applicationInfo != null && !activity.applicationInfo.enabled) continue;
+            return intent.setClassName(activity.packageName, activity.name);
+        }
+        return null;
+    }
+
     static boolean open(Context context, Intent... intents) {
         if (context == null || intents == null || intents.length == 0) return false;
         return openFrom(context, intents, 0, false);

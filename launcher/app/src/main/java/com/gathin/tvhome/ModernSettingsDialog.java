@@ -983,14 +983,17 @@ public final class ModernSettingsDialog {
                         activity.getString(R.string.input_key_status_title),
                         activity.getString(R.string.input_key_status_summary),
                         () -> serviceState(activity, DeviceSettingsStatus.isAccessibilityServiceEnabled(activity, InputKeyService.class)),
-                        () -> showServiceDialog(activity, R.drawable.ic_input, R.string.input_key_status_title,
-                                R.string.input_key_steps, Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+                        () -> ServiceSwitch.show(activity, ServiceSwitch.Kind.ACCESSIBILITY, InputKeyService.class,
+                                R.drawable.ic_input, R.string.input_key_status_title, R.string.input_key_purpose,
+                                R.string.input_key_page, ModernSettingsDialog::refreshPane)));
                 rightContent.addView(buildCardRow(activity, density, outfit, "device.notification-access",
                         activity.getString(R.string.notification_access_title),
                         activity.getString(R.string.notification_access_summary),
                         () -> serviceState(activity, DeviceSettingsStatus.isNotificationListenerEnabled(activity, MediaNotificationListener.class)),
-                        () -> showServiceDialog(activity, R.drawable.ic_music, R.string.notification_access_title,
-                                R.string.notification_access_steps, Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+                        () -> ServiceSwitch.show(activity, ServiceSwitch.Kind.NOTIFICATION, MediaNotificationListener.class,
+                                R.drawable.ic_music, R.string.notification_access_title,
+                                R.string.notification_access_purpose, R.string.notification_access_page,
+                                ModernSettingsDialog::refreshPane)));
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.power_maintenance_section));
                 rightContent.addView(buildCardRow(activity, density, outfit, "device.power",
@@ -1130,26 +1133,33 @@ public final class ModernSettingsDialog {
         ImageView brandIcon = new ImageView(activity);
         brandIcon.setImageResource(R.mipmap.ic_launcher);
         brandIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams brandIconLp = new LinearLayout.LayoutParams((int) (36 * density), (int) (36 * density));
+        LinearLayout.LayoutParams brandIconLp = new LinearLayout.LayoutParams((int) (38 * density), (int) (38 * density));
         brandIconLp.setMarginEnd((int) (10 * density));
         brandBlock.addView(brandIcon, brandIconLp);
         LinearLayout brandWords = new LinearLayout(activity);
         brandWords.setOrientation(LinearLayout.VERTICAL);
+        brandWords.setGravity(Gravity.CENTER_VERTICAL);
+        // The name first, as a wordmark: "Dempo" carries the weight, "Home" steps back.
+        TextView brandTitle = new TextView(activity);
+        brandTitle.setText(wordmark(activity.getString(R.string.app_name)));
+        brandTitle.setTextSize(TvUiTokens.SETTINGS_WORDMARK_SP);
+        brandTitle.setSingleLine(true);
+        brandTitle.setIncludeFontPadding(false);
+        brandTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        brandTitle.setTypeface(outfit, Typeface.NORMAL);
+        brandTitle.setContentDescription(activity.getString(R.string.settings_brand));
+        brandWords.addView(brandTitle);
+        // Then where you are, spaced out in small capitals.
         TextView popupTitle = new TextView(activity);
-        popupTitle.setText(R.string.settings_popup_title);
-        popupTitle.setTextSize(TvUiTokens.SETTINGS_BRAND_SP);
+        popupTitle.setText(activity.getString(R.string.settings_popup_title).toUpperCase(java.util.Locale.getDefault()));
+        popupTitle.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP);
+        popupTitle.setLetterSpacing(0.18f);
         popupTitle.setSingleLine(true);
         popupTitle.setIncludeFontPadding(false);
-        popupTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        popupTitle.setTextColor(TvUiTokens.TEXT_SECONDARY);
         popupTitle.setTypeface(outfit, Typeface.BOLD);
+        popupTitle.setPadding(0, (int) (5 * density), 0, 0);
         brandWords.addView(popupTitle);
-        TextView brandTitle = new TextView(activity);
-        brandTitle.setText(R.string.settings_brand);
-        brandTitle.setTextSize(TvUiTokens.SETTINGS_HINT_SP);
-        brandTitle.setSingleLine(true);
-        brandTitle.setTypeface(outfit, Typeface.NORMAL);
-        brandTitle.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        brandWords.addView(brandTitle);
         brandBlock.addView(brandWords);
         // The brand is as wide as the categories, so search begins on the page's left edge.
         header.addView(brandBlock, new LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -1169,17 +1179,34 @@ public final class ModernSettingsDialog {
         header.addView(wifiBox, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // The time, and under it the day: the popup covers the home screen's clock.
+        LinearLayout when = new LinearLayout(activity);
+        when.setOrientation(LinearLayout.VERTICAL);
+        when.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         TextClock clock = new TextClock(activity);
         clock.setFormat12Hour("h:mm");
         clock.setFormat24Hour("HH:mm");
-        clock.setTextSize(TvUiTokens.SETTINGS_BRAND_SP);
+        clock.setTextSize(TvUiTokens.SETTINGS_WORDMARK_SP);
         clock.setTextColor(TvUiTokens.TEXT_PRIMARY);
         clock.setTypeface(outfit, Typeface.BOLD);
+        clock.setIncludeFontPadding(false);
+        when.addView(clock);
+        TextClock day = new TextClock(activity);
+        String dayFormat = android.text.format.DateFormat.getBestDateTimePattern(
+                java.util.Locale.getDefault(), "EEEdMMM");
+        day.setFormat12Hour(dayFormat);
+        day.setFormat24Hour(dayFormat);
+        day.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP);
+        day.setTextColor(TvUiTokens.TEXT_SECONDARY);
+        day.setTypeface(outfit, Typeface.NORMAL);
+        day.setIncludeFontPadding(false);
+        day.setPadding(0, (int) (4 * density), 0, 0);
+        when.addView(day);
         LinearLayout.LayoutParams clockLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clockLp.setMarginStart((int) (16 * density));
         clockLp.setMarginEnd((int) (4 * density));
-        header.addView(clock, clockLp);
+        header.addView(when, clockLp);
 
         // The footer says what the remote does from here.
         LinearLayout footer = new LinearLayout(activity);
@@ -1205,8 +1232,14 @@ public final class ModernSettingsDialog {
         body.addView(rightCol, rightLp);
         root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (TvUiTokens.SETTINGS_HEADER_HEIGHT_DP * density)));
+        // The signature: Mount Dempo's outline rising under the name, in the gap above the pages.
+        View ridge = new View(activity);
+        ridge.setTag("settings.ridge");
+        ridge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ridge.setBackground(new DempoRidgeDrawable(density, (4 + 38 + 10 + 46) * density));
+        root.addView(ridge, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (14 * density)));
         LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        bodyLp.topMargin = (int) (14 * density);
         bodyLp.bottomMargin = (int) (10 * density);
         root.addView(body, bodyLp);
         root.addView(footer, new LinearLayout.LayoutParams(
@@ -1325,6 +1358,18 @@ public final class ModernSettingsDialog {
     }
 
     /** A rounded capsule of the header, like the home screen's: an icon, then whatever is added to it. */
+    /** "Dempo" in bold, the rest lighter: the name as a wordmark. */
+    static CharSequence wordmark(String name) {
+        android.text.SpannableString mark = new android.text.SpannableString(name);
+        int space = name.indexOf(' ');
+        int end = space < 0 ? name.length() : space;
+        mark.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, end, 0);
+        if (space >= 0) {
+            mark.setSpan(new android.text.style.ForegroundColorSpan(0xC8FFFFFF), space, name.length(), 0);
+        }
+        return mark;
+    }
+
     private static LinearLayout headerCapsule(Context ctx, float density, String tag, String description, int icon) {
         LinearLayout capsule = new LinearLayout(ctx);
         capsule.setTag(tag);
@@ -2099,11 +2144,8 @@ public final class ModernSettingsDialog {
         boolean enabled = DeviceSettingsStatus.isAccessibilityServiceEnabled(activity, HomeKeyService.class);
         sheet.row("homekey.service", R.drawable.ic_settings,
                 activity.getString(enabled ? R.string.home_service_on_title : R.string.home_service_off_title),
-                activity.getString(enabled ? R.string.home_service_on_summary
-                        : Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ? R.string.home_key_steps_restricted
-                        : R.string.home_key_steps), null,
-                () -> openDeviceSettingsOrFeedback(activity, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                        new Intent(Settings.ACTION_SETTINGS)));
+                activity.getString(enabled ? R.string.home_service_on_summary : R.string.home_service_off_summary), null,
+                () -> showHomeService(activity, sheet));
         sheet.section(activity.getString(R.string.home_button_actions_section));
         sheet.row("homekey.single", R.drawable.ic_header_home, activity.getString(R.string.home_single_title), null,
                 () -> HomeChoice.labelOf(activity, HomeChoice.launcher(activity)), () -> showDefaultLauncherDialog(activity));
@@ -2129,6 +2171,18 @@ public final class ModernSettingsDialog {
         sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
+    /** Turns the Home button service on, then shows the Home button page again with its new state. */
+    static void showHomeService(MainActivity activity, SettingsSheet from) {
+        ServiceSwitch.show(activity, ServiceSwitch.Kind.ACCESSIBILITY, HomeKeyService.class, R.drawable.ic_remote,
+                R.string.home_key_status_title, R.string.home_key_purpose, R.string.home_key_steps, () -> {
+                    if (from != null && from.dialog.isShowing()) {
+                        from.dialog.dismiss();
+                        showHomeButtonDialog(activity);
+                    }
+                    refreshPane();
+                });
+    }
+
     private static void showHomeActionDialog(MainActivity activity, int title, String current,
                                              java.util.function.Consumer<String> chosen) {
         SettingsSheet sheet = new SettingsSheet(activity, R.drawable.ic_remote, activity.getString(title),
@@ -2148,14 +2202,6 @@ public final class ModernSettingsDialog {
             case HomeChoice.SLEEP: return context.getString(R.string.power_sleep_title);
             default: return context.getString(R.string.home_action_nothing);
         }
-    }
-
-    /** Android's own page has no signposts, so the way to the switch is told before it opens. */
-    private static void showServiceDialog(MainActivity activity, int icon, int title, int steps, String action) {
-        SettingsSheet.question(activity, icon, activity.getString(title), activity.getString(steps),
-                activity.getString(R.string.open_settings_action),
-                () -> openDeviceSettingsOrFeedback(activity, new Intent(action), new Intent(Settings.ACTION_SETTINGS)))
-                .show(SettingsSheet.QUESTION_WIDTH_DP);
     }
 
     private static void openDeviceSettingsOrFeedback(Context context, Intent... intents) {

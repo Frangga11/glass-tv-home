@@ -98,8 +98,10 @@ final class WifiSettingsDialog {
             scanPending = false;
             boolean updated = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false);
             if (updated) {
-                scanState.setText("");
-                scanState.setVisibility(View.GONE);
+                // Says the list is fresh, and when Android refreshed it.
+                scanState.setText(activity.getString(R.string.wifi_scan_updated) + " · "
+                        + android.text.format.DateFormat.getTimeFormat(activity).format(new java.util.Date()));
+                scanState.setVisibility(View.VISIBLE);
             } else {
                 scanState.setText(R.string.wifi_scan_limited);
                 scanState.setVisibility(View.VISIBLE);
@@ -120,6 +122,7 @@ final class WifiSettingsDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(density, 12), dp(density, 5), dp(density, 12), dp(density, 14));
+        content.setClipToPadding(false); // the list's scrollbar gutter lies in this margin
         // Adopt Universal Home's glass material without changing the approved Wi-Fi geometry.
         content.setBackground(UniversalGlassMaterial.panel(activity, content, density, TvUiTokens.POPUP_RADIUS_DP,
                 TvUiTokens.POPUP_SURFACE, TvUiTokens.BORDER));
@@ -171,7 +174,8 @@ final class WifiSettingsDialog {
         networkScroll.setTag("wifi_network_list");
         networkScroll.setFillViewport(false);
         networkScroll.setVerticalScrollBarEnabled(true);
-        networkScroll.setScrollBarStyle(View.SCROLLBARS_INSIDE_INSET);
+        // The scrollbar runs in a gutter beside the capsules, never across them.
+        networkScroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
         networkScroll.setPadding(0, 0, dp(density, networkScrollRightInsetDp()), 0);
         networkScroll.setScrollbarFadingEnabled(false);
         networkScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -180,6 +184,8 @@ final class WifiSettingsDialog {
         LinearLayout.LayoutParams networkViewport = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(density, networkViewportHeightDp()));
         networkViewport.topMargin = dp(density, 8);
+        // The gutter lies in the popup's own margin, so each capsule keeps the full width of the buttons below.
+        networkViewport.rightMargin = -dp(density, networkScrollRightInsetDp());
         networkViewport.bottomMargin = dp(density, 4);
         content.addView(networkScroll, networkViewport);
 
@@ -292,8 +298,8 @@ final class WifiSettingsDialog {
 
     static float popupTitleSizeSp() { return 12f; }
     static int popupTitleIconSizeDp() { return 12; }
-    static int networkScrollRightInsetDp() { return 4; }
-    static int networkRowRightBleedDp() { return networkScrollRightInsetDp(); }
+    static int networkScrollRightInsetDp() { return 8; }
+    static int networkRowRightBleedDp() { return 0; }
     static float capsuleRadiusDp(String tag) {
         return "wifi_toggle".equals(tag) ? TvUiTokens.ROW_RADIUS_DP : TvUiTokens.ROW_RADIUS_DP - 2f;
     }
@@ -881,8 +887,6 @@ scanState.setVisibility(View.VISIBLE);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(density, networkRowHeightDp()));
         params.bottomMargin = dp(density, networkRowGapDp());
-        // Extend only the right edge through the scrollbar gutter; the left edge stays fixed.
-        params.rightMargin = -dp(density, networkScrollRightInsetDp());
         return params;
     }
 

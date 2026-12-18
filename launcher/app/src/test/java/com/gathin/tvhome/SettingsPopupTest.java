@@ -251,6 +251,7 @@ public class SettingsPopupTest {
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.default-launcher>launcher.adb"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key>homekey.hold"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key>homekey.service"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.input-key"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.notification-access"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.power"},
@@ -405,6 +406,52 @@ public class SettingsPopupTest {
         onScreen("screen-home");
         open(NavigationState.TAB_HOME_SCREEN, 0);
         onScreen("screen-settings", ShadowAlertDialog.getLatestAlertDialog());
+    }
+
+    /** The standby widget editor over the standby screen, as the TV shows it. */
+    @Test public void theWidgetEditorShowsItsKeysAndButtons() throws Exception {
+        home.showStandbyWidgetEditor();
+        settle();
+        android.app.Dialog editor = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(editor);
+        View decor = editor.getWindow().getDecorView();
+        decor.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
+        decor.layout(0, 0, 1920, 1080);
+        assertNotNull(decor.findViewWithTag("standby_widget_editor"));
+        File pictures = new File("build/test-results/testReleaseUnitTest/popup");
+        pictures.mkdirs();
+        picture(decor, new File(pictures, "screen-widget-editor.png"));
+        // OK goes to the buttons and the cursor lands on Save.
+        editor.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER));
+        settle();
+        assertEquals(home.getString(R.string.widget_editor_save),
+                String.valueOf(((TextView) decor.findFocus()).getText()));
+        picture(decor, new File(pictures, "screen-widget-editor-buttons.png"));
+        editor.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+        settle();
+        assertFalse(editor.isShowing());
+    }
+
+    /** The two Home capsules divide on the same vertical line, whatever the weather says. */
+    @Test public void theHomeCapsulesShareOneCentreLine() throws Exception {
+        View location = home.findViewById(R.id.locationPill);
+        View weather = home.findViewById(R.id.weatherAirQuality);
+        View divider = home.findViewById(R.id.locationAltitudeDivider);
+        com.gathin.tvhome.Location.Zone zone = com.gathin.tvhome.Location.chosen(home);
+        if (location.getVisibility() != View.VISIBLE || divider.getVisibility() != View.VISIBLE) return;
+        int[] l = new int[2];
+        int[] w = new int[2];
+        int[] d = new int[2];
+        location.getLocationOnScreen(l);
+        weather.getLocationOnScreen(w);
+        divider.getLocationOnScreen(d);
+        assertEquals("same width", location.getWidth(), weather.getWidth());
+        assertEquals("same left edge", l[0], w[0]);
+        float locationCentre = d[0] + divider.getWidth() / 2f;
+        float weatherCentre = w[0] + weather.getPaddingLeft()
+                + (weather.getWidth() - weather.getPaddingLeft() - weather.getPaddingRight()) / 2f;
+        assertEquals("one vertical line", locationCentre, weatherCentre, 2f);
     }
 
     /** A tag, or the first one that begins with it when it ends in a dot. */

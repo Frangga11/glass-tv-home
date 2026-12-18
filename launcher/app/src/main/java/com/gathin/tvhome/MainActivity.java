@@ -4872,16 +4872,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         name.setText(zone.town);
         View divider = findViewById(R.id.locationAltitudeDivider);
         View mountain = findViewById(R.id.locationMountainIcon);
+        View altitudeGroup = findViewById(R.id.locationAltitudeGroup);
         if (zone.altitudeMeters != null && zone.altitudeMeters > 0) {
             altitude.setText(getString(R.string.location_altitude_format, zone.altitudeMeters));
             altitude.setVisibility(View.VISIBLE);
             if (divider != null) divider.setVisibility(View.VISIBLE);
             if (mountain != null) mountain.setVisibility(View.VISIBLE);
+            if (altitudeGroup != null) altitudeGroup.setVisibility(View.VISIBLE);
         } else {
             altitude.setText("");
             altitude.setVisibility(View.GONE);
             if (divider != null) divider.setVisibility(View.GONE);
             if (mountain != null) mountain.setVisibility(View.GONE);
+            if (altitudeGroup != null) altitudeGroup.setVisibility(View.GONE);
         }
         if (root != null) root.post(this::applyHeaderWidths);
     }
@@ -5979,12 +5982,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             return;
         }
         SettingsSheet.question(this, icon, getString(title), getString(R.string.power_service_needed),
-                getString(R.string.open_settings_action), () -> {
-                    if (!SystemSettingsAccess.open(this, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                            new Intent(Settings.ACTION_SETTINGS))) {
-                        TvFeedback.show(this, R.string.android_settings_unavailable, Toast.LENGTH_LONG);
-                    }
-                }).show(SettingsSheet.QUESTION_WIDTH_DP);
+                getString(R.string.service_turn_on_action), () -> ModernSettingsDialog.showHomeService(this, null))
+                .show(SettingsSheet.QUESTION_WIDTH_DP);
     }
 
     void showCleanTvCacheDialog() {

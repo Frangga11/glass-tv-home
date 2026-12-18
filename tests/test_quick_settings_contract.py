@@ -222,10 +222,11 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertIn("static int networkRowGapDp() { return 4; }", wifi_dialog)
         self.assertIn("static float popupTitleSizeSp() { return 12f; }", wifi_dialog)
         self.assertIn("static int popupTitleIconSizeDp() { return 12; }", wifi_dialog)
-        self.assertIn("static int networkScrollRightInsetDp() { return 4; }", wifi_dialog)
+        self.assertIn("static int networkScrollRightInsetDp() { return 8; }", wifi_dialog)
         self.assertIn("TvUiTokens.ROW_RADIUS_DP - 2f", wifi_dialog)
         self.assertIn("float capsuleRadius = capsuleRadiusDp(tag);", wifi_dialog)
-        self.assertIn("params.rightMargin = -dp(density, networkScrollRightInsetDp());", wifi_dialog)
+        self.assertIn("networkViewport.rightMargin = -dp(density, networkScrollRightInsetDp());", wifi_dialog)
+        self.assertNotIn("params.rightMargin = -dp(density, networkScrollRightInsetDp());", wifi_dialog)
         self.assertIn("static float popupSectionSizeSp() { return 11f; }", wifi_dialog)
         self.assertIn("static float popupMetaSizeSp() { return 10f; }", wifi_dialog)
         self.assertIn("static float popupFooterSizeSp() { return 11f; }", wifi_dialog)
@@ -270,7 +271,7 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertNotIn('label = "⌁  " + label', wifi_dialog)
         for resource in ("values/strings.xml", "values-id/strings.xml", "values-en/strings.xml"):
             content = (RES / resource).read_text(encoding="utf-8")
-            self.assertIn('<string name="wifi_scan_updated"></string>', content)
+            self.assertNotIn('<string name="wifi_scan_updated"></string>', content)
         for resource in ("values/strings.xml", "values-id/strings.xml"):
             content = (RES / resource).read_text(encoding="utf-8")
             self.assertIn('name="wifi_open_android_settings">Pengaturan Wi-Fi &gt;', content)

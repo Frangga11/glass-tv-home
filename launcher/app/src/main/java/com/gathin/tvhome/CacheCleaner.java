@@ -184,10 +184,48 @@ final class CacheCleaner {
         return "shell:cmd package set-home-activity '" + home + "' && echo " + TRIM_SUCCESS_MARKER;
     }
 
+    /** Turns on {@code service} next to the accessibility services already on, or null for a bad name. */
+    static String accessibilityCommand(String enabled, String service) {
+        if (!isComponent(service)) return null;
+        StringBuilder list = new StringBuilder();
+        if (enabled != null && !enabled.equals("null")) {
+            for (String item : enabled.split(":")) {
+                if (item.isEmpty() || item.equals(service)) continue;
+                if (!isComponent(item)) return null;
+                list.append(item).append(':');
+            }
+        }
+        list.append(service);
+        return "shell:settings put secure enabled_accessibility_services '" + list
+                + "' && settings put secure accessibility_enabled 1 && echo " + TRIM_SUCCESS_MARKER;
+    }
+
+    /** Lets {@code listener} read notifications, or null for a bad name. */
+    static String notificationCommand(String listener) {
+        if (!isComponent(listener)) return null;
+        return "shell:cmd notification allow_listener '" + listener + "' && echo " + TRIM_SUCCESS_MARKER;
+    }
+
+    /** What a person types after {@code adb shell} to do the same by hand. */
+    static String typed(String command) {
+        if (command == null) return "";
+        String body = command.startsWith("shell:") ? command.substring(6) : command;
+        int marker = body.indexOf(" && echo " + TRIM_SUCCESS_MARKER);
+        return marker < 0 ? body : body.substring(0, marker);
+    }
+
+    private static boolean isComponent(String name) {
+        return name != null && name.matches("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+");
+    }
+
     /** Makes an installed launcher the main one through the TV's own debugging service, if that is on. */
     static void setHome(Context ctx, android.content.ComponentName home, HomeCallback callback) {
+        run(ctx, homeCommand(home.flattenToString()), callback);
+    }
+
+    /** Runs one checked command through the TV's own debugging service; the TV asks once to allow it. */
+    static void run(Context ctx, String command, HomeCallback callback) {
         Context app = ctx.getApplicationContext();
-        String command = homeCommand(home.flattenToString());
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         new Thread(() -> {
             HomeResult result;
@@ -199,7 +237,7 @@ final class CacheCleaner {
             }
             HomeResult answer = result;
             main.post(() -> callback.onResult(answer));
-        }, "set-home").start();
+        }, "tv-shell").start();
     }
 
     /** Cleans in the background when it is due; {@code days} 0 means never. */

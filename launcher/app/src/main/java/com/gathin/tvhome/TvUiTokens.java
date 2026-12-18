@@ -94,6 +94,10 @@ final class TvUiTokens {
     static final int SETTINGS_SELECTED = 0x2EFFFFFF;
     static final float SETTINGS_PAGE_TITLE_SP = 22f;
     static final float SETTINGS_BRAND_SP = 18f;
+    /** The name and the time in the settings header. */
+    static final float SETTINGS_WORDMARK_SP = 19f;
+    /** Small capitals over or under a larger line: the popup's place, the date. */
+    static final float SETTINGS_EYEBROW_SP = 10.5f;
     static final float SETTINGS_ROW_TITLE_SP = 15f;
     static final float SETTINGS_VALUE_SP = 14f;
     static final float SETTINGS_SECTION_SP = 13f;
