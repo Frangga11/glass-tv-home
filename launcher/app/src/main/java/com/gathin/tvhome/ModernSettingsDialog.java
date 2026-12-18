@@ -1364,17 +1364,18 @@ public final class ModernSettingsDialog {
         when.addView(hairline, hairLp);
         LinearLayout date = new LinearLayout(activity);
         date.setOrientation(LinearLayout.VERTICAL);
-        TextClock weekday = new TextClock(activity);
-        weekday.setFormat12Hour("EEEE");
-        weekday.setFormat24Hour("EEEE");
+        // The day and date in the launcher's own language (a TextClock would use the TV's).
+        java.util.Locale language = activity.getResources().getConfiguration().getLocales().get(0);
+        java.util.Date today = new java.util.Date();
+        TextView weekday = new TextView(activity);
+        weekday.setText(new java.text.SimpleDateFormat("EEEE", language).format(today));
         weekday.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP + 1.5f);
         weekday.setTextColor(TvUiTokens.TEXT_PRIMARY);
         weekday.setTypeface(outfit, Typeface.BOLD);
         weekday.setIncludeFontPadding(false);
         date.addView(weekday);
-        TextClock day = new TextClock(activity);
-        day.setFormat12Hour("d MMMM yyyy");
-        day.setFormat24Hour("d MMMM yyyy");
+        TextView day = new TextView(activity);
+        day.setText(new java.text.SimpleDateFormat("d MMMM yyyy", language).format(today));
         day.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP);
         day.setTextColor(TvUiTokens.TEXT_SECONDARY);
         day.setTypeface(outfit, Typeface.NORMAL);

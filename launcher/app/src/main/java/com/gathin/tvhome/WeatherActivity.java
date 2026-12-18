@@ -304,15 +304,15 @@ public class WeatherActivity extends Activity {
                 w.weatherRefreshFailed, w.networkAvailable, null) : getString(R.string.weather_updated_at, updated));
 
         // Now.
-        boolean hasTemp = w.temp >= -100 && w.temp <= 100;
+        boolean hasTemp = w.weatherAvailable && w.temp >= -100 && w.temp <= 100;
         weatherMainTemp.setText(hasTemp ? w.temp + "°C" : "—");
         weatherMainCondition.setText(w.condition == null || w.condition.isEmpty()
                 ? getString(R.string.weather_data_unavailable) : w.condition);
         boolean night = conditionType == WeatherBackgroundView.ConditionType.NIGHT
                 || (w.isDayAvailable && !w.isDay);
         weatherMainIcon.setImageResource(getIconDrawable(w.icon, night ? "23:00" : "12:00"));
-        weatherFeelsLike.setText(w.apparentTemp >= -100 && w.apparentTemp <= 100 ? w.apparentTemp + "°C" : "—");
-        boolean hasRange = w.highTemp >= -100 && w.lowTemp >= -100;
+        weatherFeelsLike.setText(w.weatherAvailable && w.apparentTemp >= -100 && w.apparentTemp <= 100 ? w.apparentTemp + "°C" : "—");
+        boolean hasRange = w.weatherAvailable && w.highTemp >= -100 && w.lowTemp >= -100;
         weatherHigh.setText(hasRange ? arrow("▲ ", 0xFFFF5A5F, w.highTemp + "°C") : "—");
         weatherLow.setText(hasRange ? arrow("▼ ", 0xFF4FC3F7, w.lowTemp + "°C") : "—");
         View highLow = findViewById(R.id.weatherHighLow);

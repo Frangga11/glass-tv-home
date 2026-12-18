@@ -254,14 +254,7 @@ final class StandbyWidgetLayoutController {
         size(root, Math.min(dp(d, 620), screenWidth(c) - dp(d, 40)), -2);
         // No glass panel, but a soft shade with no edges sits behind the words, so they stay sharp and readable
         // over a bright picture (a white wall, a sky) as well as a dark one.
-        android.graphics.drawable.GradientDrawable shade = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x80000000, 0x52000000, 0x00000000});
-        shade.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
-        shade.setGradientCenter(0.5f, 0.42f);
-        root.setBackground(shade);
-        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-                shade.setGradientRadius(Math.max(r - l, b - t) * 0.62f));
+        root.setBackground(new SoftShade());
 
         LinearLayout header = new LinearLayout(c);
         header.setGravity(Gravity.CENTER);
@@ -514,6 +507,36 @@ final class StandbyWidgetLayoutController {
             row.addView(cell, new LinearLayout.LayoutParams(0, dp(d, cellDp), 1f));
         }
         return row;
+    }
+
+    /**
+     * A dark glow shaped to the widget (an ellipse that fades to nothing exactly at its edges), so it has no edge
+     * or corner of its own: only the words over a bright picture look darker around them.
+     */
+    static final class SoftShade extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        @Override protected void onBoundsChange(android.graphics.Rect bounds) {
+            float r = Math.max(1f, bounds.width() / 2f);
+            paint.setShader(new android.graphics.RadialGradient(bounds.exactCenterX(), bounds.exactCenterY(), r,
+                    new int[]{0x8C000000, 0x66000000, 0x26000000, 0x00000000}, new float[]{0f, 0.45f, 0.75f, 1f},
+                    android.graphics.Shader.TileMode.CLAMP));
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            if (b.isEmpty()) return;
+            canvas.save();
+            canvas.scale(1f, b.height() / (float) b.width(), b.exactCenterX(), b.exactCenterY());
+            canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), b.width() / 2f, paint);
+            canvas.restore();
+        }
+
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private static void glass(View view, Parts p, int radiusDp, boolean inner) {

@@ -28,19 +28,19 @@ capacity 4
     26 FrameLayout 166,14 52x29
      27 View 2,1 48x26
      28 View 4,5 18x18
-   29 LinearLayout 242,2 230x57
-    30 LinearLayout 12,0 206x57
-     31 TextView 0,0 206x35 19.619047 '<prayer>'
-     32 TextView 0,35 206x22 23.542858 '##:##'
-  33 LinearLayout 0,269 472x61
-   34 LinearLayout 0,2 230x57 focusable "Dzuhur, azan aktif"
-    35 LinearLayout 12,0 154x57
-     36 TextView 0,0 154x35 19.619047 '<prayer>'
-     37 TextView 0,35 154x22 23.542858 '##:##'
-    38 FrameLayout 166,14 52x29
-     39 View 2,1 48x26
-     40 View 4,5 18x18
-   41 LinearLayout 242,2 230x57 focusable "Ashar, azan aktif"
+   29 LinearLayout 242,2 230x57 focusable "Ashar, azan aktif"
+    30 LinearLayout 12,0 154x57
+     31 TextView 0,0 154x35 19.619047 '<prayer>'
+     32 TextView 0,35 154x22 23.542858 '##:##'
+    33 FrameLayout 166,14 52x29
+     34 View 2,1 48x26
+     35 View 4,5 18x18
+  36 LinearLayout 0,269 472x61
+   37 LinearLayout 0,2 230x57
+    38 LinearLayout 12,0 206x57
+     39 TextView 0,0 206x35 19.619047 '<prayer>'
+     40 TextView 0,35 206x22 23.542858 '##:##'
+   41 LinearLayout 242,2 230x57 focusable "Maghrib, azan aktif"
     42 LinearLayout 12,0 154x57
      43 TextView 0,0 154x35 19.619047 '<prayer>'
      44 TextView 0,35 154x22 23.542858 '##:##'
@@ -48,7 +48,7 @@ capacity 4
      46 View 2,1 48x26
      47 View 4,5 18x18
   48 LinearLayout 0,334 472x61
-   49 LinearLayout 0,2 230x57 focusable "Maghrib, azan aktif"
+   49 LinearLayout 0,2 230x57 focusable "Dzuhur, azan aktif"
     50 LinearLayout 12,0 154x57
      51 TextView 0,0 154x35 19.619047 '<prayer>'
      52 TextView 0,35 154x22 23.542858 '##:##'
@@ -86,7 +86,7 @@ capacity 4
   84 View 14,576 444x2
   85 LinearLayout 0,580 472x24
    86 TextView 224,0 24x24 16.0 'OK Pilih . BACK Kembali.'
-keys 22+ma 22+ma 34+ma 34+ma 22+ma 22+ma 22+ma 34+ma 34+ma 49+ma 64+ma 49+ma 34+ma 22+ma 
+keys 22+ma 29+ma 41+ma 41+ma 29+ma 29+ma 29+ma 41+ma 41+ma 56+ma 64+ma 49+ma 22+ma 22+ma 
 closed true btnHome
 capacity 6
 0 FrameLayout 1340,146 520x630 focusable
@@ -118,19 +118,19 @@ capacity 6
     26 FrameLayout 166,14 52x30
      27 View 2,2 48x26
      28 View 4,6 18x18
-   29 LinearLayout 242,2 230x58
-    30 LinearLayout 12,0 206x58
-     31 TextView 0,0 206x35 20.0 '<prayer>'
-     32 TextView 0,35 206x23 24.0 '##:##'
-  33 LinearLayout 0,274 472x62
-   34 LinearLayout 0,2 230x58 focusable "Dzuhur, azan nonaktif"
-    35 LinearLayout 12,0 154x58
-     36 TextView 0,0 154x35 20.0 '<prayer>'
-     37 TextView 0,35 154x23 24.0 '##:##'
-    38 FrameLayout 166,14 52x30
-     39 View 2,2 48x26
-     40 View 4,6 18x18
-   41 LinearLayout 242,2 230x58 focusable "Ashar, azan aktif"
+   29 LinearLayout 242,2 230x58 focusable "Ashar, azan aktif"
+    30 LinearLayout 12,0 154x58
+     31 TextView 0,0 154x35 20.0 '<prayer>'
+     32 TextView 0,35 154x23 24.0 '##:##'
+    33 FrameLayout 166,14 52x30
+     34 View 2,2 48x26
+     35 View 4,6 18x18
+  36 LinearLayout 0,274 472x62
+   37 LinearLayout 0,2 230x58
+    38 LinearLayout 12,0 206x58
+     39 TextView 0,0 206x35 20.0 '<prayer>'
+     40 TextView 0,35 206x23 24.0 '##:##'
+   41 LinearLayout 242,2 230x58 focusable "Maghrib, azan nonaktif"
     42 LinearLayout 12,0 154x58
      43 TextView 0,0 154x35 20.0 '<prayer>'
      44 TextView 0,35 154x23 24.0 '##:##'
@@ -138,7 +138,7 @@ capacity 6
      46 View 2,2 48x26
      47 View 4,6 18x18
   48 LinearLayout 0,340 472x62
-   49 LinearLayout 0,2 230x58 focusable "Maghrib, azan aktif"
+   49 LinearLayout 0,2 230x58 focusable "Dzuhur, azan aktif"
     50 LinearLayout 12,0 154x58
      51 TextView 0,0 154x35 20.0 '<prayer>'
      52 TextView 0,35 154x23 24.0 '##:##'
@@ -176,6 +176,6 @@ capacity 6
   84 View 14,586 444x2
   85 LinearLayout 0,590 472x24
    86 TextView 224,0 24x24 16.0 'OK Pilih . BACK Kembali.'
-keys 22+ma 22+ma 34+ma 34+ma 22+ma 22+ma 22+ma 34+ma 34+ma 49+ma 64+ma 49+ma 34+ma 22+ma 
+keys 22+ma 29+ma 41+ma 41+ma 29+ma 29+ma 29+ma 41+ma 41+ma 56+ma 64+ma 49+ma 22+ma 22+ma 
 closed true btnHome
 
