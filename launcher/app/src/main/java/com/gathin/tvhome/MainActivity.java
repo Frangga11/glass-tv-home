@@ -2121,6 +2121,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) pressedHere.clear();  // a press that goes on in a popup is not Home's
         if (hasFocus) keepBerandaFocus();
         if (hasFocus) DeviceSpecs.markFirstFrame();  // how long Dempo Home took to open, for TV specifications
         updateHomeTabIndicator();
@@ -2856,6 +2857,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (id == R.id.btnSettings) return "settings";
         return null;
     }
+
+    /** Back and OK keys whose press reached Home, so their release may act here. */
+    private final java.util.Set<Integer> pressedHere = new java.util.HashSet<>();
 
     /** Set on a fresh start: until the first key press, the cursor is kept on Beranda. */
     private boolean holdBerandaFocus;
@@ -4414,6 +4418,19 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     public boolean dispatchKeyEvent(KeyEvent event) {
         SoundEffects.keyDown(event, getWindow().getDecorView());
         if (event.getAction() == KeyEvent.ACTION_DOWN) holdBerandaFocus = false;  // the owner is driving now
+        // A popup or a panel (weather, the full verse) that closes on the press leaves its release to Home. Home
+        // acts on Back and OK at release, so it would act a second time: Back emptied the screen down to the
+        // wallpaper. A release whose press Home never had is swallowed.
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE
+                || keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                pressedHere.add(keyCode);
+            } else if (event.getAction() == KeyEvent.ACTION_UP && !pressedHere.remove(keyCode)) {
+                return true;
+            }
+        }
         if (screensaverActive) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 dismissScreensaver();
@@ -6689,59 +6706,58 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 : getString(R.string.wallpaper_auto_change_interval, getWallpaperIntervalSummary()), Toast.LENGTH_SHORT);
     }
 
+    /**
+     * The mic capsule: the same voice search the remote's mic button opens, listening through the remote.
+     * Each way in is checked before it is used, so a way that lands nowhere (or back on Home) is skipped
+     * instead of swallowing the press, and what was opened is written to the log.
+     */
     private void triggerGoogleAssistant() {
         SoundEffects.playSelect();
-        // 1. Primary: System Google Assistant (same as Assistant key on remote)
-        try {
-            Intent intent = new Intent(Intent.ACTION_ASSIST);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            return;
-        } catch (Exception ignored) {}
-
-        // 2. Direct Katniss Voice Search (bypasses intent disambiguation chooser)
-        try {
-            Intent intent = new Intent("android.speech.action.RECOGNIZE_SPEECH");
-            intent.setPackage("com.google.android.katniss");
-            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            return;
-        } catch (Exception ignored) {}
-
-        // 3. Voice Command Action
-        try {
-            Intent intent = new Intent(Intent.ACTION_VOICE_COMMAND);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            return;
-        } catch (Exception ignored) {}
-
-        // 4. Web Search Action
-        try {
-            Intent intent = new Intent("android.speech.action.WEB_SEARCH");
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            return;
-        } catch (Exception ignored) {}
-
-        // 5. System Search Dialog
-        try {
-            startSearch(null, false, null, true);
-            return;
-        } catch (Exception ignored) {}
-
-        // 6. Generic Speech Recognizer Fallback
-        try {
-            Intent intent = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                    android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        } catch (Exception e) {
-            TvFeedback.show(this, R.string.assistant_unavailable, Toast.LENGTH_SHORT);
+        java.util.List<Intent> ways = new java.util.ArrayList<>();
+        // Google TV / Android TV voice search, asked for by voice as Leanback's own mic button does.
+        for (String pkg : new String[]{"com.google.android.katniss", "com.google.android.googlequicksearchbox", null}) {
+            Intent assist = new Intent(Intent.ACTION_ASSIST);
+            assist.putExtra("search_type", 1);                                   // 1: voice, not keyboard
+            assist.putExtra("android.intent.extra.ASSIST_INPUT_HINT_KEYBOARD", false);
+            if (pkg != null) assist.setPackage(pkg);
+            ways.add(assist);
         }
+        Intent voiceAssist = new Intent("android.intent.action.VOICE_ASSIST");
+        ways.add(voiceAssist);
+        Intent speech = new Intent(android.speech.RecognizerIntent.ACTION_WEB_SEARCH);
+        speech.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        ways.add(speech);
+        ways.add(new Intent(Intent.ACTION_VOICE_COMMAND));
+        Intent recognize = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        recognize.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        ways.add(recognize);
+        for (Intent way : ways) {
+            android.content.pm.ResolveInfo target = getPackageManager().resolveActivity(way, 0);
+            if (target == null || target.activityInfo == null) continue;
+            String pkg = target.activityInfo.packageName;
+            // Home itself, or the "choose an app" sheet, is not a voice search.
+            if (getPackageName().equals(pkg) || "android".equals(pkg)) continue;
+            try {
+                way.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(way);
+                android.util.Log.i("TvHome.Voice", "voice search: " + way.getAction() + " -> " + pkg);
+                return;
+            } catch (RuntimeException e) {
+                android.util.Log.w("TvHome.Voice", "voice search refused: " + way.getAction() + " -> " + pkg, e);
+            }
+        }
+        // Nothing on this TV listens: the system's own search key, if it has one.
+        try {
+            if (startSearchKey()) return;
+        } catch (RuntimeException ignored) { }
+        TvFeedback.show(this, R.string.assistant_unavailable, Toast.LENGTH_LONG);
+    }
+
+    /** The system search, as the remote's search key would open it. */
+    private boolean startSearchKey() {
+        return onSearchRequested();
     }
 
     void styleGlassDialog(AlertDialog dialog) {

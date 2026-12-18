@@ -1059,4 +1059,5 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="azan_audio_ready">%1$s is ready.</string>
     <string name="azan_audio_failed">%1$s could not be downloaded yet. Until it is, the azan rings the chime; it will try again by itself.</string>
     <string name="settings_section_location">TV location</string>
+    <string name="avatar_photo_choice">Uploaded photo</string>
 </resources>

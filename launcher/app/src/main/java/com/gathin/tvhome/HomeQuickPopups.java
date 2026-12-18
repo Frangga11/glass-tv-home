@@ -100,16 +100,27 @@ final class HomeQuickPopups {
         controls.add(own);
         mark.run();
 
+        // The collections open beside the popup and the popup moves left by their width, so the whole stays under
+        // the header where Quick Settings was; closing them moves it back.
+        Runnable shift = () -> {
+            AlertDialog d = dialog[0];
+            if (d == null || d.getWindow() == null) return;
+            int by = side.getVisibility() == View.VISIBLE ? side.getWidth() + px(density, HomePopupStyle.GAP_DP) : 0;
+            d.getWindow().getDecorView().setTag(R.id.popup_left_shift, by);
+            UserSwitchDialog.anchorUnder(activity, d, both, R.id.btnSettings);
+        };
         Runnable openList = () -> {
             if (side.getVisibility() != View.VISIBLE) side.setVisibility(View.VISIBLE);
             View current = own;
             for (LinearLayout choice : choices) if (choice.isSelected()) current = choice;
             View target = current;
             side.post(target::requestFocus);
+            side.post(shift);
         };
         Runnable closeList = () -> {
             side.setVisibility(View.GONE);
             collection.requestFocus();
+            both.post(shift);
         };
         collection.setOnClickListener(v -> {
             SoundEffects.playSelect();

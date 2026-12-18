@@ -270,22 +270,6 @@ public final class ModernSettingsDialog {
         leftCol.addView(categoriesTop, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 (int) (10 * density)));
         leftCol.addView(leftScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        rightContent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (NavigationState.normalizeSettingsTab(activeTab[0]) != TAB_PROFILE || rightContent.getChildCount() < 2
-                    || menuList.getChildCount() == 0) return;
-            View firstBox = rightContent.getChildAt(1);
-            View firstTab = menuList.getChildAt(0);
-            int[] box = new int[2], tabAt = new int[2];
-            firstBox.getLocationInWindow(box);
-            firstTab.getLocationInWindow(tabAt);
-            int shift = box[1] - tabAt[1];
-            if (Math.abs(shift) < 1) return;
-            ViewGroup.LayoutParams gap = categoriesTop.getLayoutParams();
-            int height = Math.max(0, gap.height + shift);
-            if (height == gap.height) return;
-            gap.height = height;
-            categoriesTop.post(() -> categoriesTop.setLayoutParams(gap));
-        });
 
         class NavItem {
             final int tabId;
@@ -312,6 +296,29 @@ public final class ModernSettingsDialog {
 
         Runnable[] renderRightPane = new Runnable[1];
         int[] profilePage = new int[]{PROFILE_MAIN};
+        // Measured once, on Profile's own page, and then fixed: the categories never move again while the popup
+        // is open, whichever page or sub-page is shown beside them.
+        boolean[] categoriesPlaced = {false};
+        rightContent.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (categoriesPlaced[0]) return;
+            if (NavigationState.normalizeSettingsTab(activeTab[0]) != TAB_PROFILE || profilePage[0] != PROFILE_MAIN
+                    || rightContent.getChildCount() < 2 || menuList.getChildCount() == 0) return;
+            View firstBox = rightContent.getChildAt(1);
+            View firstTab = menuList.getChildAt(0);
+            int[] box = new int[2], tabAt = new int[2];
+            firstBox.getLocationInWindow(box);
+            firstTab.getLocationInWindow(tabAt);
+            int shift = box[1] - tabAt[1];
+            if (Math.abs(shift) < 1) {
+                categoriesPlaced[0] = true;
+                return;
+            }
+            ViewGroup.LayoutParams gap = categoriesTop.getLayoutParams();
+            int height = Math.max(0, gap.height + shift);
+            if (height == gap.height) return;
+            gap.height = height;
+            categoriesTop.post(() -> categoriesTop.setLayoutParams(gap));
+        });
         int[] lastRenderedPage = new int[]{PROFILE_MAIN};
         int[] lastRenderedTab = new int[]{activeTab[0]};
 
@@ -453,6 +460,41 @@ public final class ModernSettingsDialog {
                     avatarRow.setPadding(0, (int) (4 * density), 0, (int) (14 * density));
                     avatarRow.setClipChildren(false);
                     avatarRow.setClipToPadding(false);
+                    // The uploaded photo, kept at the left of the row to come back to after trying another.
+                    if (activeP.photoPath != null && new java.io.File(activeP.photoPath).isFile()) {
+                        FrameLayout photo = new FrameLayout(activity);
+                        photo.setFocusable(true);
+                        photo.setClickable(true);
+                        photo.setContentDescription(activity.getString(R.string.avatar_photo_choice));
+                        photo.setTag("profile.avatar.photo");
+                        int dim = (int) (56 * density);
+                        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(dim, dim);
+                        pLp.setMarginEnd((int) (12 * density));
+                        photo.setLayoutParams(pLp);
+                        View chosen = new View(activity);
+                        GradientDrawable chosenBg = new GradientDrawable();
+                        chosenBg.setShape(GradientDrawable.OVAL);
+                        chosenBg.setColor(Color.TRANSPARENT);
+                        chosenBg.setStroke((int) (3f * density), TvUiTokens.NAV_SELECTION_BORDER);
+                        chosen.setBackground(chosenBg);
+                        chosen.setVisibility(activeP.customAvatarPath != null ? View.VISIBLE : View.GONE);
+                        photo.addView(chosen, new FrameLayout.LayoutParams(dim, dim));
+                        ProfileManager.UserProfile asPhoto = new ProfileManager.UserProfile(activeP.id, activeP.name,
+                                activeP.avatarIndex, false, activeP.photoPath);
+                        ImageView face = new ImageView(activity);
+                        face.setImageDrawable(ProfileManager.getAvatarDrawable(activity, asPhoto, (int) (46 * density), false));
+                        photo.addView(face, new FrameLayout.LayoutParams((int) (46 * density), (int) (46 * density), Gravity.CENTER));
+                        TvFocusIndicator.attachAvatarFocusRing(photo, dim, density);
+                        photo.setOnClickListener(v -> {
+                            SoundEffects.playSelect();
+                            if (!ProfileManager.selectPhotoAvatar(activity, activeP.id)) {
+                                TvFeedback.show(activity, R.string.avatar_delete_failed, Toast.LENGTH_LONG);
+                                return;
+                            }
+                            avatarChanged.run();
+                        });
+                        avatarRow.addView(photo);
+                    }
                     for (int i = 0; i < 7; i++) {
                         final int idx = i;
                         FrameLayout frame = new FrameLayout(activity);
@@ -1218,8 +1260,12 @@ public final class ModernSettingsDialog {
         brandBlock.addView(brandWords);
         // The brand is as wide as the categories, so search begins on the page's left edge.
         header.addView(brandBlock, new LinearLayout.LayoutParams(leftWidth, ViewGroup.LayoutParams.MATCH_PARENT));
-        // Search is no longer here: it heads the categories, under the brand.
-        header.addView(new View(activity), new LinearLayout.LayoutParams(0, 0, 1f));
+        // Search is no longer here: it heads the categories, under the brand. The middle of the header holds a
+        // quiet line of what the popup covers on the home screen: the next prayer and where the TV is.
+        android.widget.FrameLayout middle = new android.widget.FrameLayout(activity);
+        middle.addView(headerStatus(activity, density, outfit), new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        header.addView(middle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
 
         // The connection MainActivity already watches. OK opens the same Wi-Fi panel as on the home screen.
         TextView wifiStatus = capsuleText(activity, outfit, TvUiTokens.TEXT_PRIMARY);
@@ -1427,6 +1473,48 @@ public final class ModernSettingsDialog {
             mark.setSpan(new android.text.style.ForegroundColorSpan(0xC8FFFFFF), space, name.length(), 0);
         }
         return mark;
+    }
+
+    /** "Subuh 04:31 · Pagar Alam", in the header's middle: read only, never a stop for the remote. */
+    private static View headerStatus(Context ctx, float density, Typeface font) {
+        LinearLayout line = new LinearLayout(ctx);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setTag("settings.header-status");
+        line.setFocusable(false);
+        line.setPadding((int) (14 * density), (int) (6 * density), (int) (16 * density), (int) (6 * density));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(16 * density);
+        shape.setColor(0x14FFFFFF);
+        shape.setStroke(Math.max(1, (int) density), 0x26FFFFFF);
+        line.setBackground(shape);
+        ImageView icon = glyph(ctx, R.drawable.ic_mosque);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams((int) (16 * density), (int) (16 * density));
+        iconLp.setMarginEnd((int) (8 * density));
+        line.addView(icon, iconLp);
+        String words = "";
+        try {
+            for (PrayerTimes.ScheduleItem item : PrayerTimes.getFullSchedule(ctx)) {
+                if (!item.isNext) continue;
+                String time = item.timeFormatted;
+                try {
+                    java.util.Date at = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).parse(time);
+                    if (at != null) time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(at);
+                } catch (java.text.ParseException ignored) { }
+                words = item.name + "  " + time;
+                break;
+            }
+            Location.Zone place = Location.chosen(ctx);
+            if (place != null && place.town != null && !place.town.isEmpty()) words += "  ·  " + place.town;
+        } catch (RuntimeException ignored) { }
+        TextView text = new TextView(ctx);
+        text.setText(words);
+        text.setTextSize(TvUiTokens.SETTINGS_HINT_SP + 1);
+        text.setTextColor(TvUiTokens.TEXT_SECONDARY);
+        text.setTypeface(font, Typeface.NORMAL);
+        text.setSingleLine(true);
+        line.addView(text);
+        if (words.isEmpty()) line.setVisibility(View.GONE);
+        return line;
     }
 
     private static LinearLayout headerCapsule(Context ctx, float density, String tag, String description, int icon) {

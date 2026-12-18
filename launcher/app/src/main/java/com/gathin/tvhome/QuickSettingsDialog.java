@@ -723,6 +723,16 @@ final class QuickSettingsDialog {
         return value == null || value.trim().isEmpty() ? fallback : value;
     }
 
+    /**
+     * Where Quick Settings' left edge falls on screen under this Settings capsule. The popups opened from it
+     * (Inputs, Language, Restart, Turn off, Wallpaper) start at the same edge.
+     */
+    static int panelLeftOnScreen(View settingsAnchor, float density) {
+        int[] at = new int[2];
+        settingsAnchor.getLocationOnScreen(at);
+        return settingsIconCenterX(settingsAnchor, at[0], density) - dp(density, 12) - dp(density, 18) / 2;
+    }
+
     private static int settingsIconCenterX(View anchor, int anchorScreenX, float density) {
         int fallback = anchorScreenX + anchor.getWidth() / 2;
         if (!(anchor instanceof TextView)) return fallback;

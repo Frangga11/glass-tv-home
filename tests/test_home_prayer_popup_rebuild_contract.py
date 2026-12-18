@@ -279,10 +279,10 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
             "knob.setTranslationX(enabled ? 16 * density : 0f)",
         ):
             self.assertIn(token, MAIN)
-        self.assertIn("updatePrayerPopupSwitch(switchTrack, switchKnob, enabled)", self.popup)
-        self.assertIn("(int) (34 * density), (int) (18 * density), Gravity.CENTER", self.popup)
-        self.assertIn("(int) (12 * density), (int) (12 * density)", self.popup)
-        self.assertIn("(int) (36 * density), (int) (20 * density)", self.popup)
+        # The master switch is the same small switch as each prayer's, in the same column (owner, 2026-12-18).
+        self.assertIn("updateMiniSwitch(switchTrack, switchKnob, enabled)", self.popup)
+        self.assertIn("(int) (24 * density), (int) (13 * density), Gravity.CENTER", self.popup)
+        self.assertIn("(int) (26 * density), (int) (15 * density)", self.popup)
         self.assertIn("(int) (30 * density)", self.popup)
         self.assertIn("Azan.schedule(home, PrayerTimes.getActiveZone(home))", self.popup)
 

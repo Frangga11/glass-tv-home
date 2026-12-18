@@ -242,7 +242,9 @@ class MediaFeatureIsolationTest(unittest.TestCase):
             "public static synchronized void cleanupOrphanedAvatarUploads(", 1
         )[0]
         self.assertIn("profile.id.equals(excludedProfileId)", cleanup)
-        self.assertIn("candidate.equals(new File(profile.customAvatarPath).getCanonicalFile())", cleanup)
+        # Both the chosen photo and the kept upload count as references (owner, 2026-12-18).
+        self.assertIn("new String[]{profile.customAvatarPath, profile.photoPath}", cleanup)
+        self.assertIn("candidate.equals(new File(used).getCanonicalFile())", cleanup)
         self.assertLess(cleanup.index("return;"), cleanup.index("candidate.delete()"))
 
     def test_standby_clear_commits_empty_state_before_deleting_managed_photos(self):

@@ -296,23 +296,25 @@ final class PrayerPopup {
         masterSwitch.setClickable(false);
         View switchTrack = new View(home);
         View switchKnob = new View(home);
-        FrameLayout.LayoutParams switchTrackLp = new FrameLayout.LayoutParams(
-                (int) (34 * density), (int) (18 * density), Gravity.CENTER);
-        masterSwitch.addView(switchTrack, switchTrackLp);
+        // The same small switch as each prayer's, at the same right edge as Ashar's and Isya's, so the three
+        // rows of switches line up as one column.
+        masterSwitch.addView(switchTrack, new FrameLayout.LayoutParams(
+                (int) (24 * density), (int) (13 * density), Gravity.CENTER));
         FrameLayout.LayoutParams switchKnobLp = new FrameLayout.LayoutParams(
-                (int) (12 * density), (int) (12 * density),
+                (int) (9 * density), (int) (9 * density),
                 Gravity.CENTER_VERTICAL | Gravity.LEFT);
-        switchKnobLp.leftMargin = (int) (3 * density);
+        switchKnobLp.leftMargin = (int) (2 * density);
         masterSwitch.addView(switchKnob, switchKnobLp);
+        masterRow.setPadding(masterRow.getPaddingLeft(), 0, (int) (6 * density), 0);
         boolean initialAzanEnabled = Azan.isMasterEnabled(home);
-        updatePrayerPopupSwitch(switchTrack, switchKnob, initialAzanEnabled);
+        updateMiniSwitch(switchTrack, switchKnob, initialAzanEnabled);
         masterRow.addView(masterSwitch, new LinearLayout.LayoutParams(
-                (int) (36 * density), (int) (20 * density)));
+                (int) (26 * density), (int) (15 * density)));
         masterRow.setContentDescription(initialAzanEnabled
                 ? "Azan, aktif" : "Azan, nonaktif");
         masterRefresh[0] = () -> {
             boolean enabled = Azan.isMasterEnabled(home);
-            updatePrayerPopupSwitch(switchTrack, switchKnob, enabled);
+            updateMiniSwitch(switchTrack, switchKnob, enabled);
             masterRow.setContentDescription(enabled ? "Azan, aktif" : "Azan, nonaktif");
             for (View card : prayerSwitches) if (card.getTag() instanceof Runnable) ((Runnable) card.getTag()).run();
         };

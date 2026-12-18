@@ -57,6 +57,11 @@ public final class ProfileManager {
         public int avatarIndex;
         public boolean isChild;
         public String customAvatarPath;
+        /**
+         * The photo this profile uploaded, kept while a built-in avatar is chosen, so it stays in the row of
+         * avatars to go back to. Null once "use the default" throws it away.
+         */
+        public String photoPath;
 
         public UserProfile(String id, String name, int avatarIndex, boolean isChild) {
             this(id, name, avatarIndex, isChild, null);
@@ -68,6 +73,7 @@ public final class ProfileManager {
             this.avatarIndex = (avatarIndex >= 0 && avatarIndex < AVATAR_RES_IDS.length) ? avatarIndex : 1;
             this.isChild = isChild;
             this.customAvatarPath = customAvatarPath;
+            this.photoPath = customAvatarPath;
         }
 
         public JSONObject toJson() {
@@ -78,6 +84,7 @@ public final class ProfileManager {
                 obj.put("avatarIndex", avatarIndex);
                 obj.put("isChild", isChild);
                 if (customAvatarPath != null && !customAvatarPath.trim().isEmpty()) obj.put("customAvatarPath", customAvatarPath);
+                if (photoPath != null && !photoPath.trim().isEmpty()) obj.put("photoPath", photoPath);
             } catch (JSONException ignored) {}
             return obj;
         }
@@ -91,7 +98,10 @@ public final class ProfileManager {
             boolean isChild = obj.optBoolean("isChild", false);
             String customAvatarPath = obj.optString("customAvatarPath", null);
             if (customAvatarPath != null && customAvatarPath.trim().isEmpty()) customAvatarPath = null;
-            return new UserProfile(id, name, avatarIndex, isChild, customAvatarPath);
+            UserProfile profile = new UserProfile(id, name, avatarIndex, isChild, customAvatarPath);
+            String photo = obj.optString("photoPath", null);
+            if (photo != null && !photo.trim().isEmpty()) profile.photoPath = photo;
+            return profile;
         }
     }
 
@@ -124,7 +134,7 @@ public final class ProfileManager {
             Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             ringPaint.setStyle(Paint.Style.STROKE);
             ringPaint.setStrokeWidth(inset);
-            ringPaint.setColor(isChild ? 0xFFF59E0B : 0xFF38BDF8);
+            ringPaint.setColor(isChild ? 0xFFF59E0B : 0xF2FFFFFF);
             canvas.drawCircle(radius, radius, radius - inset / 2f, ringPaint);
 
             return new BitmapDrawable(context.getResources(), output);
@@ -199,7 +209,7 @@ public final class ProfileManager {
                             Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
                             ring.setStyle(Paint.Style.STROKE);
                             ring.setStrokeWidth(inset);
-                            ring.setColor(isChild ? 0xFFF59E0B : 0xFF38BDF8);
+                            ring.setColor(isChild ? 0xFFF59E0B : 0xF2FFFFFF);  // a quiet white rim; amber for a child
                             canvas.drawCircle(radius, radius, radius - inset / 2f, ring);
                             return new BitmapDrawable(context.getResources(), output);
                         }
@@ -222,17 +232,22 @@ public final class ProfileManager {
             for (UserProfile profile : list) if (profileId.equals(profile.id)) { target = profile; break; }
             if (target == null) return false;
             String oldPath = target.customAvatarPath;
+            String oldPhoto = target.photoPath;
             target.customAvatarPath = candidate.getAbsolutePath();
+            target.photoPath = target.customAvatarPath;
             JSONArray arr = new JSONArray();
             for (UserProfile profile : list) arr.put(profile.toJson());
             boolean saved = getPrefs(context).edit().putString(KEY_PROFILES_JSON, arr.toString()).commit();
             if (!saved) {
                 target.customAvatarPath = oldPath;
+                target.photoPath = oldPhoto;
                 return false;
             }
-            if (oldPath != null && !oldPath.equals(candidate.getAbsolutePath())) {
-                // Do not remove a photo if another profile still references the same file.
-                deleteAvatarIfUnreferenced(context, list, profileId, oldPath);
+            for (String old : new String[]{oldPath, oldPhoto}) {
+                if (old != null && !old.equals(candidate.getAbsolutePath())) {
+                    // Do not remove a photo if another profile still references the same file.
+                    deleteAvatarIfUnreferenced(context, list, profileId, old);
+                }
             }
             cleanupOrphanedAvatarUploads(context);
             return true;
@@ -257,7 +272,10 @@ public final class ProfileManager {
         if (target == null) return false;
 
         String oldPath = target.customAvatarPath;
+        String oldPhoto = target.photoPath;
         int oldIndex = target.avatarIndex;
+        // The uploaded photo is kept, in the row of avatars, to be chosen again.
+        if (target.photoPath == null) target.photoPath = oldPath;
         target.customAvatarPath = null;
         target.avatarIndex = avatarIndex;
         JSONArray arr = new JSONArray();
@@ -268,13 +286,30 @@ public final class ProfileManager {
         if (profileId.equals(activeId)) editor.putInt(KEY_LEGACY_AVATAR, avatarIndex);
         if (!editor.commit()) {
             target.customAvatarPath = oldPath;
+            target.photoPath = oldPhoto;
             target.avatarIndex = oldIndex;
             return false;
         }
-
-        if (oldPath != null) deleteAvatarIfUnreferenced(context, list, profileId, oldPath);
         cleanupOrphanedAvatarUploads(context);
         return true;
+    }
+
+    /** Back to the photo this profile uploaded, kept beside the built-in avatars. */
+    public static synchronized boolean selectPhotoAvatar(Context context, String profileId) {
+        if (context == null || profileId == null) return false;
+        List<UserProfile> list = getAllProfiles(context);
+        for (UserProfile profile : list) {
+            if (!profileId.equals(profile.id)) continue;
+            if (profile.photoPath == null || !new File(profile.photoPath).isFile()) return false;
+            String oldPath = profile.customAvatarPath;
+            profile.customAvatarPath = profile.photoPath;
+            JSONArray arr = new JSONArray();
+            for (UserProfile item : list) arr.put(item.toJson());
+            if (getPrefs(context).edit().putString(KEY_PROFILES_JSON, arr.toString()).commit()) return true;
+            profile.customAvatarPath = oldPath;
+            return false;
+        }
+        return false;
     }
 
     public static synchronized boolean clearCustomAvatar(Context context, String profileId) {
@@ -283,12 +318,15 @@ public final class ProfileManager {
         for (UserProfile profile : list) {
             if (profileId.equals(profile.id)) {
                 String oldPath = profile.customAvatarPath;
+                String oldPhoto = profile.photoPath;
                 profile.customAvatarPath = null;
+                profile.photoPath = null;
                 JSONArray arr = new JSONArray();
                 for (UserProfile item : list) arr.put(item.toJson());
                 boolean saved = getPrefs(context).edit().putString(KEY_PROFILES_JSON, arr.toString()).commit();
-                if (!saved) { profile.customAvatarPath = oldPath; return false; }
+                if (!saved) { profile.customAvatarPath = oldPath; profile.photoPath = oldPhoto; return false; }
                 if (oldPath != null) deleteAvatarIfUnreferenced(context, list, profileId, oldPath);
+                if (oldPhoto != null && !oldPhoto.equals(oldPath)) deleteAvatarIfUnreferenced(context, list, profileId, oldPhoto);
                 cleanupOrphanedAvatarUploads(context);
                 return true;
             }
@@ -316,9 +354,10 @@ public final class ProfileManager {
             File candidate = new File(path).getCanonicalFile();
             if (!isPrivateAvatarFile(avatarDir, candidate)) return;
             for (UserProfile profile : profiles) {
-                if (profile == null || profile.id == null || profile.id.equals(excludedProfileId)
-                        || profile.customAvatarPath == null) continue;
-                if (candidate.equals(new File(profile.customAvatarPath).getCanonicalFile())) return;
+                if (profile == null || profile.id == null || profile.id.equals(excludedProfileId)) continue;
+                for (String used : new String[]{profile.customAvatarPath, profile.photoPath}) {
+                    if (used != null && candidate.equals(new File(used).getCanonicalFile())) return;
+                }
             }
             if (candidate.isFile()) candidate.delete();
         } catch (Exception ignored) {}
@@ -332,9 +371,11 @@ public final class ProfileManager {
         if (files == null) return;
         Set<String> referenced = new HashSet<>();
         for (UserProfile profile : getAllProfiles(context)) {
-            if (profile.customAvatarPath == null) continue;
-            try { referenced.add(new File(profile.customAvatarPath).getCanonicalPath()); }
-            catch (Exception ignored) {}
+            for (String used : new String[]{profile.customAvatarPath, profile.photoPath}) {
+                if (used == null) continue;
+                try { referenced.add(new File(used).getCanonicalPath()); }
+                catch (Exception ignored) {}
+            }
         }
         long cutoff = System.currentTimeMillis() - 10L * 60L * 1000L;
         for (File file : files) {

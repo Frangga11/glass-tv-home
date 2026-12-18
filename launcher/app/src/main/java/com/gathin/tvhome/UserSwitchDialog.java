@@ -146,6 +146,12 @@ public final class UserSwitchDialog {
         int centre = at[0] + anchor.getWidth() / 2;
         View decor = window.getDecorView();
         int width = decor.getWidth();
+        if (content != null && anchorId == R.id.btnSettings) {
+            // The content as it is now (a panel may just have opened beside it), not the window's last size.
+            content.measure(View.MeasureSpec.makeMeasureSpec(screenWidth, View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            if (content.getMeasuredWidth() > 0) width = content.getMeasuredWidth();
+        }
         if (width <= 0) {
             View measured = content != null ? content : decor;
             measured.measure(View.MeasureSpec.makeMeasureSpec(screenWidth, View.MeasureSpec.AT_MOST),
@@ -157,12 +163,23 @@ public final class UserSwitchDialog {
             });
         }
         int edge = px(density, 24);
-        int left = Math.max(edge, Math.min(screenWidth - edge - width, centre - width / 2));
+        // Under Settings, a popup starts at Quick Settings' left edge, as if it took its place; elsewhere it is
+        // centred under its capsule.
+        int wanted = anchorId == R.id.btnSettings
+                ? QuickSettingsDialog.panelLeftOnScreen(anchor, density) - leftShift(dialog)
+                : centre - width / 2;
+        int left = Math.max(edge, Math.min(screenWidth - edge - width, wanted));
         WindowManager.LayoutParams params = window.getAttributes();
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = left;
         params.y = at[1] + anchor.getHeight() + px(density, GAP_UNDER_NAVIGATION_DP);
         window.setAttributes(params);
+    }
+
+    /** How far a popup reaches left of its usual edge (the wallpaper popup's open collections panel). */
+    static int leftShift(android.app.Dialog dialog) {
+        Object shift = dialog.getWindow() == null ? null : dialog.getWindow().getDecorView().getTag(R.id.popup_left_shift);
+        return shift instanceof Integer ? (Integer) shift : 0;
     }
 
     /**

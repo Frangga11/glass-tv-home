@@ -1057,4 +1057,5 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="azan_audio_ready">Suara %1$s siap.</string>
     <string name="azan_audio_failed">Suara %1$s belum bisa diunduh. Sampai berhasil, azan memakai bunyi lonceng; dicoba lagi otomatis.</string>
     <string name="settings_section_location">Lokasi TV</string>
+    <string name="avatar_photo_choice">Foto unggahan</string>
 </resources>

@@ -42,6 +42,8 @@ public class AzanActivity extends Activity {
     private TextView hint;
     /** True once the card has been on screen: until then a stop is the screensaver going, not the owner. */
     private boolean shown;
+    /** A Back or OK pressed on this card, whose release may close it. */
+    private boolean pressedHere;
 
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
@@ -238,8 +240,12 @@ public class AzanActivity extends Activity {
                 && code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER
                 && code != KeyEvent.KEYCODE_NUMPAD_ENTER) return super.dispatchKeyEvent(event);
         if (event.getAction() == KeyEvent.ACTION_UP) {
-            finish();
+            // Only the release of a press made here: the OK that started the test from the prayer popup is
+            // released on this card, and closed it at once, silencing the azan before it was heard.
+            if (pressedHere) finish();
+            return true;
         } else if (event.getRepeatCount() == 0) {
+            pressedHere = true;
             getWindow().getDecorView().setVisibility(View.INVISIBLE);
             if (player != null) player.setVolume(0f, 0f);
             handler.postDelayed(this::finish, 1_000); // In case the release never comes.

@@ -318,24 +318,39 @@ public final class AvatarUploadServer {
         return LocaleContext.wrap(context).getString(resourceId);
     }
 
+    /** The phone's page, in the same look as the wallpaper page: one photo, shown round as it will be. */
     private String page(String endpoint) {
-        return "<!doctype html><html lang='" + AppLanguage.getLanguage(context) + "'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-                + "<title>" + localized(R.string.avatar_upload_page_title) + "</title><style>body{font:16px system-ui;background:#0b1220;color:#fff;padding:24px}"
-                + "main{max-width:460px;margin:auto;background:#172235;padding:24px;border-radius:20px}button,input{width:100%;padding:14px;margin:12px 0}"
-                + "button{background:#7dd3fc;border:0;border-radius:12px;font-weight:700}#s{color:#bae6fd}</style>"
-                + "<main><h2>📷 " + localized(R.string.avatar_upload_heading) + "</h2><p>" + localized(R.string.avatar_upload_intro) + "</p>"
-                + "<img id='p' alt='' style='display:none;width:150px;height:150px;border-radius:50%;object-fit:cover;border:3px solid #38bdf8;margin:8px auto'>"
-                + "<input id='f' type='file' accept='image/jpeg,image/png,image/webp'><button id='b' disabled>" + localized(R.string.avatar_upload_button) + "</button><button id='c' type='button' hidden>" + localized(R.string.cancel_action) + "</button><p id='s'>" + localized(R.string.avatar_upload_limit) + "</p></main>"
-                + "<script>const f=document.getElementById('f'),b=document.getElementById('b'),s=document.getElementById('s'),c=document.getElementById('c');let active=null;"
-                + "const p=document.getElementById('p');f.onchange=()=>{b.disabled=!f.files.length;if(f.files.length){p.src=URL.createObjectURL(f.files[0]);p.style.display='block';}};c.onclick=()=>{if(active)active.abort();};"
+        return "<!doctype html><html lang='" + AppLanguage.getLanguage(context) + "'><head><meta charset='utf-8'>"
+                + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+                + "<title>" + localized(R.string.avatar_upload_page_title) + "</title><style>" + UploadPageStyle.CSS
+                + "#p{display:none;width:150px;height:150px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.9);"
+                + "margin:0 auto 18px}</style></head><body>"
+                + "<div class='card'>" + UploadPageStyle.badge()
+                + "<h1>" + localized(R.string.avatar_upload_heading) + "</h1>"
+                + "<p class='subtitle'>" + localized(R.string.avatar_upload_intro) + "</p>"
+                + "<img id='p' alt=''>"
+                + "<label class='dropzone' for='f'><div class='dropzone-icon'>📷</div>"
+                + "<div class='dropzone-text'>" + localized(R.string.wallpaper_page_choose_photo) + "</div>"
+                + "<div class='dropzone-hint'>" + localized(R.string.avatar_upload_limit) + "</div></label>"
+                + "<input id='f' type='file' accept='image/jpeg,image/png,image/webp'>"
+                + "<button class='btn-submit' id='b' disabled>" + localized(R.string.avatar_upload_button) + "</button>"
+                + "<button class='btn-cancel' id='c' type='button' hidden>" + localized(R.string.cancel_action) + "</button>"
+                + "<div class='progress-wrap'><div class='progress-bar' id='g'></div></div>"
+                + "<div class='status-msg' id='s'></div>"
+                + UploadPageStyle.watermark() + "</div>"
+                + UploadPageStyle.footer(localized(R.string.wallpaper_page_connected))
+                + "<script>const f=document.getElementById('f'),b=document.getElementById('b'),s=document.getElementById('s'),"
+                + "c=document.getElementById('c'),p=document.getElementById('p'),g=document.getElementById('g');let active=null;"
+                + "f.onchange=()=>{b.disabled=!f.files.length;if(f.files.length){p.src=URL.createObjectURL(f.files[0]);p.style.display='block';}};"
+                + "c.onclick=()=>{if(active)active.abort();};"
                 + "b.onclick=()=>{const x=f.files[0];if(!x||active)return;b.disabled=true;c.hidden=false;s.textContent='" + localized(R.string.avatar_upload_sending) + "';"
                 + "const r=new XMLHttpRequest();active=r;r.open('POST','" + endpoint + "');r.timeout=" + NetworkFeedbackPolicy.AVATAR_BROWSER_UPLOAD_TIMEOUT_MS + ";r.setRequestHeader('Content-Type',x.type||'application/octet-stream');"
                 + "const finish=retry=>{active=null;c.hidden=true;b.disabled=!retry;};"
-                + "r.upload.onprogress=e=>{if(e.lengthComputable)s.textContent='" + localized(R.string.avatar_upload_sending) + " '+Math.round(e.loaded/e.total*100)+'%';};"
-                + "r.onload=()=>{s.textContent=r.status===200?'" + localized(R.string.avatar_upload_success) + "':'" + localized(R.string.avatar_upload_failed_prefix) + " '+r.responseText;finish(r.status!==200&&r.status!==409&&r.status!==410);};"
+                + "r.upload.onprogress=e=>{if(e.lengthComputable){const pc=Math.round(e.loaded/e.total*100);g.style.width=pc+'%';s.textContent='" + localized(R.string.avatar_upload_sending) + " '+pc+'%';}};"
+                + "r.onload=()=>{if(r.status===200)g.style.width='100%';s.textContent=r.status===200?'" + localized(R.string.avatar_upload_success) + "':'" + localized(R.string.avatar_upload_failed_prefix) + " '+r.responseText;finish(r.status!==200&&r.status!==409&&r.status!==410);};"
                 + "r.onerror=()=>{s.textContent='" + localized(R.string.avatar_upload_connection_error) + "';finish(true);};"
                 + "r.ontimeout=()=>{s.textContent='" + localized(R.string.avatar_upload_timeout) + "';finish(true);};"
-                + "r.onabort=()=>{s.textContent='" + localized(R.string.cancel_action) + "';finish(true);};r.send(x);};</script></html>";
+                + "r.onabort=()=>{s.textContent='" + localized(R.string.cancel_action) + "';finish(true);};r.send(x);};</script></body></html>";
     }
 
     private void respondMethodNotAllowed(OutputStream out, String allowed) throws Exception {
