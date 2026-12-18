@@ -1035,4 +1035,8 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="cache_report_system_skipped">Dilewati, izin ADB belum ada</string>
     <string name="cache_report_done_section">Yang dikerjakan</string>
     <string name="cache_report_safe">Akun, data, dan aplikasi tidak disentuh. Selesai dalam %1$s detik.</string>
+    <string name="standby_in">dalam</string>
+    <string name="standby_hours">%1$d jam</string>
+    <string name="standby_minutes">%1$d menit</string>
+    <string name="standby_now">sekarang</string>
 </resources>

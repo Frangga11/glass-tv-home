@@ -36,7 +36,7 @@ class StandbySettingsSubtabsContractTest(unittest.TestCase):
             self.assertIn("R.string.standby_shape_" + shape, settings)
         self.assertIn("applyStandbyPanelPreferences()", main)
         controller = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/StandbyWidgetLayoutController.java").read_text(encoding="utf-8")
-        self.assertIn("UniversalGlassMaterial.homeCapsule(", controller)
+        self.assertIn("new StandbyGlass(", controller)  # clear frosted glass, from the picture behind
         self.assertIn("StandbyWidgetLayoutController.apply(", main)
         self.assertIn("Gravity.TOP | Gravity.START", main)
 

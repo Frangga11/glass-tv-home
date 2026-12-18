@@ -233,9 +233,11 @@ final class StandbyWidgetEditor {
             } else {
                 float maxX = Math.max(0f, host.getWidth() - widget.getWidth());
                 float maxY = Math.max(0f, host.getHeight() - widget.getHeight());
-                float defaultX = Math.min(maxX, 42f * density);
-                widget.setTranslationX(defaultX);
-                widget.setTranslationY(maxY * 0.5f);
+                // Back to where this shape belongs: Linear low in the middle, Column at the right, and so on.
+                float[] home = StandbyWidgetLayoutController.defaultPosition(prefs.getString("widget_layout",
+                        StandbyWidgetLayoutController.COMPACT), maxX, density);
+                widget.setTranslationX(maxX * home[0]);
+                widget.setTranslationY(maxY * home[1]);
                 mode[0] = 0;
                 renderActionSelection(actionViews, -1, density);
                 showKeys(keyHints[0], 0, density);

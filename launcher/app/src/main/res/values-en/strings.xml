@@ -1037,4 +1037,8 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="cache_report_system_skipped">Skipped, no ADB permission yet</string>
     <string name="cache_report_done_section">What was done</string>
     <string name="cache_report_safe">Accounts, data and apps were not touched. Done in %1$s s.</string>
+    <string name="standby_in">in</string>
+    <string name="standby_hours">%1$d hr</string>
+    <string name="standby_minutes">%1$d min</string>
+    <string name="standby_now">now</string>
 </resources>

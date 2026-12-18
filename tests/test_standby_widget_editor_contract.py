@@ -69,18 +69,22 @@ class StandbyWidgetEditorContractTest(unittest.TestCase):
             self.assertIn(token, settings)
         self.assertIn('getString("widget_layout", StandbyWidgetLayoutController.COMPACT)', main)
         self.assertIn("StandbyWidgetLayoutController.apply(", main)
-        for token in ("buildLinear(", "buildColumn(", "buildBentang(", "restoreCompact(",
+        for token in ("buildLinear(", "buildColumn(", "buildBentang(", "buildCompact(",
                       "refreshPalette(", "nightstandPrayerSchedule"):
             self.assertIn(token, controller)
         self.assertNotIn('putString("widget_shape"', settings)
 
-    def test_widget_layout_controller_reuses_live_views_and_restores_compact_tree(self):
+    def test_widget_layout_controller_builds_each_shape_in_clear_glass(self):
         controller = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/StandbyWidgetLayoutController.java").read_text(encoding="utf-8")
-        self.assertIn("WeakHashMap<LinearLayout, Snapshot>", controller)
-        self.assertIn("root.findViewById(R.id.nightstandClock)", controller)
-        self.assertIn("root.findViewById(R.id.nightstandPrayerSchedule)", controller)
-        self.assertIn("detach(label)", controller)
-        self.assertIn("content.addView(child, s.childParams[i])", controller)
+        dream = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ClockDream.java").read_text(encoding="utf-8")
+        self.assertIn("WeakHashMap<LinearLayout, Parts>", controller)
+        self.assertIn("new StandbyGlass(", controller)
+        # One reckoning for the countdown and the highlighted prayer, in 24-hour time.
+        self.assertIn("static String duration(Context c, int minutes)", controller)
+        self.assertIn('clock.setFormat24Hour("HH:mm")', controller)
+        # Android's screensaver shows the chosen shape where it was put.
+        self.assertIn("StandbyWidgetLayoutController.apply(this, (LinearLayout) content", dream)
+        self.assertIn("StandbyWidgetLayoutController.place(content", dream)
 
 
 if __name__ == "__main__":

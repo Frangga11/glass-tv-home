@@ -420,35 +420,51 @@ public class SettingsPopupTest {
         }
     }
 
-    /** Pictures of the four standby widget shapes, and of Android's own screensaver layout. */
+    /** Pictures of the four standby widgets over a light, a dark and a busy picture, by day and by night. */
     @Test public void standbyWidgetShapes() throws Exception {
-        for (String shape : new String[]{StandbyWidgetLayoutController.COMPACT, StandbyWidgetLayoutController.LINEAR,
-                StandbyWidgetLayoutController.COLUMN, StandbyWidgetLayoutController.BENTANG}) {
-            home.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE).edit()
-                    .putString("widget_layout", shape).commit();
-            home.showNightstandScreensaver();
-            settle();
-            onScreen("screen-standby-" + shape);
-            java.lang.reflect.Method dismiss = MainActivity.class.getDeclaredMethod("dismissScreensaver");
-            dismiss.setAccessible(true);
-            dismiss.invoke(home);
-            settle();
+        Bitmap dark = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888);
+        new Canvas(dark).drawPaint(gradient(0xFF0B1A2E, 0xFF2B3F66));
+        Bitmap busy = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888);
+        Canvas b = new Canvas(busy);
+        b.drawPaint(gradient(0xFF7FB0D8, 0xFFF2A65A));
+        android.graphics.Paint dot = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        java.util.Random random = new java.util.Random(7);
+        for (int i = 0; i < 160; i++) {
+            dot.setColor(0xFF000000 | random.nextInt(0xFFFFFF));
+            b.drawCircle(random.nextInt(640), random.nextInt(360), 6 + random.nextInt(26), dot);
         }
-        // ClockDream, Android's screensaver, inflates the same layout in its own window.
-        android.widget.FrameLayout frame = new android.widget.FrameLayout(home);
-        View dream = home.getLayoutInflater().inflate(R.layout.view_nightstand, frame, false);
-        frame.addView(dream);
-        StandbyDashboardBinder.updateMetrics(home, dream, false);
-        frame.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
-        frame.layout(0, 0, 1920, 1080);
-        Bitmap screen = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
-        frame.draw(new Canvas(screen));
-        File pictures = new File("build/test-results/testReleaseUnitTest/popup");
-        pictures.mkdirs();
-        try (FileOutputStream out = new FileOutputStream(new File(pictures, "screen-standby-dream.png"))) {
-            screen.compress(Bitmap.CompressFormat.PNG, 100, out);
+        String[] shapes = {StandbyWidgetLayoutController.COMPACT, StandbyWidgetLayoutController.LINEAR,
+                StandbyWidgetLayoutController.COLUMN, StandbyWidgetLayoutController.BENTANG};
+        java.lang.reflect.Method dismiss = MainActivity.class.getDeclaredMethod("dismissScreensaver");
+        dismiss.setAccessible(true);
+        try {
+            for (String shape : shapes) {
+                for (String light : new String[]{"light", "dark", "busy", "night"}) {
+                    StandbyWidgetLayoutController.nightForPictures = "night".equals(light);
+                    home.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE).edit()
+                            .putString("widget_layout", shape).remove("widget_x").remove("widget_y").commit();
+                    home.showNightstandScreensaver();
+                    settle();
+                    View stand = home.findViewById(R.id.nightstandRoot);
+                    android.widget.ImageView picture = stand.findViewById(R.id.nightstandWallpaper);
+                    if ("dark".equals(light) || "night".equals(light)) picture.setImageBitmap(dark);
+                    if ("busy".equals(light)) picture.setImageBitmap(busy);
+                    settle();
+                    onScreen("screen-standby-" + shape + "-" + light);
+                    dismiss.invoke(home);
+                    settle();
+                }
+            }
+        } finally {
+            StandbyWidgetLayoutController.nightForPictures = null;
         }
+    }
+
+    private static android.graphics.Paint gradient(int top, int bottom) {
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setShader(new android.graphics.LinearGradient(0, 0, 0, 360, top, bottom,
+                android.graphics.Shader.TileMode.CLAMP));
+        return paint;
     }
 
     @Test public void theHomeScreenAndItsSettingsTogether() throws Exception {

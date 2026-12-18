@@ -1,21 +1,38 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
-import android.graphics.Color;
+import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextClock;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Locale;
 import java.util.WeakHashMap;
 
 /**
- * Owns only the standby dashboard's visual composition. The original Compact hierarchy is
- * retained and restored verbatim; the other compositions reuse the same live bound views.
+ * The four standby widgets, in clear frosted glass ({@link StandbyGlass}) with white words and one soft gold
+ * accent: Linear (a bar), Column (a panel at the side), Bentang (large, in the middle) and Compact (a card,
+ * the only one with room for weather and air quality cards). Each is built from its own views; the layout
+ * file keeps the original tree for the first frame and for the screensaver's fallback.
  */
 final class StandbyWidgetLayoutController {
     static final String COMPACT = "compact";
@@ -23,502 +40,595 @@ final class StandbyWidgetLayoutController {
     static final String COLUMN = "column";
     static final String BENTANG = "bentang";
 
-    private static final WeakHashMap<LinearLayout, Snapshot> SNAPSHOTS = new WeakHashMap<>();
+    static final int WHITE = 0xFFFFFFFF;
+    static final int GOLD = 0xFFF2CF7A;
+    private static final int[] PRAYER_INDEX = {0, 2, 3, 4, 5};
+
+    /** The views each widget fills in, per container. */
+    private static final WeakHashMap<LinearLayout, Parts> PARTS = new WeakHashMap<>();
 
     private StandbyWidgetLayoutController() { }
 
+    /** Builds {@code style} into {@code content}, then fills it in. */
     static void apply(Context context, LinearLayout content, float density, String style) {
         if (context == null || content == null) return;
-        Snapshot s = SNAPSHOTS.get(content);
-        if (s == null) {
-            s = new Snapshot(content);
-            SNAPSHOTS.put(content, s);
-        }
-        if (!LINEAR.equals(style) && !COLUMN.equals(style) && !BENTANG.equals(style)) {
-            restoreCompact(content, s);
-            content.setOrientation(LinearLayout.VERTICAL);
-            content.setGravity(Gravity.CENTER_HORIZONTAL);
-            content.setPadding(dp(density, 9), dp(density, 8), dp(density, 9), dp(density, 8));
-            content.setBackground(UniversalGlassMaterial.homeCapsule(
-                    context, density, 26f, 0xEAF8FFFF, 0xEFFFFFFF));
-            setSize(content, dp(density, 280), ViewGroup.LayoutParams.WRAP_CONTENT);
-            return;
-        }
-
-        detachAll(content);
-        // The shared views may still sit in the previous shape's rows: free them before building again,
-        // or switching from one shape to another in the same session crashes Home.
-        detach(s.clock);
-        detach(s.date);
-        detach(s.hijri);
-        detach(s.prayer);
-        detach(s.schedule);
-        content.setPadding(dp(density, 14), dp(density, 12), dp(density, 14), dp(density, 12));
-        content.setBackground(UniversalGlassMaterial.homeCapsule(
-                context, density, COLUMN.equals(style) ? 24f : 34f, 0xEAF8FFFF, 0xEFFFFFFF));
+        String shape = known(style);
+        Parts p = new Parts(shape, density);
+        content.removeAllViews();
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER);
-
-        if (LINEAR.equals(style)) {
-            buildLinear(context, content, s, density);
-        } else if (COLUMN.equals(style)) {
-            buildColumn(context, content, s, density);
-        } else {
-            buildBentang(context, content, s, density);
+        content.setClipToPadding(false);
+        content.setClipChildren(false);
+        switch (shape) {
+            case LINEAR: buildLinear(context, content, p); break;
+            case COLUMN: buildColumn(context, content, p); break;
+            case BENTANG: buildBentang(context, content, p); break;
+            default: buildCompact(context, content, p); break;
         }
+        PARTS.put(content, p);
+        bind(context, content, p);
     }
 
+    /** Fills in times, dates, the countdown and weather, in the day's or the night's palette. */
     static void refreshPalette(View root, String style, float density) {
-        if (root == null || COMPACT.equals(style)) return;
-        TextView clock = root.findViewById(R.id.nightstandClock);
-        TextView date = root.findViewById(R.id.nightstandDate);
-        TextView hijri = root.findViewById(R.id.nightstandHijri);
-        TextView prayer = root.findViewById(R.id.nightstandPrayer);
-        if (clock != null) clock.setTextColor(0xFFF7FBFF);
-        if (date != null) date.setTextColor(0xFFF3FAFF);
-        if (hijri != null) hijri.setTextColor(0xFFFFE52B);
-        if (prayer != null) {
-            prayer.setTextColor(0xFFF5FBFF);
-            prayer.setBackground(pill(density, 0xB812DCEB, 0xFF24EAF4,
-                    COLUMN.equals(style) ? 24 : 26));
+        if (root == null) return;
+        View found = root.findViewById(R.id.nightstandContent);
+        if (!(found instanceof LinearLayout)) return;
+        LinearLayout content = (LinearLayout) found;
+        Parts p = PARTS.get(content);
+        if (p == null || !p.shape.equals(known(style))) {
+            apply(root.getContext(), content, density, style);
+            return;
         }
-        LinearLayout schedule = root.findViewById(R.id.nightstandPrayerSchedule);
-        if (schedule == null) return;
-        int next = nextPrayerIndex(new TextView[] {
-                root.findViewById(R.id.nightstandFajrTime),
-                root.findViewById(R.id.nightstandDhuhrTime),
-                root.findViewById(R.id.nightstandAsrTime),
-                root.findViewById(R.id.nightstandMaghribTime),
-                root.findViewById(R.id.nightstandIshaTime)
-        });
-        if (COLUMN.equals(style)) {
-            for (int i = 0; i < schedule.getChildCount(); i++) {
-                View row = schedule.getChildAt(i);
-                if (!(row instanceof LinearLayout)) continue;
-                TextView label = (TextView) ((LinearLayout) row).getChildAt(0);
-                TextView time = (TextView) ((LinearLayout) row).getChildAt(1);
-                label.setTextColor(0xFFF3FAFF);
-                time.setTextColor(0xFFFFFFFF);
-                row.setBackground(pill(density, i == next ? 0xD900DCE8 : 0x223A7895,
-                        i == next ? 0xFF00E8F2 : 0x446EC7E0, 14));
-            }
-        } else {
-            int item = 0;
-            for (int i = 0; i < schedule.getChildCount(); i++) {
-                View child = schedule.getChildAt(i);
-                if (!(child instanceof LinearLayout)) continue;
-                LinearLayout cell = (LinearLayout) child;
-                TextView label = (TextView) cell.getChildAt(0);
-                TextView time = (TextView) cell.getChildAt(1);
-                label.setTextColor(0xFFF4FAFF);
-                time.setTextColor(0xFFFFFFFF);
-                cell.setBackground(item == next
-                        ? pill(density, 0xD900DCE8, 0xFF00E8F2, 14)
-                        : null);
-                item++;
-            }
+        bind(root.getContext(), content, p);
+        // The original tree's views are gone from the widget; a caller that still looks them up finds none.
+        if (root.findViewById(R.id.nightstandClock) == null && root.findViewById(R.id.nightstandPrayerSchedule) == null) {
+            content.invalidate();
         }
     }
 
-    private static void buildLinear(Context c, LinearLayout root, Snapshot s, float d) {
+    /** Where a widget sits when it has never been moved: as fractions of the free room across and down. */
+    static float[] defaultPosition(String style, float freeWidthPx, float density) {
+        switch (known(style)) {
+            case LINEAR: return new float[]{0.5f, 0.88f};
+            case COLUMN: return new float[]{freeWidthPx <= 0 ? 1f : Math.max(0f, 1f - (42f * density) / freeWidthPx), 0.5f};
+            case BENTANG: return new float[]{0.5f, 0.5f};
+            default: return new float[]{freeWidthPx <= 0 ? 0f : Math.min(1f, (42f * density) / freeWidthPx), 0.5f};
+        }
+    }
+
+    /** Puts the widget where it was saved, or where its shape belongs. */
+    static void place(View content, SharedPreferences prefs, String style, float density) {
+        if (content == null || !(content.getParent() instanceof View)) return;
+        View area = (View) content.getParent();
+        float maxX = Math.max(0f, area.getWidth() - content.getWidth());
+        float maxY = Math.max(0f, area.getHeight() - content.getHeight());
+        float[] home = defaultPosition(style, maxX, density);
+        float x = prefs == null ? home[0] : prefs.getFloat("widget_x", home[0]);
+        float y = prefs == null ? home[1] : prefs.getFloat("widget_y", home[1]);
+        content.setTranslationX(Math.max(0f, Math.min(1f, x)) * maxX);
+        content.setTranslationY(Math.max(0f, Math.min(1f, y)) * maxY);
+    }
+
+    /** For pictures in tests only: null follows the clock. */
+    static Boolean nightForPictures;
+
+    static boolean isNight(Context context) {
+        if (nightForPictures != null) return nightForPictures;
+        int hour = PrayerTimes.calendar(context).get(Calendar.HOUR_OF_DAY);
+        return hour >= 22 || hour < 6;
+    }
+
+    // ---- The four shapes --------------------------------------------------------------------------------
+
+    /** A long bar: time and dates, the next prayer, the day's five prayers. */
+    private static void buildLinear(Context c, LinearLayout root, Parts p) {
+        float d = p.density;
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(dp(d, 18), dp(d, 10), dp(d, 18), dp(d, 10));
-        setSize(root, dp(d, 840), dp(d, 104));
+        root.setPadding(dp(d, 26), dp(d, 12), dp(d, 14), dp(d, 12));
+        glass(root, p, 48, false);
+        size(root, Math.min(dp(d, 1100), screenWidth(c) - dp(d, 48)), dp(d, 96));
 
-        LinearLayout clockDate = row(c, d, Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(dp(d, 250), -1);
-        clockDate.addView(s.clock, new LinearLayout.LayoutParams(dp(d, 112), -2));
-        LinearLayout dateStack = column(c, d, Gravity.CENTER_VERTICAL);
-        dateStack.addView(s.date, matchWrap());
-        dateStack.addView(s.hijri, matchWrap());
-        clockDate.addView(dateStack, new LinearLayout.LayoutParams(0, -2, 1f));
-        styleHeader(s, 42f, 15f, 11f);
-        root.addView(clockDate, left);
-        root.addView(separator(c, d, true), new LinearLayout.LayoutParams(dp(d, 1), dp(d, 66)));
+        p.clock = clock(c, 50f);
+        root.addView(p.clock, wrap());
+        root.addView(rule(c, d, true), ruleLp(d, true, 52, 14));
+        LinearLayout dates = stack(c, Gravity.START);
+        p.day = text(c, 17f, true);
+        p.date = text(c, 14f, false);
+        p.hijri = text(c, 12.5f, true);
+        dates.addView(p.day);
+        dates.addView(p.date, topGap(d, 2));
+        dates.addView(p.hijri, topGap(d, 2));
+        root.addView(dates, new LinearLayout.LayoutParams(dp(d, 190), -2));
+        root.addView(rule(c, d, true), ruleLp(d, true, 52, 12));
 
-        stylePrayer(s.prayer, d, 15f);
-        s.prayer.setGravity(Gravity.CENTER);
-        s.prayer.setPadding(dp(d, 10), dp(d, 8), dp(d, 10), dp(d, 8));
-        s.prayer.setBackground(pill(d, 0xB812DCEB, 0xFF24EAF4, 26));
-        root.addView(s.prayer, new LinearLayout.LayoutParams(dp(d, 184), dp(d, 62)));
-        root.addView(separator(c, d, true), new LinearLayout.LayoutParams(dp(d, 1), dp(d, 66)));
-        styleScheduleHorizontal(s, d, 13f, 16f);
-        root.addView(s.schedule, new LinearLayout.LayoutParams(dp(d, 372), dp(d, 72)));
+        // The next prayer, in a lighter pane of its own.
+        LinearLayout next = new LinearLayout(c);
+        next.setGravity(Gravity.CENTER_VERTICAL);
+        next.setPadding(dp(d, 12), 0, dp(d, 16), 0);
+        glass(next, p, 22, true);
+        p.mosque = mosque(c, d, 34);
+        next.addView(p.mosque, new LinearLayout.LayoutParams(dp(d, 34), dp(d, 34)));
+        LinearLayout words = stack(c, Gravity.START);
+        p.nextName = text(c, 17f, true);
+        p.nextIn = text(c, 14f, true);
+        words.addView(p.nextName);
+        words.addView(p.nextIn, topGap(d, 3));
+        LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(-2, -2);
+        wordsLp.setMarginStart(dp(d, 10));
+        next.addView(words, wordsLp);
+        root.addView(next, new LinearLayout.LayoutParams(-2, dp(d, 66)));
+        root.addView(rule(c, d, true), ruleLp(d, true, 52, 12));
+
+        LinearLayout schedule = scheduleRow(c, p, 14f, 21f, 4, 64);
+        root.addView(schedule, new LinearLayout.LayoutParams(0, -1, 1f));
     }
 
-    private static void buildColumn(Context c, LinearLayout root, Snapshot s, float d) {
-        setSize(root, dp(d, 276), -2);
-        LinearLayout header = row(c, d, Gravity.CENTER_VERTICAL);
-        header.addView(s.clock, new LinearLayout.LayoutParams(0, -2, 1.05f));
-        LinearLayout dates = column(c, d, Gravity.CENTER_VERTICAL);
-        dates.addView(s.date, matchWrap());
-        dates.addView(s.hijri, matchWrap());
+    /** A panel at the side: time and dates, the countdown, the prayers one under the other, the weather. */
+    private static void buildColumn(Context c, LinearLayout root, Parts p) {
+        float d = p.density;
+        root.setPadding(dp(d, 18), dp(d, 16), dp(d, 18), dp(d, 14));
+        glass(root, p, 30, false);
+        size(root, dp(d, 380), -2);
+
+        LinearLayout header = new LinearLayout(c);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        p.clock = clock(c, 52f);
+        header.addView(p.clock, wrap());
+        header.addView(rule(c, d, true), ruleLp(d, true, 54, 14));
+        LinearLayout dates = stack(c, Gravity.START);
+        p.day = text(c, 17f, true);
+        p.date = text(c, 14f, false);
+        p.hijri = text(c, 12.5f, true);
+        dates.addView(p.day);
+        dates.addView(p.date, topGap(d, 2));
+        dates.addView(p.hijri, topGap(d, 2));
         header.addView(dates, new LinearLayout.LayoutParams(0, -2, 1f));
-        styleHeader(s, 43f, 14f, 11f);
-        root.addView(header, new LinearLayout.LayoutParams(-1, dp(d, 66)));
-        root.addView(separator(c, d, false), new LinearLayout.LayoutParams(-1, dp(d, 1)));
-        stylePrayer(s.prayer, d, 15f);
-        s.prayer.setGravity(Gravity.CENTER);
-        s.prayer.setPadding(dp(d, 8), dp(d, 8), dp(d, 8), dp(d, 8));
-        s.prayer.setBackground(pill(d, 0xB812DCEB, 0xFF24EAF4, 24));
-        LinearLayout.LayoutParams prayerLp = new LinearLayout.LayoutParams(-1, dp(d, 48));
-        prayerLp.topMargin = dp(d, 12);
-        prayerLp.bottomMargin = dp(d, 10);
-        root.addView(s.prayer, prayerLp);
-        buildScheduleRows(c, root, s, d);
+        root.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(diamond(c, d), diamondLp(d, 220, 10, 10));
+
+        root.addView(countdownPane(c, p, 17f, 26), new LinearLayout.LayoutParams(-1, dp(d, 50)));
+
+        LinearLayout list = stack(c, Gravity.CENTER);
+        for (int i = 0; i < 5; i++) {
+            LinearLayout line = new LinearLayout(c);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPadding(dp(d, 16), 0, dp(d, 16), 0);
+            p.labels[i] = text(c, 18f, false);
+            p.times[i] = text(c, 19f, true);
+            line.addView(p.labels[i], new LinearLayout.LayoutParams(0, -2, 1f));
+            line.addView(p.times[i], wrap());
+            p.cells[i] = line;
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(d, 38));
+            lp.topMargin = dp(d, i == 0 ? 8 : 3);
+            list.addView(line, lp);
+        }
+        root.addView(list, new LinearLayout.LayoutParams(-1, -2));
+        p.weather = text(c, 13f, false);
+        p.weather.setGravity(Gravity.CENTER);
+        root.addView(p.weather, topGap(d, 10));
     }
 
-    private static void buildBentang(Context c, LinearLayout root, Snapshot s, float d) {
-        setSize(root, dp(d, 620), -2);
-        root.setPadding(dp(d, 22), dp(d, 14), dp(d, 22), dp(d, 14));
-        LinearLayout header = row(c, d, Gravity.CENTER);
-        header.addView(s.clock, new LinearLayout.LayoutParams(dp(d, 250), -2));
-        header.addView(separator(c, d, true), new LinearLayout.LayoutParams(dp(d, 1), dp(d, 72)));
-        LinearLayout dates = column(c, d, Gravity.CENTER_VERTICAL);
-        dates.addView(s.date, matchWrap());
-        dates.addView(s.hijri, matchWrap());
-        header.addView(dates, new LinearLayout.LayoutParams(0, -2, 1f));
-        styleHeader(s, 74f, 19f, 15f);
-        root.addView(header, new LinearLayout.LayoutParams(-1, dp(d, 104)));
-        View rule = separator(c, d, false);
-        LinearLayout.LayoutParams ruleLp = new LinearLayout.LayoutParams(dp(d, 360), dp(d, 1));
-        ruleLp.gravity = Gravity.CENTER_HORIZONTAL;
-        ruleLp.topMargin = dp(d, 6);
-        ruleLp.bottomMargin = dp(d, 12);
-        root.addView(rule, ruleLp);
-        styleScheduleHorizontal(s, d, 15f, 24f);
-        LinearLayout.LayoutParams scheduleLp = new LinearLayout.LayoutParams(-1, dp(d, 82));
-        root.addView(s.schedule, scheduleLp);
-        stylePrayer(s.prayer, d, 20f);
-        s.prayer.setGravity(Gravity.CENTER);
-        s.prayer.setBackgroundColor(Color.TRANSPARENT);
-        LinearLayout.LayoutParams prayerLp = new LinearLayout.LayoutParams(-1, dp(d, 52));
-        prayerLp.topMargin = dp(d, 8);
-        root.addView(s.prayer, prayerLp);
+    /** Large in the middle: the time over a glass band of the five prayers, and the countdown under it. */
+    private static void buildBentang(Context c, LinearLayout root, Parts p) {
+        float d = p.density;
+        root.setPadding(dp(d, 8), dp(d, 8), dp(d, 8), dp(d, 8));
+        root.setBackground(null);
+        root.setElevation(0f);
+        size(root, Math.min(dp(d, 820), screenWidth(c) - dp(d, 48)), -2);
+
+        LinearLayout header = new LinearLayout(c);
+        header.setGravity(Gravity.CENTER);
+        p.clock = clock(c, 104f);
+        header.addView(p.clock, wrap());
+        header.addView(rule(c, d, true), ruleLp(d, true, 96, 22));
+        LinearLayout dates = stack(c, Gravity.START);
+        p.day = text(c, 17f, true);
+        p.day.setLetterSpacing(0.16f);
+        p.date = text(c, 22f, true);
+        p.hijri = text(c, 18f, true);
+        p.weather = text(c, 15f, false);
+        dates.addView(p.day);
+        dates.addView(p.date, topGap(d, 4));
+        dates.addView(p.hijri, topGap(d, 4));
+        dates.addView(p.weather, topGap(d, 4));
+        header.addView(dates, wrap());
+        root.addView(header, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(diamond(c, d), diamondLp(d, 380, 12, 16));
+
+        LinearLayout band = scheduleRow(c, p, 17f, 29f, 6, 78);
+        band.setPadding(dp(d, 14), dp(d, 8), dp(d, 14), dp(d, 8));
+        glass(band, p, 34, false);
+        root.addView(band, new LinearLayout.LayoutParams(-1, dp(d, 96)));
+
+        LinearLayout line = new LinearLayout(c);
+        line.setGravity(Gravity.CENTER);
+        p.mosque = mosque(c, d, 34);
+        line.addView(p.mosque, new LinearLayout.LayoutParams(dp(d, 34), dp(d, 34)));
+        p.countdown = text(c, 23f, true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMarginStart(dp(d, 12));
+        line.addView(p.countdown, lp);
+        root.addView(line, topGap(d, 16));
     }
 
-    private static void buildScheduleRows(Context c, LinearLayout root, Snapshot s, float d) {
-        s.schedule.removeAllViews();
-        LinearLayout schedule = s.schedule;
-        schedule.setOrientation(LinearLayout.VERTICAL);
-        schedule.setGravity(Gravity.CENTER);
-        for (int i = 0; i < s.labels.length; i++) {
-            LinearLayout line = row(c, d, Gravity.CENTER_VERTICAL);
-            TextView label = s.labels[i];
-            TextView time = s.times[i];
-            label.setTextSize(15f);
-            label.setTextColor(0xFFF3FAFF);
-            label.setGravity(Gravity.CENTER_VERTICAL);
-            time.setTextSize(16f);
-            time.setTextColor(0xFFFFFFFF);
-            time.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-            detach(label);
-            detach(time);
-            line.addView(label, new LinearLayout.LayoutParams(0, dp(d, 30), 1f));
-            line.addView(time, new LinearLayout.LayoutParams(dp(d, 76), dp(d, 30)));
-            schedule.addView(line, new LinearLayout.LayoutParams(-1, dp(d, 31)));
-            if (i == s.activePrayerIndex) {
-                line.setBackground(pill(d, 0xD900DCE8, 0xFF00E8F2, 14));
-                label.setTextColor(0xFFFFFFFF);
-                time.setTextColor(0xFFFFFFFF);
+    /** A card for a corner: countdown, dates, time, weather and air quality, the day's prayers. */
+    private static void buildCompact(Context c, LinearLayout root, Parts p) {
+        float d = p.density;
+        root.setPadding(dp(d, 14), dp(d, 14), dp(d, 14), dp(d, 12));
+        glass(root, p, 28, false);
+        size(root, dp(d, 360), -2);
+
+        root.addView(countdownPane(c, p, 15f, 20), new LinearLayout.LayoutParams(-1, dp(d, 42)));
+        p.date = text(c, 15f, true);
+        p.date.setGravity(Gravity.CENTER);
+        root.addView(p.date, topGap(d, 10));
+        p.hijri = text(c, 12.5f, true);
+        p.hijri.setGravity(Gravity.CENTER);
+        root.addView(p.hijri, topGap(d, 3));
+        p.clock = clock(c, 64f);
+        p.clock.setGravity(Gravity.CENTER);
+        root.addView(p.clock, topGap(d, 2));
+
+        LinearLayout metrics = new LinearLayout(c);
+        p.weather = text(c, 15f, true);
+        p.aqi = text(c, 15f, true);
+        for (TextView metric : new TextView[]{p.weather, p.aqi}) {
+            metric.setGravity(Gravity.CENTER);
+            metric.setPadding(dp(d, 6), 0, dp(d, 6), 0);
+            glass(metric, p, 16, true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(d, 44), 1f);
+            if (metrics.getChildCount() > 0) lp.setMarginStart(dp(d, 8));
+            metrics.addView(metric, lp);
+        }
+        root.addView(metrics, topGap(d, 8));
+
+        TextView title = text(c, 13f, true);
+        title.setText(R.string.standby_prayer_schedule_title);
+        title.setGravity(Gravity.CENTER);
+        p.extra.add(title);
+        root.addView(title, topGap(d, 12));
+        root.addView(scheduleRow(c, p, 12.5f, 16f, 2, 50), new LinearLayout.LayoutParams(-1, dp(d, 52)));
+    }
+
+    // ---- Filling in -------------------------------------------------------------------------------------
+
+    private static void bind(Context c, LinearLayout content, Parts p) {
+        boolean night = isNight(c);
+        boolean english = AppLanguage.LANG_EN.equals(AppLanguage.getLanguage(c));
+        Locale locale = english ? Locale.US : new Locale("id", "ID");
+        Calendar now = PrayerTimes.calendar(c);
+        int white = night ? 0xB3FFFFFF : WHITE;
+        int soft = night ? 0x80FFFFFF : 0xD9FFFFFF;
+        int gold = night ? 0x99F2CF7A : GOLD;
+
+        if (p.clock != null) p.clock.setTextColor(white);
+        SimpleDateFormat dayName = new SimpleDateFormat("EEEE", locale);
+        SimpleDateFormat dateName = new SimpleDateFormat("d MMMM yyyy", locale);
+        dayName.setTimeZone(now.getTimeZone());
+        dateName.setTimeZone(now.getTimeZone());
+        String day = dayName.format(now.getTime());
+        if (p.day != null) {
+            p.day.setText(BENTANG.equals(p.shape) ? day.toUpperCase(locale) : day);
+            p.day.setTextColor(white);
+        }
+        if (p.date != null) {
+            String date = dateName.format(now.getTime());
+            if (BENTANG.equals(p.shape)) date = date.toUpperCase(locale);
+            if (COMPACT.equals(p.shape)) date = day + ", " + date;
+            p.date.setText(date);
+            p.date.setTextColor(COMPACT.equals(p.shape) ? white : soft);
+        }
+        if (p.hijri != null) {
+            p.hijri.setText(PrayerTimes.getHijriDate(c));
+            p.hijri.setTextColor(gold);
+        }
+
+        // Today's five prayers, and which one comes next: one reckoning for the countdown and the highlight.
+        PrayerTimes.Day today = PrayerTimes.day(c, null, now);
+        String[] names = english ? new String[]{"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"}
+                : new String[]{"Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya"};
+        int minuteNow = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int next = -1;
+        int wait = 0;
+        for (int i = 0; today != null && i < 5; i++) {
+            int at = today.minutes[PRAYER_INDEX[i]];
+            if (at >= minuteNow) {
+                next = i;
+                wait = at - minuteNow;
+                break;
+            }
+        }
+        if (next < 0 && today != null) {  // after Isya: tomorrow's Subuh
+            Calendar tomorrow = (Calendar) now.clone();
+            tomorrow.add(Calendar.DAY_OF_YEAR, 1);
+            PrayerTimes.Day after = PrayerTimes.day(c, null, tomorrow);
+            int subuh = (after != null ? after : today).minutes[0];
+            next = 0;
+            wait = subuh + 1440 - minuteNow;
+        }
+        for (int i = 0; i < 5; i++) {
+            if (p.labels[i] != null) {
+                p.labels[i].setText(names[i]);
+                p.labels[i].setTextColor(i == next ? white : soft);
+            }
+            if (p.times[i] != null) {
+                p.times[i].setText(today == null ? "—" : clockText(today.minutes[PRAYER_INDEX[i]]));
+                p.times[i].setTextColor(white);
+            }
+            if (p.cells[i] != null) {
+                if (i == next) {
+                    StandbyGlass pane = new StandbyGlass(p.cells[i], dp(p.density, 16), p.density, true);
+                    pane.setNight(night);
+                    p.cells[i].setBackground(pane);
+                } else {
+                    p.cells[i].setBackground(null);
+                }
+            }
+        }
+        String name = next < 0 ? "—" : names[next];
+        String in = next < 0 ? "" : duration(c, wait);
+        String inWord = c.getString(R.string.standby_in);
+        if (p.nextName != null) {
+            p.nextName.setText(name);
+            p.nextName.setTextColor(white);
+        }
+        if (p.nextIn != null) p.nextIn.setText(phrase(inWord + " ", in, soft, gold, wait == 0));
+        if (p.countdown != null) p.countdown.setText(phrase(name + " " + inWord + " ", in, white, gold, wait == 0));
+        if (p.mosque != null) p.mosque.setColorFilter(white);
+
+        // Weather and air quality, where the widget has room for them.
+        WeatherAirQuality.FullWeather weather = WeatherAirQuality.getFullWeather(c);
+        if (p.weather != null) {
+            String sky = weather != null && weather.weatherAvailable ? weather.temp + "°" : "—";
+            String icon = weather != null && weather.weatherAvailable && weather.icon != null ? weather.icon + "  " : "";
+            String air = weather != null && weather.aqiAvailable
+                    ? "AQI " + weather.aqi + " · " + WeatherAirQuality.getShortAqiStatus(weather.aqi, english) : "";
+            if (COMPACT.equals(p.shape)) {
+                p.weather.setText(icon + sky);
+                if (p.aqi != null) p.aqi.setText(air.isEmpty() ? "AQI —" : air);
             } else {
-                line.setBackground(pill(d, 0x223A7895, 0x446EC7E0, 14));
+                p.weather.setText(icon + sky + (air.isEmpty() ? "" : "   " + air));
             }
+            p.weather.setTextColor(soft);
+            if (p.aqi != null) p.aqi.setTextColor(soft);
         }
-        root.addView(schedule, new LinearLayout.LayoutParams(-1, -2));
+        for (TextView extra : p.extra) extra.setTextColor(white);
+        for (StandbyGlass pane : p.panes) pane.setNight(night);
+        content.invalidate();
     }
 
-    private static void styleScheduleHorizontal(Snapshot s, float d, float labelSize, float timeSize) {
-        s.schedule.removeAllViews();
-        s.schedule.setOrientation(LinearLayout.HORIZONTAL);
-        s.schedule.setGravity(Gravity.CENTER);
-        s.schedule.setBackground(pill(d, 0x5531CDE5, 0xAA45EAF4, 30));
-        for (int i = 0; i < s.scheduleItems.length; i++) {
-            LinearLayout item = s.scheduleItems[i];
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setGravity(Gravity.CENTER);
-            item.setBackgroundColor(Color.TRANSPARENT);
-            TextView label = s.labels[i];
-            TextView time = s.times[i];
-            label.setTextSize(labelSize);
-            label.setTextColor(0xFFF4FAFF);
-            label.setGravity(Gravity.CENTER);
-            time.setTextSize(timeSize);
-            time.setTextColor(0xFFFFFFFF);
-            time.setGravity(Gravity.CENTER);
-            item.removeAllViews();
-            detach(label);
-            detach(time);
-            item.addView(label, matchWrap());
-            item.addView(time, matchWrap());
-            s.schedule.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
-            if (i < s.scheduleDividers.length) {
-                View divider = s.scheduleDividers[i];
-                divider.setBackgroundColor(0xAA18DDEB);
-                s.schedule.addView(divider, new LinearLayout.LayoutParams(dp(d, 1), dp(d, 42)));
-            }
+    /** "dalam 1 jam 18 menit", with the length in gold; "sekarang" when it is time. */
+    private static CharSequence phrase(String lead, String length, int leadColor, int gold, boolean now) {
+        SpannableStringBuilder text = new SpannableStringBuilder();
+        if (!now) {
+            text.append(lead);
+            text.setSpan(new ForegroundColorSpan(leadColor), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
+        int start = text.length();
+        text.append(length);
+        text.setSpan(new ForegroundColorSpan(gold), start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return text;
     }
 
-    private static void restoreCompact(LinearLayout content, Snapshot s) {
-        detachAll(content);
-        for (int i = 0; i < s.scheduleItems.length; i++) {
-            LinearLayout item = s.scheduleItems[i];
-            item.removeAllViews();
-            detach(s.labels[i]);
-            detach(s.times[i]);
-            s.labels[i].setTextSize(s.labelSizes[i]);
-            s.labels[i].setTextColor(s.labelColors[i]);
-            s.labels[i].setGravity(s.labelGravities[i]);
-            s.times[i].setTextSize(s.timeSizes[i]);
-            s.times[i].setTextColor(s.timeColors[i]);
-            s.times[i].setGravity(s.timeGravities[i]);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setGravity(s.itemGravities[i]);
-            item.setBackground(s.itemBackgrounds[i]);
-            item.addView(s.labels[i], s.labelParams[i]);
-            item.addView(s.times[i], s.timeParams[i]);
-        }
-        s.schedule.removeAllViews();
-        for (int i = 0; i < s.scheduleItems.length; i++) {
-            s.schedule.addView(s.scheduleItems[i], s.scheduleItemParams[i]);
-            if (i < s.scheduleDividers.length) {
-                s.scheduleDividers[i].setBackground(s.dividerBackgrounds[i]);
-                s.schedule.addView(s.scheduleDividers[i], s.scheduleDividerParams[i]);
-            }
-        }
-        for (int i = 0; i < s.children.length; i++) {
-            View child = s.children[i];
-            if (child.getParent() instanceof ViewGroup) ((ViewGroup) child.getParent()).removeView(child);
-            content.addView(child, s.childParams[i]);
-        }
-        s.restoreClockDateHijriPrayer();
-        content.setOrientation(s.orientation);
-        content.setGravity(s.gravity);
+    /** 78 minutes → "1 jam 18 menit"; 60 → "1 jam"; 0 → "sekarang". */
+    static String duration(Context c, int minutes) {
+        if (minutes <= 0) return c.getString(R.string.standby_now);
+        int hours = minutes / 60, rest = minutes % 60;
+        if (hours == 0) return c.getString(R.string.standby_minutes, rest);
+        if (rest == 0) return c.getString(R.string.standby_hours, hours);
+        return c.getString(R.string.standby_hours, hours) + " " + c.getString(R.string.standby_minutes, rest);
     }
 
-    private static void detach(View view) {
-        if (view != null && view.getParent() instanceof ViewGroup) {
-            ((ViewGroup) view.getParent()).removeView(view);
+    private static String clockText(int minuteOfDay) {
+        if (minuteOfDay < 0 || minuteOfDay >= 1440) return "—";
+        return String.format(Locale.ROOT, "%02d:%02d", minuteOfDay / 60, minuteOfDay % 60);
+    }
+
+    // ---- Pieces -----------------------------------------------------------------------------------------
+
+    private static LinearLayout countdownPane(Context c, Parts p, float sp, int radiusDp) {
+        float d = p.density;
+        LinearLayout pane = new LinearLayout(c);
+        pane.setGravity(Gravity.CENTER);
+        pane.setPadding(dp(d, 12), 0, dp(d, 12), 0);
+        glass(pane, p, radiusDp, true);
+        p.mosque = mosque(c, d, sp * 1.6f);
+        int icon = dp(d, sp * 1.6f);
+        pane.addView(p.mosque, new LinearLayout.LayoutParams(icon, icon));
+        p.countdown = text(c, sp, true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.setMarginStart(dp(d, 10));
+        pane.addView(p.countdown, lp);
+        return pane;
+    }
+
+    /** Five cells side by side, a fine line between them; the next prayer's cell gets a pane. */
+    private static LinearLayout scheduleRow(Context c, Parts p, float labelSp, float timeSp, int padDp, int cellDp) {
+        float d = p.density;
+        LinearLayout row = new LinearLayout(c);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < 5; i++) {
+            if (i > 0) row.addView(rule(c, d, true), ruleLp(d, true, Math.round(cellDp * 0.45f), 1));
+            LinearLayout cell = stack(c, Gravity.CENTER);
+            cell.setPadding(dp(d, padDp), 0, dp(d, padDp), 0);
+            p.labels[i] = text(c, labelSp, true);
+            p.times[i] = text(c, timeSp, true);
+            p.labels[i].setGravity(Gravity.CENTER);
+            p.times[i].setGravity(Gravity.CENTER);
+            cell.addView(p.labels[i], new LinearLayout.LayoutParams(-1, -2));
+            cell.addView(p.times[i], topGap(d, 2));
+            p.cells[i] = cell;
+            row.addView(cell, new LinearLayout.LayoutParams(0, dp(d, cellDp), 1f));
         }
+        return row;
     }
 
-    private static void detachAll(ViewGroup group) {
-        for (int i = group.getChildCount() - 1; i >= 0; i--) group.removeViewAt(i);
+    private static void glass(View view, Parts p, int radiusDp, boolean inner) {
+        StandbyGlass pane = new StandbyGlass(view, dp(p.density, radiusDp), p.density, inner);
+        view.setBackground(pane);
+        p.panes.add(pane);
+        if (!inner) view.setElevation(8f * p.density);
     }
 
-    private static LinearLayout row(Context c, float d, int gravity) {
-        LinearLayout v = new LinearLayout(c);
-        v.setOrientation(LinearLayout.HORIZONTAL);
-        v.setGravity(gravity);
-        return v;
+    private static TextClock clock(Context c, float sp) {
+        TextClock clock = new TextClock(c);
+        clock.setFormat12Hour("HH:mm");
+        clock.setFormat24Hour("HH:mm");
+        style(c, clock, sp, true);
+        clock.setLetterSpacing(-0.03f);
+        clock.setShadowLayer(sp * 0.12f * c.getResources().getDisplayMetrics().density, 0f,
+                sp * 0.03f * c.getResources().getDisplayMetrics().density, 0x59000000);
+        return clock;
     }
 
-    private static LinearLayout column(Context c, float d, int gravity) {
+    private static TextView text(Context c, float sp, boolean bold) {
+        TextView text = new TextView(c);
+        style(c, text, sp, bold);
+        text.setSingleLine(true);
+        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return text;
+    }
+
+    private static void style(Context c, TextView text, float sp, boolean bold) {
+        float d = c.getResources().getDisplayMetrics().density;
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        text.setTextColor(WHITE);
+        text.setIncludeFontPadding(false);
+        Typeface inter = c.getResources().getFont(R.font.inter);
+        text.setTypeface(inter, bold ? Typeface.BOLD : Typeface.NORMAL);
+        text.setShadowLayer(2.2f * d, 0f, 0.8f * d, 0x66000000);
+    }
+
+    private static ImageView mosque(Context c, float d, float sizeDp) {
+        ImageView icon = new ImageView(c);
+        icon.setImageResource(R.drawable.ic_mosque);
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        return icon;
+    }
+
+    private static View rule(Context c, float d, boolean vertical) {
+        View rule = new View(c);
+        GradientDrawable line = new GradientDrawable(vertical ? GradientDrawable.Orientation.TOP_BOTTOM
+                : GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0x00FFFFFF, 0x99FFFFFF, 0x00FFFFFF});
+        rule.setBackground(line);
+        return rule;
+    }
+
+    private static LinearLayout.LayoutParams ruleLp(float d, boolean vertical, int lengthDp, int marginDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(1, dp(d, 1.2f)), dp(d, lengthDp));
+        lp.setMarginStart(dp(d, marginDp));
+        lp.setMarginEnd(dp(d, marginDp));
+        return lp;
+    }
+
+    /** A fine line with a small diamond in its middle. */
+    private static View diamond(Context c, float d) {
+        View view = new View(c);
+        view.setBackground(new DiamondRule(d));
+        return view;
+    }
+
+    private static LinearLayout.LayoutParams diamondLp(float d, int widthDp, int topDp, int bottomDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(d, widthDp), dp(d, 9));
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(d, topDp);
+        lp.bottomMargin = dp(d, bottomDp);
+        return lp;
+    }
+
+    private static LinearLayout stack(Context c, int gravity) {
         LinearLayout v = new LinearLayout(c);
         v.setOrientation(LinearLayout.VERTICAL);
-        v.setGravity(gravity);
+        v.setGravity(gravity | Gravity.CENTER_VERTICAL);
         return v;
     }
 
-    private static View separator(Context c, float d, boolean vertical) {
-        View v = new View(c);
-        v.setBackgroundColor(0x8868DDEB);
-        return v;
+    private static LinearLayout.LayoutParams wrap() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
-    private static GradientDrawable pill(float d, int fill, int stroke, int radius) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setShape(GradientDrawable.RECTANGLE);
-        bg.setColor(fill);
-        bg.setStroke(Math.max(1, dp(d, 1)), stroke);
-        bg.setCornerRadius(dp(d, radius));
-        return bg;
+    private static LinearLayout.LayoutParams topGap(float d, int dpGap) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(d, dpGap);
+        return lp;
     }
 
-    private static void styleHeader(Snapshot s, float clockSize, float dateSize, float hijriSize) {
-        s.clock.setTextSize(clockSize);
-        s.clock.setTextColor(0xFFF7FBFF);
-        s.clock.setShadowLayer(3f, 0f, 1f, 0x9900152B);
-        s.date.setTextSize(dateSize);
-        s.date.setTextColor(0xFFF3FAFF);
-        s.date.setGravity(Gravity.CENTER_VERTICAL);
-        s.hijri.setTextSize(hijriSize);
-        s.hijri.setTextColor(0xFFFFE52B);
-        s.hijri.setGravity(Gravity.CENTER_VERTICAL);
+    private static void size(View v, int width, int height) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp == null) lp = new FrameLayout.LayoutParams(width, height);
+        lp.width = width;
+        lp.height = height;
+        v.setLayoutParams(lp);
     }
 
-    private static int nextPrayerIndex(TextView[] times) {
-        java.util.Calendar now = java.util.Calendar.getInstance();
-        int current = now.get(java.util.Calendar.HOUR_OF_DAY) * 60
-                + now.get(java.util.Calendar.MINUTE);
-        int best = -1, bestDelta = Integer.MAX_VALUE;
-        for (int i = 0; i < times.length; i++) {
-            try {
-                String[] parts = times[i].getText().toString().split(":");
-                int minute = Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
-                int delta = minute - current;
-                if (delta >= 0 && delta < bestDelta) { best = i; bestDelta = delta; }
-            } catch (Exception ignored) { }
-        }
-        return best >= 0 ? best : 0;
+    private static int screenWidth(Context c) {
+        return c.getResources().getDisplayMetrics().widthPixels;
     }
 
-    private static void stylePrayer(TextView v, float d, float size) {
-        v.setTextSize(size);
-        v.setTextColor(0xFFF5FBFF);
-        v.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        v.setMaxLines(2);
-        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    }
-
-    private static LinearLayout.LayoutParams matchWrap() {
-        return new LinearLayout.LayoutParams(-1, -2);
+    private static String known(String style) {
+        if (LINEAR.equals(style) || COLUMN.equals(style) || BENTANG.equals(style)) return style;
+        return COMPACT;
     }
 
     private static int dp(float d, float value) { return Math.round(d * value); }
 
-    private static void setSize(View v, int width, int height) {
-        ViewGroup.LayoutParams lp = v.getLayoutParams();
-        if (lp instanceof FrameLayout.LayoutParams) {
-            lp.width = width;
-            lp.height = height;
-            v.setLayoutParams(lp);
-        } else if (lp instanceof LinearLayout.LayoutParams) {
-            lp.width = width;
-            lp.height = height;
-            v.setLayoutParams(lp);
+    private static final class Parts {
+        final String shape;
+        final float density;
+        TextView clock, day, date, hijri, weather, aqi, nextName, nextIn, countdown;
+        ImageView mosque;
+        final TextView[] labels = new TextView[5];
+        final TextView[] times = new TextView[5];
+        final View[] cells = new View[5];
+        final java.util.List<TextView> extra = new java.util.ArrayList<>();
+        final java.util.List<StandbyGlass> panes = new java.util.ArrayList<>();
+
+        Parts(String shape, float density) {
+            this.shape = shape;
+            this.density = density;
         }
     }
 
-    private static final class Snapshot {
-        final View[] children;
-        final ViewGroup.LayoutParams[] childParams;
-        final int orientation;
-        final int gravity;
-        final TextView prayer, date, hijri, clock;
-        final LinearLayout schedule;
-        final android.graphics.drawable.Drawable prayerBackground, scheduleBackground;
-        final android.graphics.drawable.Drawable[] itemBackgrounds = new android.graphics.drawable.Drawable[5];
-        final android.graphics.drawable.Drawable[] dividerBackgrounds = new android.graphics.drawable.Drawable[4];
-        final Typeface prayerTypeface;
-        final android.text.TextUtils.TruncateAt prayerEllipsize;
-        final int prayerGravity, prayerMaxLines, clockGravity, dateGravity, hijriGravity;
-        final int prayerPaddingLeft, prayerPaddingTop, prayerPaddingRight, prayerPaddingBottom;
-        final float clockShadowRadius, clockShadowDx, clockShadowDy;
-        final int clockShadowColor;
-        final int prayerColor, clockColor, dateColor, hijriColor;
-        final float prayerSize, clockSize, dateSize, hijriSize;
-        final int scheduleOrientation, scheduleGravity;
-        final LinearLayout[] scheduleItems = new LinearLayout[5];
-        final View[] scheduleDividers = new View[4];
-        final int[] itemGravities = new int[5];
-        final TextView[] labels = new TextView[5];
-        final TextView[] times = new TextView[5];
-        final ViewGroup.LayoutParams[] scheduleItemParams = new ViewGroup.LayoutParams[5];
-        final ViewGroup.LayoutParams[] scheduleDividerParams = new ViewGroup.LayoutParams[4];
-        final ViewGroup.LayoutParams[] labelParams = new ViewGroup.LayoutParams[5];
-        final ViewGroup.LayoutParams[] timeParams = new ViewGroup.LayoutParams[5];
-        final float[] labelSizes = new float[5], timeSizes = new float[5];
-        final int[] labelColors = new int[5], timeColors = new int[5];
-        final int[] labelGravities = new int[5], timeGravities = new int[5];
-        final int activePrayerIndex;
+    /** A thin white line that fades at its ends, with a small diamond in the middle. */
+    private static final class DiamondRule extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path diamond = new Path();
+        private final float density;
 
-        Snapshot(LinearLayout content) {
-            orientation = content.getOrientation();
-            gravity = content.getGravity();
-            children = new View[content.getChildCount()];
-            childParams = new ViewGroup.LayoutParams[content.getChildCount()];
-            for (int i = 0; i < content.getChildCount(); i++) {
-                children[i] = content.getChildAt(i);
-                childParams[i] = children[i].getLayoutParams();
-            }
-            prayer = content.findViewById(R.id.nightstandPrayer);
-            date = content.findViewById(R.id.nightstandDate);
-            hijri = content.findViewById(R.id.nightstandHijri);
-            clock = content.findViewById(R.id.nightstandClock);
-            schedule = content.findViewById(R.id.nightstandPrayerSchedule);
-            prayerBackground = prayer.getBackground();
-            prayerTypeface = prayer.getTypeface();
-            prayerEllipsize = prayer.getEllipsize();
-            prayerGravity = prayer.getGravity();
-            prayerMaxLines = prayer.getMaxLines();
-            prayerPaddingLeft = prayer.getPaddingLeft();
-            prayerPaddingTop = prayer.getPaddingTop();
-            prayerPaddingRight = prayer.getPaddingRight();
-            prayerPaddingBottom = prayer.getPaddingBottom();
-            clockGravity = clock.getGravity();
-            dateGravity = date.getGravity();
-            hijriGravity = hijri.getGravity();
-            clockShadowRadius = clock.getShadowRadius();
-            clockShadowDx = clock.getShadowDx();
-            clockShadowDy = clock.getShadowDy();
-            clockShadowColor = clock.getShadowColor();
-            prayerColor = prayer.getCurrentTextColor();
-            prayerSize = prayer.getTextSize() / content.getResources().getDisplayMetrics().scaledDensity;
-            clockColor = clock.getCurrentTextColor();
-            clockSize = clock.getTextSize() / content.getResources().getDisplayMetrics().scaledDensity;
-            dateColor = date.getCurrentTextColor();
-            dateSize = date.getTextSize() / content.getResources().getDisplayMetrics().scaledDensity;
-            hijriColor = hijri.getCurrentTextColor();
-            hijriSize = hijri.getTextSize() / content.getResources().getDisplayMetrics().scaledDensity;
-            scheduleBackground = schedule.getBackground();
-            scheduleOrientation = schedule.getOrientation();
-            scheduleGravity = schedule.getGravity();
-            int[] labelIds = {R.id.nightstandFajrLabel,R.id.nightstandDhuhrLabel,R.id.nightstandAsrLabel,R.id.nightstandMaghribLabel,R.id.nightstandIshaLabel};
-            int[] timeIds = {R.id.nightstandFajrTime,R.id.nightstandDhuhrTime,R.id.nightstandAsrTime,R.id.nightstandMaghribTime,R.id.nightstandIshaTime};
-            int item = 0, divider = 0;
-            for (int i = 0; i < schedule.getChildCount(); i++) {
-                View child = schedule.getChildAt(i);
-                if (child instanceof LinearLayout && item < 5) {
-                    scheduleItems[item] = (LinearLayout) child;
-                    scheduleItemParams[item] = child.getLayoutParams();
-                    itemBackgrounds[item] = child.getBackground();
-                    itemGravities[item] = ((LinearLayout) child).getGravity();
-                    labels[item] = child.findViewById(labelIds[item]);
-                    times[item] = child.findViewById(timeIds[item]);
-                    labelParams[item] = labels[item].getLayoutParams();
-                    timeParams[item] = times[item].getLayoutParams();
-                    labelSizes[item] = labels[item].getTextSize() / content.getResources().getDisplayMetrics().scaledDensity;
-                    timeSizes[item] = times[item].getTextSize() / content.getResources().getDisplayMetrics().scaledDensity;
-                    labelColors[item] = labels[item].getCurrentTextColor();
-                    timeColors[item] = times[item].getCurrentTextColor();
-                    labelGravities[item] = labels[item].getGravity();
-                    timeGravities[item] = times[item].getGravity();
-                    item++;
-                } else if (divider < 4) {
-                    scheduleDividers[divider] = child;
-                    scheduleDividerParams[divider] = child.getLayoutParams();
-                    dividerBackgrounds[divider] = child.getBackground();
-                    divider++;
-                }
-            }
-            activePrayerIndex = nextPrayerIndex(times);
+        DiamondRule(float density) {
+            this.density = density;
         }
 
-        void restoreClockDateHijriPrayer() {
-            clock.setTextSize(clockSize);
-            clock.setTextColor(clockColor);
-            date.setTextSize(dateSize);
-            date.setTextColor(dateColor);
-            hijri.setTextSize(hijriSize);
-            hijri.setTextColor(hijriColor);
-            prayer.setTextSize(prayerSize);
-            prayer.setTextColor(prayerColor);
-            prayer.setBackground(prayerBackground);
-            prayer.setGravity(prayerGravity);
-            prayer.setMaxLines(prayerMaxLines);
-            prayer.setEllipsize(prayerEllipsize);
-            prayer.setTypeface(prayerTypeface);
-            prayer.setPadding(prayerPaddingLeft, prayerPaddingTop, prayerPaddingRight, prayerPaddingBottom);
-            clock.setGravity(clockGravity);
-            clock.setShadowLayer(clockShadowRadius, clockShadowDx, clockShadowDy, clockShadowColor);
-            date.setGravity(dateGravity);
-            hijri.setGravity(hijriGravity);
-            schedule.setOrientation(scheduleOrientation);
-            schedule.setGravity(scheduleGravity);
-            schedule.setBackground(scheduleBackground);
+        @Override public void draw(Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            float cy = b.exactCenterY(), cx = b.exactCenterX(), gap = 9f * density, half = 3.6f * density;
+            paint.setStrokeWidth(Math.max(1f, 1.2f * density));
+            paint.setShader(new android.graphics.LinearGradient(b.left, 0, cx - gap, 0, 0x00FFFFFF, 0xB3FFFFFF,
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawLine(b.left, cy, cx - gap, cy, paint);
+            paint.setShader(new android.graphics.LinearGradient(cx + gap, 0, b.right, 0, 0xB3FFFFFF, 0x00FFFFFF,
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawLine(cx + gap, cy, b.right, cy, paint);
+            paint.setShader(null);
+            paint.setColor(0xE6FFFFFF);
+            diamond.reset();
+            diamond.moveTo(cx, cy - half);
+            diamond.lineTo(cx + half, cy);
+            diamond.lineTo(cx, cy + half);
+            diamond.lineTo(cx - half, cy);
+            diamond.close();
+            canvas.drawPath(diamond, paint);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+
+        @Override public void setColorFilter(ColorFilter colorFilter) { }
+
+        @Override public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
         }
     }
 }

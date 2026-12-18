@@ -7490,17 +7490,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // The layout controller changes only the widget composition. The same live TextViews
         // remain bound to PrayerTimes and WeatherAirQuality; Compact restores the original tree.
         StandbyWidgetLayoutController.apply(this, (LinearLayout) content, density, widgetLayout);
+        // Where it was saved, or where its shape belongs (Linear low in the middle, Column at the right).
         content.post(() -> {
             if (screensaverView == null || content.getParent() == null) return;
-            View area = (View) content.getParent();
-            float maxX = Math.max(0f, area.getWidth() - content.getWidth());
-            float maxY = Math.max(0f, area.getHeight() - content.getHeight());
-            float defaultX = maxX == 0f ? 0f : Math.min(1f, (42f * density) / maxX);
-            float defaultY = 0.5f;
-            float x = prefs.getFloat("widget_x", defaultX);
-            float y = prefs.getFloat("widget_y", defaultY);
-            content.setTranslationX(Math.max(0f, Math.min(1f, x)) * maxX);
-            content.setTranslationY(Math.max(0f, Math.min(1f, y)) * maxY);
+            StandbyWidgetLayoutController.place(content, prefs, widgetLayout, density);
         });
     }
 

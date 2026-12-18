@@ -5,9 +5,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.service.dreams.DreamService;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.Calendar;
@@ -67,7 +70,26 @@ public class ClockDream extends DreamService {
         photoView = findViewById(R.id.nightstandPhoto);
         photoScrim = findViewById(R.id.nightstandPhotoScrim);
         applyResponsiveBounds();
+        applyShape();
         updateDashboard();
+    }
+
+    /** The widget shape and position chosen in Settings, as on the launcher's own standby screen. */
+    private void applyShape() {
+        if (!(content instanceof LinearLayout)) return;
+        if (content.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) content.getLayoutParams();
+            lp.gravity = Gravity.TOP | Gravity.START;
+            lp.leftMargin = lp.topMargin = lp.rightMargin = lp.bottomMargin = 0;
+            content.setLayoutParams(lp);
+        }
+        StandbyWidgetLayoutController.apply(this, (LinearLayout) content,
+                getResources().getDisplayMetrics().density, shape());
+    }
+
+    private String shape() {
+        return getSharedPreferences("standby_prefs", MODE_PRIVATE)
+                .getString("widget_layout", StandbyWidgetLayoutController.COMPACT);
     }
 
     @Override public void onDreamingStarted() {
@@ -168,6 +190,9 @@ public class ClockDream extends DreamService {
         updatePrayerData();
         StandbyDashboardBinder.updateMetrics(this, content, isWindDown());
         applyNightMode();
+        View root = findViewById(R.id.nightstandRoot);
+        if (root != null) StandbyWidgetLayoutController.refreshPalette(root, shape(),
+                getResources().getDisplayMetrics().density);
     }
 
     private void updatePrayerData() {
@@ -209,7 +234,14 @@ public class ClockDream extends DreamService {
         if (parent == null) return;
         int width = parent.getWidth(), height = parent.getHeight();
         if (width <= 0 || height <= 0) return;
-        content.setTranslationX(width * 0.012f * (2f * random.nextFloat() - 1f));
-        content.setTranslationY(height * 0.012f * (2f * random.nextFloat() - 1f));
+        float density = getResources().getDisplayMetrics().density;
+        StandbyWidgetLayoutController.place(content, getSharedPreferences("standby_prefs", MODE_PRIVATE),
+                shape(), density);
+        // A small drift around the chosen place, kept inside the screen.
+        float maxX = Math.max(0f, width - content.getWidth()), maxY = Math.max(0f, height - content.getHeight());
+        float x = content.getTranslationX() + width * 0.012f * (2f * random.nextFloat() - 1f);
+        float y = content.getTranslationY() + height * 0.012f * (2f * random.nextFloat() - 1f);
+        content.setTranslationX(Math.max(0f, Math.min(maxX, x)));
+        content.setTranslationY(Math.max(0f, Math.min(maxY, y)));
     }
 }
