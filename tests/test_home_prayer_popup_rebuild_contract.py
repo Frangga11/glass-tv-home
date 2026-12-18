@@ -35,7 +35,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertNotIn("R.layout.item_input", self.popup)
         self.assertNotIn("showMenu(", self.popup)
         self.assertNotIn("ScrollView(", self.popup)
-        self.assertIn("panel.setBackground(new GlassDrawable(panel, 20 * density, density, null, 0.5f));", self.popup)
+        self.assertIn("panel.setBackground(UniversalGlassMaterial.panel(home, panel, density, TvUiTokens.POPUP_RADIUS_DP,", self.popup)
         self.assertNotIn("prayerPopupGlassBackground", self.popup)
 
     def test_existing_prayer_schedule_source_and_six_cells_are_preserved(self):
@@ -90,7 +90,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("TvResponsiveLayout.safeInsetPx(root.getHeight())", self.popup)
         self.assertIn("panel.measure(", self.popup)
         self.assertLess(
-            self.popup.index("panel.setBackground(new GlassDrawable"),
+            self.popup.index("panel.setBackground(UniversalGlassMaterial.panel"),
             self.popup.index("panel.measure("),
         )
         self.assertIn("View.MeasureSpec.UNSPECIFIED", self.popup)
@@ -189,16 +189,14 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("ViewGroup.LayoutParams.MATCH_PARENT, (int) (28 * density)", self.popup)
 
     def test_prayer_popup_uses_the_same_project_glassdrawable_as_other_glass_surfaces(self):
-        self.assertIn(
-            "panel.setBackground(new GlassDrawable(panel, 20 * density, density, null, 0.5f));",
-            self.popup,
-        )
+        # Quick Settings' glass, as every popup opened from the home screen.
+        self.assertIn("panel.setBackground(UniversalGlassMaterial.panel(home, panel, density, TvUiTokens.POPUP_RADIUS_DP,", self.popup)
         self.assertIn("Backdrop.watch(panel)", self.popup)
         self.assertIn("glider.addCompanion(panel)", self.popup)
         self.assertNotIn("prayerPopupGlassBackground", MAIN)
         self.assertNotIn("new Backdrop.Fill()", MAIN)
-        self.assertIn("new GlassDrawable(panel, 20 * density, density, null, 0.5f)", MAIN)
-        self.assertIn("shape.setColor(selected ? 0x25FFFFFF : 0x13FFFFFF)", self.popup)
+        self.assertIn("UniversalGlassMaterial.controlIdle(home, density, 10f, 0x662D3741,", self.popup)
+        self.assertIn("QuickSettingsDialog.installGliderIn(home, panel, new View[0], density)", self.popup)
 
     def test_focus_is_owned_by_popup_and_waits_for_the_first_move(self):
         for token in (
@@ -262,8 +260,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
             "masterRow.setBackground(prayerPopupCardBackground(false))",
             "soundRow.setBackground(prayerPopupCardBackground(false))",
             "testRow.setBackground(prayerPopupCardBackground(false))",
-            "v.setBackground(prayerPopupFocusedBackground())",
-            "v.setBackground((Drawable) v.getTag())",
+            "QuickSettingsDialog.moveDialogGliderTo(v, cursor, density, 10f)",
         ):
             self.assertIn(token, self.popup)
         self.assertNotIn('createPrayerPopupText("Waktu Solat Berikutnya"', self.popup)

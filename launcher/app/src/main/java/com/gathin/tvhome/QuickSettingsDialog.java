@@ -447,7 +447,13 @@ final class QuickSettingsDialog {
         if (window == null) return null;
         View decor = window.getDecorView();
         if (!(decor instanceof ViewGroup)) return null;
-        ViewGroup layer = (ViewGroup) decor;
+        Glider glider = installGliderIn(activity, (ViewGroup) decor, controls, density);
+        decor.setTag(glider);
+        return glider;
+    }
+
+    /** The same cursor inside any layer of a window: the prayer timetable panel uses it on Home. */
+    static Glider installGliderIn(Activity activity, ViewGroup layer, View[] controls, float density) {
         Glider glider = new Glider(activity, false);
         glider.setStyle(Glider.GLASS);
         // The popup renders the shared Glider only in clipped capsule companions. This prevents
@@ -458,7 +464,6 @@ final class QuickSettingsDialog {
         glider.setGlassRimStrokeWidth(2.0f * density);
         layer.addView(glider, 0, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        decor.setTag(glider);
         for (View control : controls) {
             if (control == null) continue;
             boolean manageCapsule = "quick_settings_manage_wallpaper".equals(control.getTag());

@@ -296,6 +296,7 @@ final class WatchTimer {
 
     /** The TV went to standby: count the sitting, and a timer for it ends with it. */
     static void onScreenOff(Context ctx) {
+        NavigationState.startAtHome = true;  // waking up, Home starts on Beranda
         long now = System.currentTimeMillis();
         SharedPreferences p = prefs(ctx);
         long used = usedToday(ctx, now);

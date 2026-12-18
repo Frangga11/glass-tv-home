@@ -39,7 +39,8 @@ public final class UserSwitchDialog {
 
         // Built as Quick Settings is under Settings: its glass, its type sizes, its cursor.
         LinearLayout root = HomePopupStyle.panel(activity, "profile.popup");
-        root.setMinimumWidth(px(density, 245));
+        // Wide and low: profiles side by side, each a single line.
+        root.setMinimumWidth(px(density, Math.max(300, 128 * (ProfileManager.getAllProfiles(activity).size() + 1))));
         HomePopupStyle.title(activity, root, R.drawable.ic_person, activity.getString(R.string.switch_user_title));
 
         LinearLayout profRow = new LinearLayout(activity);
@@ -52,7 +53,7 @@ public final class UserSwitchDialog {
             boolean profileChildMode = ChildModeManager.isChildModeEnabled(activity, prof.id);
             ImageView aImg = new ImageView(activity);
             aImg.setImageDrawable(ProfileManager.getAvatarDrawable(activity, prof,
-                    Math.round(36 * density), profileChildMode));
+                    Math.round(26 * density), profileChildMode));
             LinearLayout itemCol = tile(activity, density, "profile.switch." + prof.id, aImg, prof.name, isActive);
             itemCol.setContentDescription(prof.name + (profileChildMode ? activity.getString(R.string.child_mode_suffix) : "")
                     + (isActive ? ", " + activity.getString(R.string.active_label) : ""));
@@ -62,10 +63,7 @@ public final class UserSwitchDialog {
                         10f, TvUiTokens.TEXT_SECONDARY, android.graphics.Typeface.BOLD);
                 activeLabel.setTextColor(TvUiTokens.ACCENT_SECTION);
                 activeLabel.setPadding(0, px(density, 2), 0, 0);
-                LinearLayout.LayoutParams activeLp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                activeLp.gravity = Gravity.CENTER_HORIZONTAL;
-                itemCol.addView(activeLabel, activeLp);
+                ((LinearLayout) itemCol.findViewWithTag("profile.words")).addView(activeLabel);
             }
             itemCol.setSelected(isActive);
             itemCol.setOnClickListener(v -> {
@@ -83,13 +81,10 @@ public final class UserSwitchDialog {
         ImageView plus = new ImageView(activity);
         plus.setImageResource(R.drawable.ic_plus);
         plus.setColorFilter(TvUiTokens.TEXT_PRIMARY);
-        plus.setPadding(px(density, 7), px(density, 7), px(density, 7), px(density, 7));
+        plus.setPadding(px(density, 4), px(density, 4), px(density, 4), px(density, 4));
         LinearLayout addCol = tile(activity, density, "profile.switch.add", plus,
                 activity.getString(R.string.add_user_label), false);
-        TextView addLabel = (TextView) addCol.getChildAt(1);  // "Tambah Profil" on two lines
-        addLabel.setSingleLine(false);
-        addLabel.setMaxLines(2);
-        addLabel.setEllipsize(null);
+
         addCol.setOnClickListener(v -> {
             SoundEffects.playSelect();
             showAddProfileDialog(activity, density, () -> {
@@ -99,10 +94,9 @@ public final class UserSwitchDialog {
         });
         profRow.addView(addCol, tileLp(density, profRow));
         controls.add(addCol);
-        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         rowLp.topMargin = px(density, HomePopupStyle.GAP_DP);
-        rowLp.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(profRow, rowLp);
 
         // Under the profiles: the watch timer, with what it is set to.
@@ -157,33 +151,38 @@ public final class UserSwitchDialog {
         window.setAttributes(params);
     }
 
-    /** A profile or Add profile: a 36dp picture over its name, 72dp wide, in Quick Settings' capsule. */
+    /** A profile or Add profile, laid wide: a 26dp picture beside its name, 40dp tall, in Quick Settings' capsule. */
     private static LinearLayout tile(MainActivity activity, float density, String tag,
                                      ImageView picture, String name, boolean active) {
         LinearLayout tile = new LinearLayout(activity);
         tile.setTag(tag);
         tile.setId(View.generateViewId());
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
+        tile.setOrientation(LinearLayout.HORIZONTAL);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setFocusable(true);
         tile.setClickable(true);
         tile.setDefaultFocusHighlightEnabled(false);
-        tile.setPadding(px(density, 4), px(density, 8), px(density, 4), px(density, 7));
-        tile.setMinimumHeight(px(density, 76));
-        tile.addView(picture, new LinearLayout.LayoutParams(px(density, 36), px(density, 36)));
+        tile.setPadding(px(density, 7), 0, px(density, 8), 0);
+        tile.setMinimumHeight(px(density, 40));
+        LinearLayout.LayoutParams pictureLp = new LinearLayout.LayoutParams(px(density, 26), px(density, 26));
+        pictureLp.setMarginEnd(px(density, 8));
+        tile.addView(picture, pictureLp);
+        LinearLayout words = new LinearLayout(activity);
+        words.setTag("profile.words");
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setGravity(Gravity.CENTER_VERTICAL);
         TextView label = HomePopupStyle.text(activity, name, 12f, TvUiTokens.TEXT_PRIMARY,
                 active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-        label.setGravity(Gravity.CENTER);
         label.setSingleLine(true);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        label.setPadding(0, px(density, 6), 0, 0);
-        tile.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        words.addView(label);
+        tile.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         return tile;
     }
 
+    /** Equal shares of the row, so a few profiles fill the popup's width and many still fit. */
     private static LinearLayout.LayoutParams tileLp(float density, LinearLayout row) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(density, 72), ViewGroup.LayoutParams.MATCH_PARENT);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(density, 40), 1f);
         if (row.getChildCount() > 0) lp.setMarginStart(px(density, HomePopupStyle.GAP_DP));
         return lp;
     }

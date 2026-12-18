@@ -96,7 +96,9 @@ final class PrayerPopup {
         panel.setClipChildren(true);
         panel.setClipToPadding(true);
         panel.setElevation(12 * density);
-        panel.setBackground(new GlassDrawable(panel, 20 * density, density, null, 0.5f));
+        // Quick Settings' glass, as every popup opened from the home screen.
+        panel.setBackground(UniversalGlassMaterial.panel(home, panel, density, TvUiTokens.POPUP_RADIUS_DP,
+                TvUiTokens.POPUP_SURFACE, TvUiTokens.BORDER));
         panel.setPadding((int) (12 * density), (int) (4 * density),
                 (int) (12 * density), (int) (4 * density));
 
@@ -516,22 +518,9 @@ final class PrayerPopup {
     }
 
     private android.graphics.drawable.Drawable prayerPopupCardBackground(boolean selected) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(GradientDrawable.RECTANGLE);
-        shape.setCornerRadius(10 * density);
-        shape.setColor(selected ? 0x25FFFFFF : 0x13FFFFFF);
-        shape.setStroke(Math.max(1, (int) density),
-                selected ? TvUiTokens.ISLAMIC_GOLD : 0x42FFFFFF);
-        return shape;
-    }
-
-    private android.graphics.drawable.Drawable prayerPopupFocusedBackground() {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(GradientDrawable.RECTANGLE);
-        shape.setCornerRadius(10 * density);
-        shape.setColor(0x34FFFFFF);
-        shape.setStroke(Math.max(2, (int) (2 * density)), TvUiTokens.FOCUS_BORDER);
-        return shape;
+        // Quick Settings' capsule glass; the next prayer keeps its gold edge.
+        return UniversalGlassMaterial.controlIdle(home, density, 10f, 0x662D3741,
+                selected ? TvUiTokens.ISLAMIC_GOLD : 0x559EABB8);
     }
 
     private View findPrayerPopupDirectionalFocus(View current, List<View> focusables, int direction) {
@@ -621,18 +610,17 @@ final class PrayerPopup {
 
         // Popup owns focus while open. Only explicitly registered, visible controls are candidates;
         // the Home header and Dock are never included in the directional graph.
+        // Quick Settings' moving glass cursor, inside this panel.
+        Glider cursor = QuickSettingsDialog.installGliderIn(home, panel, new View[0], density);
         for (View target : focusOrder) {
             target.setFocusable(true);
             target.setFocusableInTouchMode(true);
+            QuickSettingsDialog.addGliderControl(home, cursor, target, density, 10f);
             target.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) {
-                    SoundEffects.playNav();
-                    v.setBackground(prayerPopupFocusedBackground());
-                } else if (v.getTag() instanceof Drawable) {
-                    v.setBackground((Drawable) v.getTag());
-                }
+                if (!hasFocus || !v.isShown()) return;
+                SoundEffects.playNav();
+                QuickSettingsDialog.moveDialogGliderTo(v, cursor, density, 10f);
             });
-            if (target.getTag() == null) target.setTag(target.getBackground());
             target.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) {
                     switch (keyCode) {

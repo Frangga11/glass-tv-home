@@ -182,6 +182,16 @@ final class WifiSettingsDialog {
         networkScroll.setPadding(0, 0, dp(density, networkScrollRightInsetDp()), 0);
         networkScroll.setScrollbarFadingEnabled(false);
         networkScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // The cursor stays on its capsule while the list scrolls under it.
+        networkScroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> {
+            AlertDialog shown = WifiSettingsDialog.this.dialog;
+            View focused = shown == null ? null : shown.getCurrentFocus();
+            if (cursor != null && focused != null && focused.getParent() == networkRows) {
+                QuickSettingsDialog.moveDialogGliderTo(focused,
+                        cursor, activity.getResources().getDisplayMetrics().density,
+                        capsuleRadiusDp(String.valueOf(focused.getTag())));
+            }
+        });
         networkScroll.addView(networkRows, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams networkViewport = new LinearLayout.LayoutParams(
@@ -591,6 +601,15 @@ final class WifiSettingsDialog {
             String tag = (String) focused.getTag();
             if (tag.startsWith("wifi_network:")) focusedSsid = tag.substring("wifi_network:".length());
         }
+        // A fresh list never moves the cursor: while the rows are rebuilt the list itself holds the focus,
+        // then the same network (or the one at the same place) takes it back.
+        int focusedIndex = focused != null && focused.getParent() == networkRows ? networkRows.indexOfChild(focused) : -1;
+        boolean parked = focusedIndex >= 0;
+        if (parked) {
+            networkScroll.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
+            networkScroll.setFocusable(true);
+            networkScroll.requestFocus();
+        }
         for (int i = 0; cursor != null && i < networkRows.getChildCount(); i++) {
             cursor.removeCompanion(networkRows.getChildAt(i));
         }
@@ -683,20 +702,20 @@ final class WifiSettingsDialog {
             }
         }
         connectFocusOrder();
-        if (focusedSsid != null) {
-            boolean restored = false;
+        if (parked) {
+            View back = null;
             for (int i = 0; i < networkRows.getChildCount(); i++) {
                 View child = networkRows.getChildAt(i);
-                if (("wifi_network:" + focusedSsid).equals(child.getTag())) {
-                    child.requestFocus();
-                    restored = true;
-                    break;
-                }
+                if (("wifi_network:" + focusedSsid).equals(child.getTag())) back = child;
             }
-            if (!restored) {
-                View fallback = firstFocusableControl();
-                if (fallback != null) fallback.requestFocus();
+            if (back == null && networkRows.getChildCount() > 0) {
+                View same = networkRows.getChildAt(Math.min(focusedIndex, networkRows.getChildCount() - 1));
+                if (same.isFocusable()) back = same;
             }
+            if (back == null) back = rescan.getVisibility() == View.VISIBLE ? rescan : androidSettings;
+            networkScroll.setFocusable(false);
+            networkScroll.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            back.requestFocus();
         } else if (focused == null || !focused.isShown() || !focused.isFocusable()) {
             View fallback = firstFocusableControl();
             if (fallback != null) fallback.requestFocus();

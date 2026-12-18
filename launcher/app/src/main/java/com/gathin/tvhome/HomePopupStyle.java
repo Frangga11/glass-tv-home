@@ -26,7 +26,7 @@ final class HomePopupStyle {
     static final float TITLE_SP = 15f;
     static final float TEXT_SP = 13f;
     static final float SMALL_SP = 11f;
-    static final int CAPSULE_HEIGHT_DP = 36;
+    static final int CAPSULE_HEIGHT_DP = 32;
     static final int GAP_DP = 5;
     static final int INSET_DP = 10;
     static final float CAPSULE_RADIUS_DP = 10f;

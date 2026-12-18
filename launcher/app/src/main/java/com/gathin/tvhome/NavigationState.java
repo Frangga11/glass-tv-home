@@ -6,6 +6,11 @@ package com.gathin.tvhome;
  */
 final class NavigationState {
     static final String PREFS = "navigation_state";
+    /**
+     * The cursor starts on Beranda when Home first opens and after the TV wakes from standby; only a
+     * return from an app goes back to where it was.
+     */
+    static volatile boolean startAtHome = true;
     static final String HOME_FOCUS_KEY = "home_focus_component";
     static final String HOME_FOCUS_POSITION = "home_focus_position";
     static final String HOME_FOCUS_TOP_PILL = "home_focus_top_pill";

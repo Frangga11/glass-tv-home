@@ -1984,6 +1984,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
      * reload() the view that holds focus may no longer show the app it had.
      */
     private void restoreFocus() {
+        if (NavigationState.startAtHome) {
+            NavigationState.startAtHome = false;
+            lastFocusWasTopPill = true;
+            lastFocusedTopPillKey = "home";
+        }
         final String returnKey = lastFocusedKey;
         final int returnSlot = lastFocused;
         final boolean returnFocusWasTopPill = lastFocusWasTopPill;

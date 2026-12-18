@@ -25,34 +25,31 @@ final class HomeTimerPopup {
                 ? showRunning(activity, changed) : showStart(activity, changed);
     }
 
+    /** Wide and low: ◀ length ▶ with its end time, and Start beside it; four quick lengths under them. */
     private static AlertDialog showStart(MainActivity activity, Runnable changed) {
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout root = HomePopupStyle.panel(activity, "timer.popup");
-        root.setMinimumWidth(px(density, 245));
+        root.setMinimumWidth(px(density, 340));
         HomePopupStyle.title(activity, root, R.drawable.ic_timer, activity.getString(R.string.watch_timer_start_title));
         AlertDialog[] dialog = new AlertDialog[1];
         int[] minutes = {WatchTimer.sessionMinutes(activity)};
 
-        // The length, stepped with ◀ ▶ (held, faster), and when it would end.
+        LinearLayout top = new LinearLayout(activity);
+        top.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout value = HomePopupStyle.capsule(activity, "timer.value", 0, "", null);
         value.removeAllViews();
-        value.setOrientation(LinearLayout.VERTICAL);
-        value.setGravity(Gravity.CENTER);
-        value.setPadding(0, px(density, 6), 0, px(density, 6));
+        value.setPadding(px(density, 10), 0, px(density, 10), 0);
         value.setNextFocusLeftId(value.getId());
         value.setNextFocusRightId(value.getId());
-        TextView big = HomePopupStyle.text(activity, "", 17f, TvUiTokens.TEXT_PRIMARY, Typeface.BOLD);
-        big.setGravity(Gravity.CENTER);
-        value.addView(big, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView big = HomePopupStyle.text(activity, "", 14f, TvUiTokens.TEXT_PRIMARY, Typeface.BOLD);
+        big.setSingleLine(true);
+        value.addView(big, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView until = HomePopupStyle.text(activity, "", HomePopupStyle.SMALL_SP, TvUiTokens.TEXT_SECONDARY, Typeface.NORMAL);
-        until.setGravity(Gravity.CENTER);
-        until.setPadding(0, px(density, 4), 0, 0);
-        value.addView(until, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
+        until.setSingleLine(true);
+        value.addView(until);
         Runnable show = () -> {
             big.setText("‹  " + WatchTimerActivity.minutes(activity, minutes[0]) + "  ›");
-            until.setText(activity.getString(R.string.watch_timer_off_at, WatchTimerActivity.clock(
+            until.setText(activity.getString(R.string.watch_timer_until, WatchTimerActivity.clock(
                     WatchTimerSettings.minuteOfDay(System.currentTimeMillis() + minutes[0] * 60_000L))));
             value.setContentDescription(WatchTimerActivity.minutes(activity, minutes[0]));
         };
@@ -69,18 +66,34 @@ final class HomeTimerPopup {
             }
             return true;
         });
-        LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        top.addView(value, new LinearLayout.LayoutParams(0, px(density, HomePopupStyle.CAPSULE_HEIGHT_DP), 1f));
+        LinearLayout start = HomePopupStyle.capsule(activity, "timer.start", R.drawable.ic_play,
+                activity.getString(R.string.watch_timer_start_action), null);
+        start.setOnClickListener(v -> {
+            SoundEffects.playSelect();
+            WatchTimer.startSession(activity, minutes[0], System.currentTimeMillis());
+            TvFeedback.show(activity, activity.getString(R.string.watch_timer_started,
+                    WatchTimerActivity.minutes(activity, minutes[0])), Toast.LENGTH_LONG);
+            if (dialog[0] != null) dialog[0].dismiss();
+            if (changed != null) changed.run();
+        });
+        LinearLayout.LayoutParams startLp = new LinearLayout.LayoutParams(px(density, 92),
+                px(density, HomePopupStyle.CAPSULE_HEIGHT_DP));
+        startLp.setMarginStart(px(density, HomePopupStyle.GAP_DP));
+        top.addView(start, startLp);
+        LinearLayout.LayoutParams topLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        valueLp.topMargin = px(density, HomePopupStyle.GAP_DP);
-        root.addView(value, valueLp);
+        topLp.topMargin = px(density, HomePopupStyle.GAP_DP);
+        root.addView(top, topLp);
+        // ◀ ▶ change the length; Start is reached from the quick lengths below it.
+        start.setNextFocusLeftId(value.getId());
 
-        // Four quick lengths, then Start.
         LinearLayout quick = new LinearLayout(activity);
         View[] controls = new View[QUICK.length + 2];
         controls[0] = value;
+        controls[1] = start;
         for (int i = 0; i < QUICK.length; i++) {
             int length = QUICK[i];
-            // Four short labels fit side by side: "15 mnt", "1 jam".
             LinearLayout chip = HomePopupStyle.capsule(activity, "timer.quick." + length, 0,
                     length < 60 ? activity.getString(R.string.duration_minutes_short, length)
                             : WatchTimerActivity.minutes(activity, length), null);
@@ -92,28 +105,15 @@ final class HomeTimerPopup {
                 show.run();
                 value.requestFocus();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(density, HomePopupStyle.CAPSULE_HEIGHT_DP), 1f);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(density, 28), 1f);
             if (i > 0) lp.setMarginStart(px(density, HomePopupStyle.GAP_DP));
             quick.addView(chip, lp);
-            controls[i + 1] = chip;
+            controls[i + 2] = chip;
         }
         LinearLayout.LayoutParams quickLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         quickLp.topMargin = px(density, HomePopupStyle.GAP_DP);
         root.addView(quick, quickLp);
-
-        LinearLayout start = HomePopupStyle.capsule(activity, "timer.start", R.drawable.ic_play,
-                activity.getString(R.string.watch_timer_start_action), null);
-        start.setOnClickListener(v -> {
-            SoundEffects.playSelect();
-            WatchTimer.startSession(activity, minutes[0], System.currentTimeMillis());
-            TvFeedback.show(activity, activity.getString(R.string.watch_timer_started,
-                    WatchTimerActivity.minutes(activity, minutes[0])), Toast.LENGTH_LONG);
-            if (dialog[0] != null) dialog[0].dismiss();
-            if (changed != null) changed.run();
-        });
-        root.addView(start, HomePopupStyle.below(density));
-        controls[controls.length - 1] = start;
 
         dialog[0] = HomePopupStyle.show(activity, root, controls, value, null);
         return dialog[0];
