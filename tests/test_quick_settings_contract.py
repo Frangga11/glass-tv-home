@@ -33,7 +33,7 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertNotIn("catch (Exception", lookup)
 
     def test_focus_keeps_white_text_and_uses_dark_halo_on_glass(self):
-        focus_block = DIALOG[DIALOG.index("if (view instanceof TextView)"):DIALOG.index("\n                }", DIALOG.index("if (view instanceof TextView)")) + 18]
+        focus_block = DIALOG[DIALOG.index("if (view instanceof TextView)"):DIALOG.index("\n            }", DIALOG.index("if (view instanceof TextView)")) + 14]
         self.assertIn("label.setTextColor(PANEL_TEXT_PRIMARY);", focus_block)
         self.assertNotIn("0xFF17232B", focus_block)
         self.assertIn("0.8f * density", focus_block)
@@ -204,7 +204,7 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertIn("params.gravity = anchoredWindowGravity();", wifi_dialog)
         self.assertIn("return Gravity.TOP | Gravity.RIGHT;", wifi_dialog)
         self.assertIn("params.dimAmount = popupDimAmount();", wifi_dialog)
-        self.assertIn("return 0.08f;", wifi_dialog)
+        self.assertIn("return 0f;  // as Quick Settings", wifi_dialog)
 
     def test_wifi_popup_refinement_preserves_compact_width_and_balanced_type(self):
         wifi_dialog = (JAVA / "WifiSettingsDialog.java").read_text(encoding="utf-8")

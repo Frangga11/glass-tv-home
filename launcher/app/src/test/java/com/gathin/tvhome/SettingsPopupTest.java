@@ -403,7 +403,9 @@ public class SettingsPopupTest {
             View decor = window.getWindow().getDecorView();
             canvas.save();
             android.view.WindowManager.LayoutParams at = window.getWindow().getAttributes();
-            if ((at.gravity & android.view.Gravity.TOP) == android.view.Gravity.TOP
+            if (at.gravity == (android.view.Gravity.TOP | android.view.Gravity.RIGHT)) {
+                canvas.translate(1920 - decor.getWidth() - at.x, at.y);  // the Wi-Fi popup, from the right
+            } else if ((at.gravity & android.view.Gravity.TOP) == android.view.Gravity.TOP
                     && (at.gravity & android.view.Gravity.START) == android.view.Gravity.START) {
                 canvas.translate(at.x, at.y);  // anchored to a capsule, as the Profile popup is
             } else {
@@ -520,6 +522,18 @@ public class SettingsPopupTest {
         onScreen("screen-profile-timer", profiles, picker);
         picker.dismiss();
         profiles.dismiss();
+        settle();
+    }
+
+    /** The Wi-Fi popup in Quick Settings' look, without dimming. */
+    @Test public void theWifiPopupLooksLikeQuickSettings() throws Exception {
+        home.showWifiPopup(null);
+        settle();
+        AlertDialog wifi = ShadowAlertDialog.getLatestAlertDialog();
+        assertEquals(0f, wifi.getWindow().getAttributes().dimAmount, 0.001f);
+        assertTrue("Quick Settings' cursor", wifi.getWindow().getDecorView().getTag() instanceof Glider);
+        onScreen("screen-wifi", wifi);
+        wifi.dismiss();
         settle();
     }
 

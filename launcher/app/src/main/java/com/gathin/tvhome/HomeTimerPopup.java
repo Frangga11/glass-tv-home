@@ -80,8 +80,10 @@ final class HomeTimerPopup {
         controls[0] = value;
         for (int i = 0; i < QUICK.length; i++) {
             int length = QUICK[i];
+            // Four short labels fit side by side: "15 mnt", "1 jam".
             LinearLayout chip = HomePopupStyle.capsule(activity, "timer.quick." + length, 0,
-                    WatchTimerActivity.minutes(activity, length), null);
+                    length < 60 ? activity.getString(R.string.duration_minutes_short, length)
+                            : WatchTimerActivity.minutes(activity, length), null);
             ((TextView) chip.getChildAt(0)).setGravity(Gravity.CENTER);
             chip.setPadding(px(density, 2), 0, px(density, 2), 0);
             chip.setOnClickListener(v -> {

@@ -453,25 +453,34 @@ final class QuickSettingsDialog {
         for (View control : controls) {
             if (control == null) continue;
             boolean manageCapsule = "quick_settings_manage_wallpaper".equals(control.getTag());
-            float cornerRadiusDp = manageCapsule ? 7f : 10f;
-            Drawable idle = UniversalGlassMaterial.controlIdle(activity, density, cornerRadiusDp,
-                    CAPSULE_IDLE_FILL, CAPSULE_IDLE_BORDER);
-            control.setBackground(new LayerDrawable(new Drawable[]{
-                    idle, new GliderFocusDrawable(control, glider, cornerRadiusDp * density)
-            }));
-            glider.addCompanion(control);
-            control.setOnFocusChangeListener((view, focused) -> {
-                if (!focused || !view.isShown()) return;
-                moveDialogGliderTo(view, glider, density, cornerRadiusDp);
-                if (view instanceof TextView) {
-                    TextView label = (TextView) view;
-                    label.setTextColor(PANEL_TEXT_PRIMARY);
-                    label.setShadowLayer(0.8f * density, 0f,
-                            0.35f * density, 0x60000000);
-                }
-            });
+            addGliderControl(activity, glider, control, density, manageCapsule ? 7f : 10f);
         }
         return glider;
+    }
+
+    /**
+     * One capsule in the Quick Settings look: its idle glass, and the moving glass cursor painted inside it.
+     * Popups that open from the home screen's navigation (Wi-Fi, Profile) use this too, so all match.
+     */
+    static void addGliderControl(Activity activity, Glider glider, View control, float density,
+                                 float cornerRadiusDp) {
+        if (glider == null || control == null) return;
+        Drawable idle = UniversalGlassMaterial.controlIdle(activity, density, cornerRadiusDp,
+                CAPSULE_IDLE_FILL, CAPSULE_IDLE_BORDER);
+        control.setBackground(new LayerDrawable(new Drawable[]{
+                idle, new GliderFocusDrawable(control, glider, cornerRadiusDp * density)
+        }));
+        glider.addCompanion(control);
+        control.setOnFocusChangeListener((view, focused) -> {
+            if (!focused || !view.isShown()) return;
+            moveDialogGliderTo(view, glider, density, cornerRadiusDp);
+            if (view instanceof TextView) {
+                TextView label = (TextView) view;
+                label.setTextColor(PANEL_TEXT_PRIMARY);
+                label.setShadowLayer(0.8f * density, 0f,
+                        0.35f * density, 0x60000000);
+            }
+        });
     }
 
     /** Aligns the Glider's outer silver rim to the actual capsule perimeter. */

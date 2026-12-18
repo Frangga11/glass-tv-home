@@ -102,6 +102,7 @@ public final class UserSwitchDialog {
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         rowLp.topMargin = px(density, HomePopupStyle.GAP_DP);
+        rowLp.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(profRow, rowLp);
 
         // Under the profiles: the watch timer, with what it is set to.

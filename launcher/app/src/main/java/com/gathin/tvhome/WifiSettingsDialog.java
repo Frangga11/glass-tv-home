@@ -73,6 +73,10 @@ final class WifiSettingsDialog {
     private final TextView androidSettings;
     private final TextView close;
     private final AlertDialog dialog;
+    /** Quick Settings' moving glass cursor, shared by every capsule here; network rows join as they come. */
+    private Glider cursor;
+    /** Once the list has been refreshed, the line saying so stays. */
+    private boolean listUpdated;
     private final List<View> focusOrder = new ArrayList<>();
     private boolean receiverRegistered;
     private boolean scanPending;
@@ -98,11 +102,10 @@ final class WifiSettingsDialog {
             scanPending = false;
             boolean updated = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false);
             if (updated) {
-                // Says the list is fresh, and when Android refreshed it.
-                scanState.setText(activity.getString(R.string.wifi_scan_updated) + " · "
-                        + android.text.format.DateFormat.getTimeFormat(activity).format(new java.util.Date()));
+                listUpdated = true;
+                scanState.setText(R.string.wifi_scan_updated);
                 scanState.setVisibility(View.VISIBLE);
-            } else {
+            } else if (!listUpdated) {
                 scanState.setText(R.string.wifi_scan_limited);
                 scanState.setVisibility(View.VISIBLE);
             }
@@ -231,6 +234,11 @@ final class WifiSettingsDialog {
         dialog.setOnCancelListener(d -> notifyReturnToParent());
         dialog.setOnDismissListener(d -> {
             handler.removeCallbacksAndMessages(null);
+            if (cursor != null) {
+                cursor.hideNow();
+                if (cursor.getParent() instanceof ViewGroup) ((ViewGroup) cursor.getParent()).removeView(cursor);
+                cursor = null;
+            }
             unregisterScanReceiver();
             if (active.get() == this) active.clear();
             if (deferParentReturn) pendingReturn = this;
@@ -240,6 +248,13 @@ final class WifiSettingsDialog {
             if (action != null && !activity.isFinishing() && !activity.isDestroyed()) action.run();
         });
         dialog.setOnShowListener(d -> {
+            float shownDensity = activity.getResources().getDisplayMetrics().density;
+            cursor = QuickSettingsDialog.installDialogGlider(activity, dialog, new View[0], shownDensity);
+            for (View control : new View[]{wifiToggle, permissionAction, locationAction, rescan, androidSettings, close}) {
+                joinCursor(control);
+            }
+            // As tall as what it holds: a line that appears or goes changes the height, never the spacing.
+            content.getViewTreeObserver().addOnGlobalLayoutListener(this::fitHeight);
             refreshStatus();
             updatePrerequisites();
             registerScanReceiver();
@@ -248,7 +263,14 @@ final class WifiSettingsDialog {
             applyAnchoredPopup();
             connectFocusOrder();
             View initial = firstFocusableControl();
-            if (initial != null) initial.requestFocus();
+            if (initial != null) {
+                initial.requestFocus();
+                View seed = initial;
+                content.post(() -> {
+                    if (seed.isShown() && seed.hasFocus()) QuickSettingsDialog.moveDialogGliderTo(seed, cursor,
+                            activity.getResources().getDisplayMetrics().density, capsuleRadiusDp(String.valueOf(seed.getTag())));
+                });
+            }
         });
     }
 
@@ -322,7 +344,7 @@ final class WifiSettingsDialog {
     }
 
     static float popupDimAmount() {
-        return 0.08f;
+        return 0f;  // as Quick Settings: the home screen stays as bright behind both
     }
 
     static AlertDialog show(Activity activity, Runnable openSystemWifiSettings, Runnable returnToParent) {
@@ -457,7 +479,8 @@ final class WifiSettingsDialog {
         locationAction.setVisibility(reason == WifiScanPolicy.BlockReason.LOCATION ? View.VISIBLE : View.GONE);
         networkScroll.setVisibility(blocked ? View.GONE : View.VISIBLE);
         rescan.setVisibility(blocked ? View.GONE : View.VISIBLE);
-        scanState.setVisibility(blocked ? View.VISIBLE : View.GONE);
+        // A refreshed list keeps its line; otherwise it shows only what blocks the list.
+        scanState.setVisibility(blocked || listUpdated || scanPending ? View.VISIBLE : View.GONE);
         permissionAction.setMinHeight(dp(activity.getResources().getDisplayMetrics().density, 24));
         locationAction.setMinHeight(dp(activity.getResources().getDisplayMetrics().density, 24));
         androidSettings.setMinHeight(dp(activity.getResources().getDisplayMetrics().density, 24));
@@ -465,6 +488,7 @@ final class WifiSettingsDialog {
         // Re-measure the permission-only state independently; the SSID state keeps its own viewport.
         content.requestLayout();
         if (dialog.isShowing()) content.post(this::applyAnchoredPopup);
+        if (!blocked && listUpdated) scanState.setText(R.string.wifi_scan_updated);
         if (reason == WifiScanPolicy.BlockReason.PERMISSION) scanState.setText(R.string.wifi_scan_permission_required);
         else if (reason == WifiScanPolicy.BlockReason.LOCATION) scanState.setText(R.string.wifi_scan_location_required);
         else if (reason == WifiScanPolicy.BlockReason.WIFI_DISABLED) scanState.setText(R.string.wifi_scan_radio_off);
@@ -492,8 +516,10 @@ final class WifiSettingsDialog {
             boolean started = manager.startScan();
             if (started) {
                 scanPending = true;
-                scanState.setText(R.string.wifi_scan_loading);
-scanState.setVisibility(View.VISIBLE);
+                if (!listUpdated) {
+                    scanState.setText(R.string.wifi_scan_loading);
+                    scanState.setVisibility(View.VISIBLE);
+                }
                 handler.removeCallbacks(scanTimeout);
                 handler.postDelayed(scanTimeout, SCAN_TIMEOUT_MS);
             } else {
@@ -562,6 +588,9 @@ scanState.setVisibility(View.VISIBLE);
             String tag = (String) focused.getTag();
             if (tag.startsWith("wifi_network:")) focusedSsid = tag.substring("wifi_network:".length());
         }
+        for (int i = 0; cursor != null && i < networkRows.getChildCount(); i++) {
+            cursor.removeCompanion(networkRows.getChildAt(i));
+        }
         networkRows.removeAllViews();
         refreshStatus();
         List<ScanResult> results = Collections.emptyList();
@@ -610,6 +639,7 @@ scanState.setVisibility(View.VISIBLE);
                     activity.getResources().getDisplayMetrics().density, 6));
             configureNetworkMarquee(connectedRow);
             networkRows.addView(connectedRow);
+            joinCursor(connectedRow);
             connectedAdded = true;
         }
         if (sorted.isEmpty() && !scanPending && canReadResults && !connectedAdded) {
@@ -644,6 +674,7 @@ scanState.setVisibility(View.VISIBLE);
                 row.setCompoundDrawablePadding(dp(
                         activity.getResources().getDisplayMetrics().density, 6));
                 networkRows.addView(row);
+                joinCursor(row);
                 focusOrder.add(row);
                 added++;
             }
@@ -667,6 +698,32 @@ scanState.setVisibility(View.VISIBLE);
             View fallback = firstFocusableControl();
             if (fallback != null) fallback.requestFocus();
         }
+    }
+
+    /** The capsule in Quick Settings' look, under its moving cursor; a network name scrolls while chosen. */
+    private void joinCursor(View control) {
+        if (cursor == null || control == null) return;
+        float density = activity.getResources().getDisplayMetrics().density;
+        float radius = capsuleRadiusDp(String.valueOf(control.getTag()));
+        QuickSettingsDialog.addGliderControl(activity, cursor, control, density, radius);
+        if (String.valueOf(control.getTag()).startsWith("wifi_network:")) {
+            control.setOnFocusChangeListener((view, hasFocus) -> {
+                view.setSelected(hasFocus);
+                if (hasFocus && view.isShown()) QuickSettingsDialog.moveDialogGliderTo(view, cursor, density, radius);
+            });
+        }
+    }
+
+    /** Re-sizes the window when its content's natural height changed. */
+    private void fitHeight() {
+        Window window = dialog.getWindow();
+        if (window == null || !dialog.isShowing()) return;
+        float density = activity.getResources().getDisplayMetrics().density;
+        int screenHeight = activity.getResources().getDisplayMetrics().heightPixels;
+        content.measure(View.MeasureSpec.makeMeasureSpec(dp(density, popupWidthDp()), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(Math.max(1, screenHeight - dp(density, 16)), View.MeasureSpec.AT_MOST));
+        int wanted = Math.min(content.getMeasuredHeight(), screenHeight - dp(density, 16));
+        if (wanted > 0 && wanted != window.getAttributes().height) applyAnchoredPopup();
     }
 
     private void configureNetworkMarquee(TextView row) {

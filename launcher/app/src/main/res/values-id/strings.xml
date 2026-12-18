@@ -607,7 +607,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="wifi_available_networks">Jaringan di sekitar</string>
     <string name="wifi_scan_idle">Daftar jaringan hanya tersedia jika Android mengizinkan pemindaian.</string>
     <string name="wifi_scan_loading">Memindai jaringan…</string>
-    <string name="wifi_scan_updated">Daftar jaringan diperbarui Android</string>
+    <string name="wifi_scan_updated">Daftar jaringan diperbarui</string>
     <string name="wifi_scan_limited">Android membatasi pemindaian. Menampilkan hasil terakhir jika tersedia.</string>
     <string name="wifi_scan_timeout">Pemindaian belum memberi hasil. Coba lagi nanti.</string>
     <string name="wifi_scan_unavailable">Pemindaian jaringan tidak tersedia pada perangkat ini.</string>
@@ -1001,4 +1001,5 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="watch_timer_continue_free">Lanjutkan tanpa timer</string>
     <string name="watch_timer_continue_free_summary">Tanpa batas sampai TV dimatikan. Setelah itu aturan timer berlaku lagi.</string>
     <string name="watch_timer_continue_free_given">Lanjut menonton tanpa timer sampai TV dimatikan.</string>
+    <string name="duration_minutes_short">%1$d mnt</string>
 </resources>
