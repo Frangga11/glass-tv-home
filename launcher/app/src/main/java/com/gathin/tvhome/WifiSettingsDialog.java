@@ -358,6 +358,9 @@ final class WifiSettingsDialog {
         screen.refreshStatus();
         screen.updatePrerequisites();
         screen.connectFocusOrder();
+        // The Profile popup's entrance, in its place before it shows: no jump from the middle.
+        HomePopupStyle.sameEntrance(activity, screen.dialog.getWindow());
+        screen.applyAnchoredPopup();
         screen.dialog.show();
         return screen.dialog;
     }

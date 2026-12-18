@@ -320,6 +320,15 @@ final class QuickSettingsDialog {
             dialogWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             dialogWindow.getDecorView().setPadding(0, 0, 0, 0);
             dialogWindow.setGravity(Gravity.TOP | Gravity.LEFT);
+            // The Profile popup's entrance, and its place set before it shows: no jump after appearing.
+            HomePopupStyle.sameEntrance(activity, dialogWindow);
+            dialogWindow.setLayout(panelWidth, panelHeight);
+            WindowManager.LayoutParams early = dialogWindow.getAttributes();
+            early.x = finalPanelLeft;
+            early.y = panelTop;
+            early.dimAmount = 0f;
+            dialogWindow.setAttributes(early);
+            dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         }
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(false);

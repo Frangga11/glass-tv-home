@@ -146,12 +146,12 @@ final class HomePopupStyle {
                 }
             });
         });
+        sameEntrance(activity, window);
         dialog.setOnKeyListener((d, keyCode, event) -> {
             if (keyCode != KeyEvent.KEYCODE_BACK || event.getAction() != KeyEvent.ACTION_UP) return false;
             dialog.dismiss();
             return true;
         });
-        dialog.show();
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
@@ -159,8 +159,23 @@ final class HomePopupStyle {
             params.dimAmount = 0f;
             window.setAttributes(params);
         }
+        // In its place before it shows, so it appears there instead of moving there.
         UserSwitchDialog.anchorUnderProfile(activity, dialog, panel);
+        dialog.show();
         return dialog;
+    }
+
+    /**
+     * The one way the home screen's popups (Profile, Quick Settings, Wi-Fi) appear: the Profile popup's own,
+     * the glass dialog's entrance. Each window is in its place before it is shown, so none jumps after.
+     */
+    static void sameEntrance(android.content.Context context, Window window) {
+        if (window == null) return;
+        android.content.res.TypedArray theme = context.obtainStyledAttributes(R.style.Theme_TvHome_GlassDialog,
+                new int[]{android.R.attr.windowAnimationStyle});
+        int animation = theme.getResourceId(0, 0);
+        theme.recycle();
+        if (animation != 0) window.setWindowAnimations(animation);
     }
 
     static int px(float density, float dp) {
