@@ -38,9 +38,10 @@ public class WeatherV4LayoutContractTest {
         }
         assertNoScroller(root);
 
-        // All of it fits the TV's 540dp height.
-        View panel = root.findViewById(R.id.weatherPanel);
-        float density = activity.getResources().getDisplayMetrics().density;
+        // All of it fits the TV's 540dp height, as the weather screen itself lays it out.
+        Activity weather = Robolectric.buildActivity(WeatherActivity.class).setup().get();
+        View panel = weather.findViewById(R.id.weatherPanel);
+        float density = weather.getResources().getDisplayMetrics().density;
         panel.measure(View.MeasureSpec.makeMeasureSpec(Math.round(640 * density), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         org.junit.Assert.assertTrue("panel is " + panel.getMeasuredHeight() / density + "dp tall",

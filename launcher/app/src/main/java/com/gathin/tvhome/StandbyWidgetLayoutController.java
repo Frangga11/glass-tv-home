@@ -519,7 +519,7 @@ final class StandbyWidgetLayoutController {
         @Override protected void onBoundsChange(android.graphics.Rect bounds) {
             float r = Math.max(1f, bounds.width() / 2f);
             paint.setShader(new android.graphics.RadialGradient(bounds.exactCenterX(), bounds.exactCenterY(), r,
-                    new int[]{0x8C000000, 0x66000000, 0x26000000, 0x00000000}, new float[]{0f, 0.45f, 0.75f, 1f},
+                    new int[]{0x99000000, 0x80000000, 0x4D000000, 0x00000000}, new float[]{0f, 0.5f, 0.8f, 1f},
                     android.graphics.Shader.TileMode.CLAMP));
         }
 
