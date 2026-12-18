@@ -52,7 +52,7 @@ final class SoundEffects {
     private static final boolean[] ready = new boolean[13];
     private static int stream;
     private static int lastKind = -1;
-    private static long lastSound, lastAction;
+    private static long lastSound = -1000, lastAction = -1000;
 
     private SoundEffects() { }
 
@@ -163,6 +163,7 @@ final class SoundEffects {
     static void play(int kind) {
         if (THEME_OFF.equals(activeTheme) || volume == 0 || pool == null || kind < 0 || kind >= sounds.length) return;
         long now = SystemClock.uptimeMillis();
+        if (now < lastSound || now < lastAction) lastSound = lastAction = -1000;  // the clock started again
         if (kind == NAV && (now - lastSound < 70 || now - lastAction < 120)) return;
         if (kind == lastKind && now - lastSound < 70) return;
         lastSound = now;
