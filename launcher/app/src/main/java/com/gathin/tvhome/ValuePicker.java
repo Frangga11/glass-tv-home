@@ -38,6 +38,10 @@ final class ValuePicker {
         String extra;
         String extraSummary;
         Runnable extraAction;
+        /** Shorter names for the quick choices, so five fit side by side; may be null. */
+        IntFunction<String> quickLabel;
+        /** Over a dark veil: the sheet in deep glass instead of the wallpaper's. */
+        boolean solid;
     }
 
     static android.app.AlertDialog show(android.app.Activity activity, Spec spec, IntConsumer chosen) {
@@ -45,6 +49,7 @@ final class ValuePicker {
         Typeface font = activity.getResources().getFont(R.font.inter);
         int[] value = {clamp(spec, spec.value)};
         SettingsSheet sheet = new SettingsSheet(activity, spec.icon, spec.title, spec.summary);
+        if (spec.solid) sheet.solid();
 
         LinearLayout stepper = new LinearLayout(activity);
         stepper.setTag("picker.value");
@@ -123,7 +128,7 @@ final class ValuePicker {
                 int quick = spec.quick[i];
                 TextView chip = new TextView(activity);
                 chip.setTag("picker.quick." + quick);
-                chip.setText(spec.label.apply(quick));
+                chip.setText((spec.quickLabel != null ? spec.quickLabel : spec.label).apply(quick));
                 chip.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
                 chip.setTypeface(font, Typeface.BOLD);
                 chip.setTextColor(TvUiTokens.TEXT_PRIMARY);
@@ -145,6 +150,11 @@ final class ValuePicker {
                 chips.addView(chip, lp);
             }
             sheet.view(chips);
+            // Room under the chips, so the row below never touches them, even with the cursor on one.
+            LinearLayout.LayoutParams chipsLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            chipsLp.bottomMargin = px(density, 12);
+            chips.setLayoutParams(chipsLp);
         }
         if (spec.extra != null) {
             sheet.row("picker.extra", R.drawable.ic_play, spec.extra, spec.extraSummary, null, () -> {

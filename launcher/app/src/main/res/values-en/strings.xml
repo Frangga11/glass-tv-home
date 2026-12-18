@@ -1041,4 +1041,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_hours">%1$d hr</string>
     <string name="standby_minutes">%1$d min</string>
     <string name="standby_now">now</string>
+    <string name="widget_editor_shape">Shape: %1$s</string>
+    <string name="duration_hours_half">%1$d.5 hr</string>
 </resources>

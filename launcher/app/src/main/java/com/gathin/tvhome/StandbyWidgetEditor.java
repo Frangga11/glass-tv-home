@@ -43,7 +43,11 @@ final class StandbyWidgetEditor {
         final boolean[] finished = {false};
         final int[] mode = {0}; // 0 = move widget, 1 = choose action
         final int[] selectedAction = {0};
-        final TextView[] actionViews = new TextView[3];
+        final TextView[] actionViews = new TextView[4];
+        // The shape can be changed here too, live: OK on Shape steps through the four.
+        final String startShape = prefs.getString("widget_layout", StandbyWidgetLayoutController.COMPACT);
+        final String[] shape = {startShape};
+        final boolean[] centred = {false, false};
         final LinearLayout[] keyHints = new LinearLayout[1];
         final Runnable[] cancel = {null};
         final Runnable[] perform = {null};
@@ -63,10 +67,17 @@ final class StandbyWidgetEditor {
                     float maxY = Math.max(0f, host.getHeight() - widget.getHeight());
                     float x = widget.getTranslationX();
                     float y = widget.getTranslationY();
-                    if (key == KeyEvent.KEYCODE_DPAD_LEFT) x -= step;
-                    else if (key == KeyEvent.KEYCODE_DPAD_RIGHT) x += step;
-                    else if (key == KeyEvent.KEYCODE_DPAD_UP) y -= step;
-                    else if (key == KeyEvent.KEYCODE_DPAD_DOWN) y += step;
+                    // Held down, it goes three times as far a step.
+                    float move = event.getRepeatCount() > 4 ? step * 3f : step;
+                    if (key == KeyEvent.KEYCODE_DPAD_LEFT) x -= move;
+                    else if (key == KeyEvent.KEYCODE_DPAD_RIGHT) x += move;
+                    else if (key == KeyEvent.KEYCODE_DPAD_UP) y -= move;
+                    else if (key == KeyEvent.KEYCODE_DPAD_DOWN) y += move;
+                    // Close to the middle it settles exactly there, and a guide line shows it.
+                    centred[0] = Math.abs(x - maxX / 2f) < step * 0.75f;
+                    centred[1] = Math.abs(y - maxY / 2f) < step * 0.75f;
+                    if (centred[0]) x = maxX / 2f;
+                    if (centred[1]) y = maxY / 2f;
                     else if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
                         mode[0] = 1;
                         renderActionSelection(actionViews, selectedAction[0], density);
@@ -126,6 +137,12 @@ final class StandbyWidgetEditor {
                     outline.setColor(moving ? 0xE6FFFFFF : 0x59FFFFFF);
                     outline.setPathEffect(moving ? dashes : null);
                     canvas.drawRoundRect(box, 24f * density, 24f * density, outline);
+                    if (moving && (centred[0] || centred[1])) {
+                        outline.setColor(0x99FFFFFF);
+                        outline.setPathEffect(dashes);
+                        if (centred[0]) canvas.drawLine(getWidth() / 2f, 0, getWidth() / 2f, getHeight(), outline);
+                        if (centred[1]) canvas.drawLine(0, getHeight() / 2f, getWidth(), getHeight() / 2f, outline);
+                    }
                 }
                 super.dispatchDraw(canvas);
             }
@@ -137,12 +154,12 @@ final class StandbyWidgetEditor {
         overlay.setBackgroundColor(0x1F000000);
 
         // Top: what this is, and what each key does now, as chips like the settings footer.
+        // One slim row in the standby screen's own clear glass: it takes its colour from the photo behind.
         LinearLayout top = new LinearLayout(activity);
-        top.setOrientation(LinearLayout.VERTICAL);
-        top.setGravity(Gravity.CENTER_HORIZONTAL);
-        top.setPadding(Math.round(20*density), Math.round(12*density), Math.round(20*density), Math.round(12*density));
-        top.setBackground(SettingsRows.panel(activity, top, density));
-        top.setClipToOutline(true);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(Math.round(18*density), Math.round(10*density), Math.round(18*density), Math.round(10*density));
+        top.setBackground(new StandbyGlass(top, 22f * density, density, false));
         LinearLayout titleRow = new LinearLayout(activity);
         titleRow.setGravity(Gravity.CENTER_VERTICAL);
         ImageView titleIcon = SettingsRows.glyph(activity, R.drawable.ic_move);
@@ -155,9 +172,15 @@ final class StandbyWidgetEditor {
         title.setPadding(Math.round(10*density), 0, 0, 0);
         titleRow.addView(title);
         top.addView(titleRow);
+        View split = new View(activity);
+        split.setBackgroundColor(0x4DFFFFFF);
+        LinearLayout.LayoutParams splitLp = new LinearLayout.LayoutParams(Math.max(1, Math.round(density)),
+                Math.round(18*density));
+        splitLp.setMarginStart(Math.round(16*density));
+        splitLp.setMarginEnd(Math.round(16*density));
+        top.addView(split, splitLp);
         LinearLayout hints = new LinearLayout(activity);
         hints.setGravity(Gravity.CENTER_VERTICAL);
-        hints.setPadding(0, Math.round(8*density), 0, 0);
         keyHints[0] = hints;
         top.addView(hints);
         showKeys(hints, 0, density);
@@ -173,10 +196,10 @@ final class StandbyWidgetEditor {
         actions.setGravity(Gravity.CENTER);
         actions.setPadding(Math.round(10*density), Math.round(10*density),
                 Math.round(10*density), Math.round(10*density));
-        actions.setBackground(SettingsRows.panel(activity, actions, density));
-        actions.setClipToOutline(true);
-        int[] labels = {R.string.widget_editor_save, R.string.widget_editor_cancel, R.string.widget_editor_reset};
-        int[] icons = {R.drawable.ic_check, R.drawable.ic_close, R.drawable.ic_restart};
+        actions.setBackground(new StandbyGlass(actions, 24f * density, density, false));
+        int[] labels = {R.string.widget_editor_save, R.string.widget_editor_cancel, R.string.widget_editor_reset,
+                R.string.standby_shape_title};
+        int[] icons = {R.drawable.ic_check, R.drawable.ic_close, R.drawable.ic_restart, R.drawable.ic_apps_manage};
         Typeface font = activity.getResources().getFont(R.font.inter);
         for (int i = 0; i < labels.length; i++) {
             TextView button = new TextView(activity);
@@ -198,7 +221,8 @@ final class StandbyWidgetEditor {
             button.setFocusable(true);
             button.setClickable(false);
             button.setDefaultFocusHighlightEnabled(false);
-            button.setBackground(SettingsRows.capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP));
+            button.setBackground(clearCapsule(density));
+            if (i == 3) button.setText(shapeLabel(activity, shape[0]));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, Math.round(TvUiTokens.SETTINGS_CONTROL_HEIGHT_DP*density));
             if (i > 0) lp.leftMargin = Math.round(10*density);
@@ -213,6 +237,9 @@ final class StandbyWidgetEditor {
         cancel[0] = () -> {
             if (finished[0]) return;
             finished[0] = true;
+            if (!shape[0].equals(startShape) && widget instanceof LinearLayout) {
+                StandbyWidgetLayoutController.apply(activity, (LinearLayout) widget, density, startShape);
+            }
             widget.setTranslationX(startX);
             widget.setTranslationY(startY);
             dialog.dismiss();
@@ -224,18 +251,37 @@ final class StandbyWidgetEditor {
                 float maxY = Math.max(0f, host.getHeight() - widget.getHeight());
                 float x = maxX <= 0f ? 0f : clamp(widget.getTranslationX() / maxX);
                 float y = maxY <= 0f ? 0f : clamp(widget.getTranslationY() / maxY);
-                if (!prefs.edit().putFloat("widget_x", x).putFloat("widget_y", y).commit()) return;
+                if (!prefs.edit().putFloat("widget_x", x).putFloat("widget_y", y)
+                        .putString("widget_layout", shape[0]).commit()) return;
                 finished[0] = true;
                 dialog.dismiss();
                 if (reapply != null) reapply.run();
             } else if (selectedAction[0] == 1) {
                 cancel[0].run();
+            } else if (selectedAction[0] == 3) {
+                // The next shape, shown at once where it belongs; Save keeps it, Cancel brings the old one back.
+                String[] order = {StandbyWidgetLayoutController.COMPACT, StandbyWidgetLayoutController.LINEAR,
+                        StandbyWidgetLayoutController.COLUMN, StandbyWidgetLayoutController.BENTANG};
+                int at = 0;
+                for (int i = 0; i < order.length; i++) if (order[i].equals(shape[0])) at = i;
+                shape[0] = order[(at + 1) % order.length];
+                if (widget instanceof LinearLayout) {
+                    StandbyWidgetLayoutController.apply(activity, (LinearLayout) widget, density, shape[0]);
+                }
+                actionViews[3].setText(shapeLabel(activity, shape[0]));
+                widget.post(() -> {
+                    float maxX = Math.max(0f, host.getWidth() - widget.getWidth());
+                    float maxY = Math.max(0f, host.getHeight() - widget.getHeight());
+                    float[] home = StandbyWidgetLayoutController.defaultPosition(shape[0], maxX, density);
+                    widget.setTranslationX(maxX * home[0]);
+                    widget.setTranslationY(maxY * home[1]);
+                    overlay.invalidate();
+                });
             } else {
                 float maxX = Math.max(0f, host.getWidth() - widget.getWidth());
                 float maxY = Math.max(0f, host.getHeight() - widget.getHeight());
                 // Back to where this shape belongs: Linear low in the middle, Column at the right, and so on.
-                float[] home = StandbyWidgetLayoutController.defaultPosition(prefs.getString("widget_layout",
-                        StandbyWidgetLayoutController.COMPACT), maxX, density);
+                float[] home = StandbyWidgetLayoutController.defaultPosition(shape[0], maxX, density);
                 widget.setTranslationX(maxX * home[0]);
                 widget.setTranslationY(maxY * home[1]);
                 mode[0] = 0;
@@ -313,7 +359,8 @@ final class StandbyWidgetEditor {
             key.setPadding(Math.round(7*density), Math.round(3*density), Math.round(7*density), Math.round(3*density));
             GradientDrawable cap = new GradientDrawable();
             cap.setCornerRadius(6*density);
-            cap.setColor(TvUiTokens.SETTINGS_SELECTED);
+            cap.setColor(0x26FFFFFF);
+            cap.setStroke(Math.max(1, Math.round(density)), 0x4DFFFFFF);
             key.setBackground(cap);
             LinearLayout.LayoutParams keyLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -327,6 +374,31 @@ final class StandbyWidgetEditor {
             meaning.setPadding(Math.round(7*density), 0, 0, 0);
             hints.addView(meaning);
         }
+    }
+
+    /** "Bentuk: Ringkas" and so on. */
+    private static String shapeLabel(android.content.Context ctx, String shape) {
+        int name = StandbyWidgetLayoutController.LINEAR.equals(shape) ? R.string.standby_shape_linear
+                : StandbyWidgetLayoutController.COLUMN.equals(shape) ? R.string.standby_shape_column
+                : StandbyWidgetLayoutController.BENTANG.equals(shape) ? R.string.standby_shape_wide
+                : R.string.standby_shape_compact;
+        return ctx.getString(R.string.widget_editor_shape, ctx.getString(name));
+    }
+
+    /** A capsule of clear glass; the chosen one is brighter, with a full white rim. */
+    private static android.graphics.drawable.Drawable clearCapsule(float density) {
+        GradientDrawable chosen = new GradientDrawable();
+        chosen.setCornerRadius(16f * density);
+        chosen.setColor(0x40FFFFFF);
+        chosen.setStroke(Math.max(1, Math.round(2f * density)), 0xE6FFFFFF);
+        GradientDrawable idle = new GradientDrawable();
+        idle.setCornerRadius(16f * density);
+        idle.setColor(0x14FFFFFF);
+        idle.setStroke(Math.max(1, Math.round(density)), 0x4DFFFFFF);
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, chosen);
+        states.addState(new int[]{}, idle);
+        return states;
     }
 
     private static float clamp(float value) {

@@ -518,6 +518,26 @@ public class SettingsPopupTest {
         // Going on: the PIN first, then how long.
         decor.findViewWithTag("watch_timer.continue").performClick();
         settle();
+        // Without a PIN the picker comes at once; a picture of it over the screen, the card stepped aside.
+        home.getSharedPreferences("watch_timer", Context.MODE_PRIVATE).edit().putBoolean("pin", false).commit();
+        decor.findViewWithTag("watch_timer.continue").performClick();
+        settle();
+        up.onWindowFocusChanged(false);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400));
+        AlertDialog picker = ShadowAlertDialog.getLatestAlertDialog();
+        View sheet = picker.getWindow().getDecorView();
+        sheet.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.AT_MOST));
+        sheet.layout(0, 0, sheet.getMeasuredWidth(), sheet.getMeasuredHeight());
+        Bitmap both = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(both);
+        decor.draw(canvas);
+        canvas.translate((1920 - sheet.getWidth()) / 2f, (1080 - sheet.getHeight()) / 2f);
+        sheet.draw(canvas);
+        try (FileOutputStream out = new FileOutputStream(new File(pictures, "screen-timer-picker.png"))) {
+            both.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+        picker.dismiss();
         WatchTimer.extend(home, 30);
         assertFalse(WatchTimer.timeIsUp(home, System.currentTimeMillis()));
         up.finish();

@@ -1039,4 +1039,6 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_hours">%1$d jam</string>
     <string name="standby_minutes">%1$d menit</string>
     <string name="standby_now">sekarang</string>
+    <string name="widget_editor_shape">Bentuk: %1$s</string>
+    <string name="duration_hours_half">%1$d,5 jam</string>
 </resources>

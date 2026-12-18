@@ -164,6 +164,18 @@ final class SettingsRows {
         return new LayerDrawable(new Drawable[]{glass, shade});
     }
 
+    /**
+     * Deep, quiet glass for screens over a dark veil (time is up): no picture shows through it, so it
+     * matches the darkness around it instead of a bright wallpaper patch.
+     */
+    static Drawable solidPanel(float density) {
+        GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xF2222C38, 0xF2151C25});
+        panel.setCornerRadius(TvUiTokens.POPUP_RADIUS_DP * density);
+        panel.setStroke(Math.max(1, Math.round(density)), 0x38FFFFFF);
+        return panel;
+    }
+
     static ImageView glyph(Context ctx, int iconRes) {
         ImageView icon = new ImageView(ctx);
         icon.setImageResource(iconRes);

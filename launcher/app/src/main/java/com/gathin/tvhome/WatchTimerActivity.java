@@ -35,6 +35,15 @@ public class WatchTimerActivity extends Activity {
     private final Handler ticks = new Handler(Looper.getMainLooper());
     private TextView time;
     private TextView autoOff;
+    /** The time-is-up card; it steps aside while the PIN or the picker is on top of it. */
+    private View timeUpCard;
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (timeUpCard == null) return;
+        timeUpCard.animate().cancel();
+        timeUpCard.animate().alpha(hasFocus ? 1f : 0f).setDuration(hasFocus ? 200 : 120).start();
+    }
     private int mode;
     private final Runnable tick = this::tick;
     private final Runnable leave = this::finish;
@@ -118,10 +127,18 @@ public class WatchTimerActivity extends Activity {
         // The whole screen, darkened: the programme behind stops and cannot be watched past this.
         android.widget.FrameLayout screen = new android.widget.FrameLayout(this);
         screen.setTag("watch_timer_screen");
-        screen.setBackgroundColor(0xEB0B1117);
+        // A deep veil, a little lighter in the middle where the card is, instead of a flat black.
+        android.graphics.drawable.GradientDrawable veil = new android.graphics.drawable.GradientDrawable();
+        veil.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+        veil.setGradientRadius(Math.max(getResources().getDisplayMetrics().widthPixels,
+                getResources().getDisplayMetrics().heightPixels) * 0.75f);
+        veil.setColors(new int[]{0xE6182230, 0xF2070B11});
+        screen.setBackground(veil);
 
         LinearLayout card = card(density, 32, 28);
+        card.setBackground(SettingsRows.solidPanel(density));
         card.setGravity(Gravity.CENTER_HORIZONTAL);
+        timeUpCard = card;
         ImageView icon = SettingsRows.glyph(this, R.drawable.ic_timer);
         card.addView(icon, new LinearLayout.LayoutParams(px(44), px(44)));
         TextView title = text(getString(R.string.watch_timer_ending), 26f, TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD);
@@ -224,6 +241,9 @@ public class WatchTimerActivity extends Activity {
             spec.step = 5;
             spec.quick = new int[]{15, 30, 60, 90, 120};
             spec.label = minutes -> minutes(this, minutes);
+            spec.quickLabel = minutes -> minutes < 60 ? getString(R.string.duration_minutes_short, minutes)
+                    : minutes % 60 == 0 ? minutes(this, minutes) : getString(R.string.duration_hours_half, minutes / 60);
+            spec.solid = true;
             spec.hint = minutes -> getString(R.string.watch_timer_until,
                     clock(WatchTimerSettings.minuteOfDay(System.currentTimeMillis() + minutes * 60_000L)));
             spec.action = getString(R.string.watch_timer_continue_action);

@@ -107,6 +107,11 @@ final class SettingsSheet {
         list.addView(SettingsRows.buildInfoList(context, density, font, null, description, facts));
     }
 
+    /** The deep glass of {@link SettingsRows#solidPanel}, for sheets shown over a dark veil. */
+    void solid() {
+        root.setBackground(SettingsRows.solidPanel(root.getResources().getDisplayMetrics().density));
+    }
+
     void view(View view) {
         list.addView(view);
     }
