@@ -14,7 +14,8 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 30)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+@Config(sdk = 30, qualifiers = "in-w960dp-h540dp-land-xhdpi")
 public class WeatherV4LayoutContractTest {
     public static class TestActivity extends Activity {
         @Override
