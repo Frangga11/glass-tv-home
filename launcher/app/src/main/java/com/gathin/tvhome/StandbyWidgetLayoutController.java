@@ -39,6 +39,11 @@ final class StandbyWidgetLayoutController {
     static final String LINEAR = "linear";
     static final String COLUMN = "column";
     static final String BENTANG = "bentang";
+    /** How much smaller than Linear the other three shapes are drawn. */
+    static final float SMALLER = 0.84f;
+    /** The type size factor of the shape being built. */
+    private static float textScale = 1f;
+
     /** The shape a TV starts with: the long bar low in the middle. */
     static final String DEFAULT_SHAPE = LINEAR;
 
@@ -62,7 +67,11 @@ final class StandbyWidgetLayoutController {
     static void apply(Context context, LinearLayout content, float density, String style) {
         if (context == null || content == null) return;
         String shape = known(style);
-        Parts p = new Parts(shape, density);
+        // Column, Wide and Compact are drawn a size smaller than Linear: at full size they took too much of a
+        // TV screen. Every length and every type size of the shape follows the one factor.
+        float k = LINEAR.equals(shape) ? 1f : SMALLER;
+        textScale = k;
+        Parts p = new Parts(shape, density * k);
         content.removeAllViews();
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER);
@@ -90,6 +99,7 @@ final class StandbyWidgetLayoutController {
             apply(root.getContext(), content, density, style);
             return;
         }
+        textScale = LINEAR.equals(p.shape) ? 1f : SMALLER;
         bind(root.getContext(), content, p);
         // The original tree's views are gone from the widget; a caller that still looks them up finds none.
         if (root.findViewById(R.id.nightstandClock) == null && root.findViewById(R.id.nightstandPrayerSchedule) == null) {
@@ -524,7 +534,7 @@ final class StandbyWidgetLayoutController {
 
     private static void style(Context c, TextView text, float sp, boolean bold) {
         float d = c.getResources().getDisplayMetrics().density;
-        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * textScale);
         text.setTextColor(WHITE);
         text.setIncludeFontPadding(false);
         Typeface inter = c.getResources().getFont(R.font.inter);
