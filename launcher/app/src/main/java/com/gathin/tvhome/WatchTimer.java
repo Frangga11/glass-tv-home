@@ -352,6 +352,20 @@ final class WatchTimer {
         reschedule(ctx);
     }
 
+    /**
+     * Watching goes on with no limit until the TV next goes to standby; then the limits apply again.
+     * "Keep watching without a timer" on the time's-up screen, after the parent PIN.
+     */
+    static void continueUntilStandby(Context ctx) {
+        long now = System.currentTimeMillis();
+        prefs(ctx).edit().putLong(GRANT_UNTIL, now + UNTIL_STANDBY_MS).putLong(TIME_UP_AT, 0L)
+                .putLong(SESSION_END, 0L).commit();
+        reschedule(ctx);
+    }
+
+    /** Far enough to mean "until standby": the grant ends with the sitting, never by this time. */
+    static final long UNTIL_STANDBY_MS = 3L * 24 * 60 * 60_000L;
+
     // ---------------------------------------------------------------- alarms
 
     static void reschedule(Context ctx) {
@@ -360,7 +374,7 @@ final class WatchTimer {
         if (pm != null && !pm.isInteractive()) return;
         long now = System.currentTimeMillis();
         Plan plan = plan(ctx, now);
-        if (!plan.active()) return;
+        if (!plan.active() || plan.deadline - now > UNTIL_STANDBY_MS / 2) return;
         long[] stage = plan.deadline <= now + 1000
                 ? afterTimeUp(now, timeUpAt(ctx), autoOffMinutes(ctx) * 60_000L)
                 : nextStage(now, plan.deadline, warnMinutes(ctx) * 60_000L);

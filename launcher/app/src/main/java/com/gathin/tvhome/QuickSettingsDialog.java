@@ -432,7 +432,7 @@ final class QuickSettingsDialog {
      * Quick Settings owns a dialog-window Glider, using the exact same spring-driven shape as
      * Home app icons. Each capsule paints that one moving shape in its own background pass.
      */
-    private static Glider installDialogGlider(Activity activity, AlertDialog dialog, View[] controls,
+    static Glider installDialogGlider(Activity activity, AlertDialog dialog, View[] controls,
                                                float density) {
         Window window = dialog.getWindow();
         if (window == null) return null;
@@ -475,7 +475,7 @@ final class QuickSettingsDialog {
     }
 
     /** Aligns the Glider's outer silver rim to the actual capsule perimeter. */
-    private static void moveDialogGliderTo(View view, Glider glider, float density,
+    static void moveDialogGliderTo(View view, Glider glider, float density,
                                            float cornerRadiusDp) {
         if (view == null || glider == null || !view.isShown()
                 || view.getWidth() <= 0 || view.getHeight() <= 0) return;

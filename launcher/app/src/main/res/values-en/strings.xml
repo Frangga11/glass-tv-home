@@ -1002,4 +1002,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="device_specs_uptime_detail">since %1$s</string>
     <string name="device_specs_startup">Opened in %1$d ms</string>
     <string name="device_specs_startup_unknown">Opening time not measured yet</string>
+    <string name="watch_timer_continue_free">Keep watching without a timer</string>
+    <string name="watch_timer_continue_free_summary">No limit until the TV is turned off. Then the timer rules apply again.</string>
+    <string name="watch_timer_continue_free_given">Watching without a timer until the TV is turned off.</string>
 </resources>

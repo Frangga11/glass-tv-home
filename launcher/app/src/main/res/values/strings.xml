@@ -1000,4 +1000,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="device_specs_uptime_detail">sejak pukul %1$s</string>
     <string name="device_specs_startup">Terbuka dalam %1$d ms</string>
     <string name="device_specs_startup_unknown">Waktu buka belum terukur</string>
+    <string name="watch_timer_continue_free">Lanjutkan tanpa timer</string>
+    <string name="watch_timer_continue_free_summary">Tanpa batas sampai TV dimatikan. Setelah itu aturan timer berlaku lagi.</string>
+    <string name="watch_timer_continue_free_given">Lanjut menonton tanpa timer sampai TV dimatikan.</string>
 </resources>

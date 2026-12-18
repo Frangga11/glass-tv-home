@@ -236,25 +236,6 @@ final class WatchTimerSettings {
         });
     }
 
-    /** The running timer from the home screen: how long is left, more time, or stop it. */
-    static AlertDialog showRunning(MainActivity activity) {
-        SettingsSheet sheet = new SettingsSheet(activity, R.drawable.ic_timer,
-                activity.getString(R.string.watch_timer_title),
-                activity.getString(R.string.watch_timer_off_at, WatchTimerActivity.clock(minuteOfDay(WatchTimer.sessionEnd(activity)))));
-        sheet.row("timer.add", R.drawable.ic_plus, activity.getString(R.string.watch_timer_more, WatchTimer.EXTEND_MINUTES),
-                activity.getString(R.string.watch_timer_add_summary), null, () -> guarded(activity, () -> {
-                    WatchTimer.extendSession(activity, WatchTimer.EXTEND_MINUTES);
-                    sheet.setSummary(activity.getString(R.string.watch_timer_off_at,
-                            WatchTimerActivity.clock(minuteOfDay(WatchTimer.sessionEnd(activity)))));
-                }));
-        sheet.row("timer.stop", R.drawable.ic_close, activity.getString(R.string.watch_timer_stop_title),
-                activity.getString(R.string.watch_timer_stop_summary), null, () -> guarded(activity, () -> {
-                    WatchTimer.stopSession(activity);
-                    sheet.dialog.dismiss();
-                }));
-        return sheet.show(SettingsSheet.LIST_WIDTH_DP);
-    }
-
     private static void pickDaily(MainActivity activity, Runnable refresh) {
         ValuePicker.Spec spec = new ValuePicker.Spec();
         spec.icon = R.drawable.ic_timer;

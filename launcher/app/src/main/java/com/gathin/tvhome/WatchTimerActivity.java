@@ -69,42 +69,42 @@ public class WatchTimerActivity extends Activity {
         tick();
     }
 
+    /** A small card in the top right corner: what ends, in how long, and OK. It leaves by itself. */
     private void buildWarning() {
         float density = getResources().getDisplayMetrics().density;
         Typeface font = getResources().getFont(R.font.inter);
-        LinearLayout card = card(density, 22, 18);
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(SettingsRows.glyph(this, R.drawable.ic_timer), new LinearLayout.LayoutParams(px(24), px(24)));
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setTag("watch_timer_card");
+        card.setPadding(px(12), px(10), px(10), px(10));
+        card.setBackground(UniversalGlassMaterial.panel(this, card, density, 18f,
+                TvUiTokens.POPUP_SURFACE, TvUiTokens.BORDER));
+        card.setClipToOutline(true);
+        card.addView(SettingsRows.glyph(this, R.drawable.ic_timer), new LinearLayout.LayoutParams(px(20), px(20)));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(px(12), 0, 0, 0);
-        words.addView(text(getString(R.string.watch_timer_soon), TvUiTokens.SETTINGS_ROW_TITLE_SP,
-                TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD));
-        TextView why = text(reason(this, WatchTimer.plan(this, System.currentTimeMillis()).reason),
-                TvUiTokens.SETTINGS_VALUE_SP, TvUiTokens.TEXT_SECONDARY, font, Typeface.NORMAL);
-        why.setPadding(0, px(3), 0, 0);
-        words.addView(why);
-        head.addView(words);
-        card.addView(head);
-        time = text("", 30f, TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD);
+        words.setPadding(px(10), 0, px(10), 0);
+        words.addView(text(getString(R.string.watch_timer_soon), 13f, TvUiTokens.TEXT_PRIMARY, font, Typeface.BOLD));
+        time = text("", 12f, TvUiTokens.TEXT_SECONDARY, font, Typeface.NORMAL);
         time.setTag("watch_timer_time");
-        time.setPadding(0, px(10), 0, px(2));
-        card.addView(time);
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setGravity(Gravity.END);
-        buttons.setPadding(0, px(12), 0, 0);
+        time.setPadding(0, px(3), 0, 0);
+        words.addView(time);
+        card.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView ok = button(getString(R.string.watch_timer_ok), R.drawable.ic_check, "watch_timer.ok", font, this::finish);
-        buttons.addView(ok, buttonLp(false));
-        card.addView(buttons, matchWidth());
+        ok.setTextSize(12f);
+        ok.setPadding(px(10), 0, px(12), 0);
+        card.addView(ok, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, px(32)));
         setContentView(card);
         Window window = getWindow();
-        window.setLayout(px(400), ViewGroup.LayoutParams.WRAP_CONTENT);
+        window.setLayout(px(330), ViewGroup.LayoutParams.WRAP_CONTENT);
         WindowManager.LayoutParams params = window.getAttributes();
         params.gravity = Gravity.TOP | Gravity.END;
-        params.x = px(40);
-        params.y = px(40);
+        params.x = px(32);
+        params.y = px(32);
+        params.dimAmount = 0f;
         window.setAttributes(params);
+        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         ok.requestFocus();
         ticks.postDelayed(leave, WARN_SHOWN_MS);
     }
@@ -205,7 +205,8 @@ public class WatchTimerActivity extends Activity {
             ticks.postDelayed(tick, 1000);
         } else {
             long minutes = Math.max(1L, (plan.deadline - now + 59_999) / 60_000);
-            time.setText(getResources().getQuantityString(R.plurals.watch_timer_minutes_left, (int) minutes, (int) minutes));
+            time.setText(getResources().getQuantityString(R.plurals.watch_timer_minutes_left, (int) minutes, (int) minutes)
+                    + " · " + reason(this, plan.reason));
             ticks.postDelayed(tick, 5000);
         }
     }
@@ -226,6 +227,14 @@ public class WatchTimerActivity extends Activity {
             spec.hint = minutes -> getString(R.string.watch_timer_until,
                     clock(WatchTimerSettings.minuteOfDay(System.currentTimeMillis() + minutes * 60_000L)));
             spec.action = getString(R.string.watch_timer_continue_action);
+            spec.extra = getString(R.string.watch_timer_continue_free);
+            spec.extraSummary = getString(R.string.watch_timer_continue_free_summary);
+            spec.extraAction = () -> {
+                WatchTimer.continueUntilStandby(getApplicationContext());
+                TvFeedback.show(getApplicationContext(), getString(R.string.watch_timer_continue_free_given),
+                        android.widget.Toast.LENGTH_LONG);
+                finish();
+            };
             ValuePicker.show(this, spec, minutes -> {
                 WatchTimer.extend(getApplicationContext(), minutes);
                 TvFeedback.show(getApplicationContext(), getString(R.string.watch_timer_until,

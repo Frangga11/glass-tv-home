@@ -34,6 +34,10 @@ final class ValuePicker {
         /** A second line under the value, such as when it ends; may be null. */
         IntFunction<String> hint;
         String action;
+        /** A second way out, shown as a row under the quick choices; may be null. */
+        String extra;
+        String extraSummary;
+        Runnable extraAction;
     }
 
     static android.app.AlertDialog show(android.app.Activity activity, Spec spec, IntConsumer chosen) {
@@ -141,6 +145,12 @@ final class ValuePicker {
                 chips.addView(chip, lp);
             }
             sheet.view(chips);
+        }
+        if (spec.extra != null) {
+            sheet.row("picker.extra", R.drawable.ic_play, spec.extra, spec.extraSummary, null, () -> {
+                sheet.dialog.dismiss();
+                spec.extraAction.run();
+            });
         }
         show.run();
         sheet.cancel(activity.getString(R.string.cancel_action));

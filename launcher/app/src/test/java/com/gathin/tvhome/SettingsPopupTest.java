@@ -455,7 +455,7 @@ public class SettingsPopupTest {
         File pictures = new File("build/test-results/testReleaseUnitTest/popup");
         pictures.mkdirs();
         WatchTimer.startSession(home, 30, System.currentTimeMillis() - 26 * 60_000L);
-        WatchTimerActivity warning = showCard(WatchTimerActivity.MODE_WARN, 400 * 2, pictures);
+        WatchTimerActivity warning = showCard(WatchTimerActivity.MODE_WARN, 330 * 2, pictures);
         assertEquals("watch_timer.ok", String.valueOf(warning.getWindow().getDecorView().findFocus().getTag()));
         warning.finish();
         WatchTimer.startSession(home, 30, System.currentTimeMillis() - 31 * 60_000L);
@@ -505,6 +505,7 @@ public class SettingsPopupTest {
         capsule.getLocationOnScreen(nav);
         android.view.WindowManager.LayoutParams at = profiles.getWindow().getAttributes();
         assertEquals("5dp under the Profile capsule", nav[1] + capsule.getHeight() + 10, at.y);
+        assertEquals("not dimmed, as Quick Settings", 0f, at.dimAmount, 0.001f);
         assertEquals("centred on it", nav[0] + capsule.getWidth() / 2f,
                 at.x + decor.getWidth() / 2f, 2f);
         View timer = decor.findViewWithTag("profile.watch-timer");
@@ -514,7 +515,8 @@ public class SettingsPopupTest {
         settle();
         AlertDialog picker = ShadowAlertDialog.getLatestAlertDialog();
         assertTrue(picker != profiles && picker.isShowing() && profiles.isShowing());
-        assertNotNull("the timer's own picker", picker.getWindow().getDecorView().findViewWithTag("picker.value"));
+        assertNotNull("the timer's own picker", picker.getWindow().getDecorView().findViewWithTag("timer.value"));
+        assertEquals("Quick Settings' look: no dimming", 0f, picker.getWindow().getAttributes().dimAmount, 0.001f);
         onScreen("screen-profile-timer", profiles, picker);
         picker.dismiss();
         profiles.dismiss();

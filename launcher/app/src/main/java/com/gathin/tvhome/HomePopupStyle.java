@@ -1,0 +1,169 @@
+package com.gathin.tvhome;
+
+import android.app.AlertDialog;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * The popups that open from the home screen's navigation (Profile, and the watch timer from it) are built
+ * exactly as Quick Settings under Settings is: the same glass panel, the same 15sp title with an 18dp icon,
+ * 13sp capsules 36dp tall with 5dp between them, no dimming, and the same moving glass cursor. The launcher's
+ * own Settings popup has its own look; these must not borrow it.
+ */
+final class HomePopupStyle {
+    private HomePopupStyle() { }
+
+    static final float TITLE_SP = 15f;
+    static final float TEXT_SP = 13f;
+    static final float SMALL_SP = 11f;
+    static final int CAPSULE_HEIGHT_DP = 36;
+    static final int GAP_DP = 5;
+    static final int INSET_DP = 10;
+    static final float CAPSULE_RADIUS_DP = 10f;
+
+    /** The panel: Quick Settings' glass and insets. */
+    static LinearLayout panel(MainActivity activity, String tag) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        LinearLayout panel = new LinearLayout(activity);
+        panel.setTag(tag);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(px(density, INSET_DP), px(density, INSET_DP), px(density, INSET_DP), px(density, INSET_DP));
+        panel.setBackground(UniversalGlassMaterial.panel(activity, panel, density, TvUiTokens.POPUP_RADIUS_DP,
+                TvUiTokens.POPUP_SURFACE, TvUiTokens.BORDER));
+        panel.setClipToOutline(true);
+        return panel;
+    }
+
+    /** The 26dp title row: an 18dp icon and the 15sp bold title. */
+    static TextView title(MainActivity activity, LinearLayout panel, int icon, CharSequence text) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        TextView title = text(activity, text, TITLE_SP, TvUiTokens.TEXT_PRIMARY, Typeface.BOLD);
+        Drawable glyph = activity.getDrawable(icon).mutate();
+        glyph.setTint(TvUiTokens.TEXT_PRIMARY);
+        glyph.setBounds(0, 0, px(density, 18), px(density, 18));
+        title.setCompoundDrawablesRelative(glyph, null, null, null);
+        title.setCompoundDrawablePadding(px(density, 7));
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setSingleLine(true);
+        panel.addView(title, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(density, 26)));
+        return title;
+    }
+
+    static TextView text(MainActivity activity, CharSequence value, float sp, int color, int style) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        TextView text = new TextView(activity);
+        text.setText(value);
+        text.setTextSize(sp);
+        text.setTextColor(color);
+        text.setTypeface(activity.getResources().getFont(R.font.inter), style);
+        text.setIncludeFontPadding(false);
+        text.setShadowLayer(0.9f * density, 0f, 0.4f * density, 0x66000000);
+        return text;
+    }
+
+    /** A 36dp capsule: 16dp icon, label, and a value at its end (may be null). Its look is set when shown. */
+    static LinearLayout capsule(MainActivity activity, String tag, int icon, CharSequence label, CharSequence value) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        LinearLayout capsule = new LinearLayout(activity);
+        capsule.setTag(tag);
+        capsule.setId(View.generateViewId());
+        capsule.setGravity(Gravity.CENTER_VERTICAL);
+        capsule.setFocusable(true);
+        capsule.setClickable(true);
+        capsule.setDefaultFocusHighlightEnabled(false);
+        capsule.setMinimumHeight(px(density, CAPSULE_HEIGHT_DP));
+        capsule.setPadding(px(density, 9), 0, px(density, 10), 0);
+        capsule.setContentDescription(value == null ? label : label + ", " + value);
+        if (icon != 0) {
+            android.widget.ImageView glyph = new android.widget.ImageView(activity);
+            glyph.setImageResource(icon);
+            glyph.setColorFilter(TvUiTokens.TEXT_PRIMARY);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(density, 16), px(density, 16));
+            lp.setMarginEnd(px(density, 7));
+            capsule.addView(glyph, lp);
+        }
+        TextView name = text(activity, label, TEXT_SP, TvUiTokens.TEXT_PRIMARY, Typeface.NORMAL);
+        name.setSingleLine(true);
+        capsule.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (value != null) {
+            TextView end = text(activity, value, 12f, TvUiTokens.TEXT_SECONDARY, Typeface.BOLD);
+            end.setTag(tag + ".value");
+            end.setSingleLine(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMarginStart(px(density, 10));
+            capsule.addView(end, lp);
+        }
+        return capsule;
+    }
+
+    static LinearLayout.LayoutParams below(float density) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                px(density, CAPSULE_HEIGHT_DP));
+        lp.topMargin = px(density, GAP_DP);
+        return lp;
+    }
+
+    /**
+     * Shows {@code panel} right under the Profile capsule, without dimming, with Quick Settings' cursor over
+     * {@code controls}; the cursor starts on {@code first}.
+     */
+    static AlertDialog show(MainActivity activity, LinearLayout panel, View[] controls, View first,
+                            Runnable onDismiss) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        AlertDialog dialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog).setView(panel).create();
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.getDecorView().setPadding(0, 0, 0, 0);
+        }
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(false);
+        Glider[] cursor = new Glider[1];
+        dialog.setOnDismissListener(d -> {
+            if (cursor[0] != null) {
+                cursor[0].hideNow();
+                if (cursor[0].getParent() instanceof ViewGroup) ((ViewGroup) cursor[0].getParent()).removeView(cursor[0]);
+            }
+            if (onDismiss != null && SettingsSheet.usable(activity)) onDismiss.run();
+        });
+        dialog.setOnShowListener(d -> {
+            cursor[0] = QuickSettingsDialog.installDialogGlider(activity, dialog, controls, density);
+            panel.post(() -> {
+                if (first != null && first.isShown()) {
+                    first.requestFocus();
+                    QuickSettingsDialog.moveDialogGliderTo(first, cursor[0], density, CAPSULE_RADIUS_DP);
+                }
+            });
+        });
+        dialog.setOnKeyListener((d, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_BACK || event.getAction() != KeyEvent.ACTION_UP) return false;
+            dialog.dismiss();
+            return true;
+        });
+        dialog.show();
+        if (window != null) {
+            window.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            WindowManager.LayoutParams params = window.getAttributes();
+            params.dimAmount = 0f;
+            window.setAttributes(params);
+        }
+        UserSwitchDialog.anchorUnderProfile(activity, dialog, panel);
+        return dialog;
+    }
+
+    static int px(float density, float dp) {
+        return Math.round(dp * density);
+    }
+}

@@ -34,43 +34,17 @@ public final class UserSwitchDialog {
     public static void show(MainActivity activity, Runnable onDismiss) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         SoundEffects.playSelect();
-
         float density = activity.getResources().getDisplayMetrics().density;
-        Typeface outfit = activity.getResources().getFont(R.font.inter);
         AlertDialog[] dialogHolder = new AlertDialog[1];
 
-        LinearLayout window = new LinearLayout(activity);
-        window.setOrientation(LinearLayout.VERTICAL);
-
-        // One sheet of the settings popup's glass.
-        LinearLayout root = new LinearLayout(activity);
-        root.setTag("profile.popup");
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(px(density, 18), px(density, 14), px(density, 18), px(density, 16));
-        root.setBackground(SettingsRows.panel(activity, root, density));
-        root.setClipToOutline(true);
-        window.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        LinearLayout header = new LinearLayout(activity);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(SettingsRows.glyph(activity, R.drawable.ic_person),
-                new LinearLayout.LayoutParams(px(density, 20), px(density, 20)));
-        TextView tvTitle = new TextView(activity);
-        tvTitle.setText(R.string.switch_user_title);
-        tvTitle.setTextSize(TvUiTokens.SETTINGS_ROW_TITLE_SP);
-        tvTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
-        tvTitle.setTypeface(outfit, Typeface.BOLD);
-        tvTitle.setPadding(px(density, 10), 0, 0, 0);
-        header.addView(tvTitle);
-        root.addView(header);
+        // Built as Quick Settings is under Settings: its glass, its type sizes, its cursor.
+        LinearLayout root = HomePopupStyle.panel(activity, "profile.popup");
+        root.setMinimumWidth(px(density, 245));
+        HomePopupStyle.title(activity, root, R.drawable.ic_person, activity.getString(R.string.switch_user_title));
 
         LinearLayout profRow = new LinearLayout(activity);
         profRow.setOrientation(LinearLayout.HORIZONTAL);
-        profRow.setClipChildren(false);
-        profRow.setClipToPadding(false);
-        profRow.setPadding(0, px(density, 12), 0, 0);
-
+        List<View> controls = new java.util.ArrayList<>();
         List<ProfileManager.UserProfile> profiles = ProfileManager.getAllProfiles(activity);
         ProfileManager.UserProfile activeProfile = ProfileManager.getActiveProfile(activity);
         for (ProfileManager.UserProfile prof : profiles) {
@@ -78,18 +52,15 @@ public final class UserSwitchDialog {
             boolean profileChildMode = ChildModeManager.isChildModeEnabled(activity, prof.id);
             ImageView aImg = new ImageView(activity);
             aImg.setImageDrawable(ProfileManager.getAvatarDrawable(activity, prof,
-                    Math.round(48 * density), profileChildMode));
-            LinearLayout itemCol = tile(activity, density, outfit, "profile.switch." + prof.id, aImg,
-                    prof.name, isActive);
+                    Math.round(36 * density), profileChildMode));
+            LinearLayout itemCol = tile(activity, density, "profile.switch." + prof.id, aImg, prof.name, isActive);
             itemCol.setContentDescription(prof.name + (profileChildMode ? activity.getString(R.string.child_mode_suffix) : "")
                     + (isActive ? ", " + activity.getString(R.string.active_label) : ""));
             if (isActive) {
-                // The profile in use is lit, as a chosen row is in Settings; the blue edge is only the cursor.
-                TextView activeLabel = new TextView(activity);
-                activeLabel.setText(R.string.active_label);
-                activeLabel.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP);
+                // The profile in use says so under its name; the moving glass is only the cursor.
+                TextView activeLabel = HomePopupStyle.text(activity, activity.getString(R.string.active_label),
+                        10f, TvUiTokens.TEXT_SECONDARY, android.graphics.Typeface.BOLD);
                 activeLabel.setTextColor(TvUiTokens.ACCENT_SECTION);
-                activeLabel.setTypeface(outfit, Typeface.BOLD);
                 activeLabel.setPadding(0, px(density, 2), 0, 0);
                 LinearLayout.LayoutParams activeLp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -106,14 +77,16 @@ public final class UserSwitchDialog {
                 requestProfileSwitch(activity, prof, dialogHolder[0], null);
             });
             profRow.addView(itemCol, tileLp(density, profRow));
+            controls.add(itemCol);
         }
 
-        ImageView plus = SettingsRows.glyph(activity, R.drawable.ic_plus);
-        plus.setPadding(px(density, 10), px(density, 10), px(density, 10), px(density, 10));
-        LinearLayout addCol = tile(activity, density, outfit, "profile.switch.add", plus,
+        ImageView plus = new ImageView(activity);
+        plus.setImageResource(R.drawable.ic_plus);
+        plus.setColorFilter(TvUiTokens.TEXT_PRIMARY);
+        plus.setPadding(px(density, 7), px(density, 7), px(density, 7), px(density, 7));
+        LinearLayout addCol = tile(activity, density, "profile.switch.add", plus,
                 activity.getString(R.string.add_user_label), false);
-        // "Tambah Profil" on two lines, as a name never needs.
-        TextView addLabel = (TextView) addCol.getChildAt(1);
+        TextView addLabel = (TextView) addCol.getChildAt(1);  // "Tambah Profil" on two lines
         addLabel.setSingleLine(false);
         addLabel.setMaxLines(2);
         addLabel.setEllipsize(null);
@@ -125,48 +98,28 @@ public final class UserSwitchDialog {
             });
         });
         profRow.addView(addCol, tileLp(density, profRow));
-        root.addView(profRow);
+        controls.add(addCol);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = px(density, HomePopupStyle.GAP_DP);
+        root.addView(profRow, rowLp);
 
         // Under the profiles: the watch timer, with what it is set to.
-        LinearLayout timer = SettingsRows.buildCardRow(activity, density, outfit, "profile.watch-timer",
-                activity.getString(R.string.watch_timer_title), null,
-                () -> WatchTimerSettings.summary(activity), () -> openTimer(activity));
-        timer.setMinimumHeight(px(density, 48));
-        LinearLayout.LayoutParams timerLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        timerLp.topMargin = px(density, 10);
-        root.addView(timer, timerLp);
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog);
-        builder.setView(window);
-        AlertDialog dialog = builder.create();
-        dialogHolder[0] = dialog;
-        dialog.setOnDismissListener(d -> {
-            if (onDismiss != null && !activity.isFinishing() && !activity.isDestroyed()) {
-                onDismiss.run();
-            }
+        LinearLayout timer = HomePopupStyle.capsule(activity, "profile.watch-timer", R.drawable.ic_timer,
+                activity.getString(R.string.watch_timer_title), WatchTimerSettings.summary(activity));
+        timer.setOnClickListener(v -> {
+            SoundEffects.playSelect();
+            HomeTimerPopup.show(activity, () -> {
+                TextView value = timer.findViewWithTag("profile.watch-timer.value");
+                if (value != null) value.setText(WatchTimerSettings.summary(activity));
+            });
         });
-        // Back from the timer popup: the row says what the timer is now.
-        dialog.setOnShowListener(d -> window.getViewTreeObserver().addOnWindowFocusChangeListener(hasFocus -> {
-            if (hasFocus) SettingsRows.refreshValues(timer);
-        }));
-        dialog.show();
-        TvDialogStyle.applyCustom(dialog, activity, 0, 0, 0.5f);
-        Window w = dialog.getWindow();
-        if (w != null) w.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        anchorUnderProfile(activity, dialog, window);
+        root.addView(timer, HomePopupStyle.below(density));
+        controls.add(timer);
 
         int activeIndex = ProfileManager.indexOfProfile(profiles, activeProfile.id);
-        if (activeIndex < 0) activeIndex = 0;
-        View activeCard = profRow.getChildAt(activeIndex);
-        if (activeCard != null) activeCard.requestFocus();
-    }
-
-    /** Starts a timer, or shows the one running; the popup opens where the Profile popup does, above it. */
-    private static void openTimer(MainActivity activity) {
-        AlertDialog timer = WatchTimer.sessionEnd(activity) > System.currentTimeMillis()
-                ? WatchTimerSettings.showRunning(activity) : WatchTimerSettings.startTimer(activity, null);
-        if (timer != null) anchorUnderProfile(activity, timer, null);
+        View first = profRow.getChildAt(Math.max(0, activeIndex));
+        dialogHolder[0] = HomePopupStyle.show(activity, root, controls.toArray(new View[0]), first, onDismiss);
     }
 
     /** As far under Profile as Quick Settings is under Settings. */
@@ -203,36 +156,34 @@ public final class UserSwitchDialog {
         window.setAttributes(params);
     }
 
-    /** A profile or Add profile: picture over name, in the settings capsule with its cursor. */
-    private static LinearLayout tile(MainActivity activity, float density, Typeface font, String tag,
+    /** A profile or Add profile: a 36dp picture over its name, 72dp wide, in Quick Settings' capsule. */
+    private static LinearLayout tile(MainActivity activity, float density, String tag,
                                      ImageView picture, String name, boolean active) {
         LinearLayout tile = new LinearLayout(activity);
         tile.setTag(tag);
+        tile.setId(View.generateViewId());
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
         tile.setFocusable(true);
         tile.setClickable(true);
         tile.setDefaultFocusHighlightEnabled(false);
-        tile.setPadding(px(density, 8), px(density, 10), px(density, 8), px(density, 10));
-        tile.setMinimumHeight(px(density, 104));
-        tile.setBackground(SettingsRows.capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP));
-        tile.addView(picture, new LinearLayout.LayoutParams(px(density, 48), px(density, 48)));
-        TextView label = new TextView(activity);
-        label.setText(name);
+        tile.setPadding(px(density, 4), px(density, 8), px(density, 4), px(density, 7));
+        tile.setMinimumHeight(px(density, 76));
+        tile.addView(picture, new LinearLayout.LayoutParams(px(density, 36), px(density, 36)));
+        TextView label = HomePopupStyle.text(activity, name, 12f, TvUiTokens.TEXT_PRIMARY,
+                active ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         label.setGravity(Gravity.CENTER);
-        label.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
-        label.setTextColor(TvUiTokens.TEXT_PRIMARY);
-        label.setTypeface(font, active ? Typeface.BOLD : Typeface.NORMAL);
         label.setSingleLine(true);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        label.setPadding(0, px(density, 8), 0, 0);
-        tile.addView(label);
+        label.setPadding(0, px(density, 6), 0, 0);
+        tile.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         return tile;
     }
 
     private static LinearLayout.LayoutParams tileLp(float density, LinearLayout row) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(density, 100), ViewGroup.LayoutParams.MATCH_PARENT);
-        if (row.getChildCount() > 0) lp.setMarginStart(px(density, 10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(density, 72), ViewGroup.LayoutParams.MATCH_PARENT);
+        if (row.getChildCount() > 0) lp.setMarginStart(px(density, HomePopupStyle.GAP_DP));
         return lp;
     }
 
