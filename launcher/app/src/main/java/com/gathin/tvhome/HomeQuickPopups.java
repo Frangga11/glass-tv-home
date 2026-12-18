@@ -31,7 +31,7 @@ final class HomeQuickPopups {
         SoundEffects.playSelect();
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout root = HomePopupStyle.panel(activity, "wallpaper.popup");
-        root.setMinimumWidth(px(density, 380));
+        root.setMinimumWidth(px(density, 500));
         HomePopupStyle.title(activity, root, R.drawable.ic_wallpaper,
                 activity.getString(R.string.quick_settings_wallpaper_title));
         List<View> controls = new ArrayList<>();
@@ -48,11 +48,13 @@ final class HomeQuickPopups {
                 choice.setSelected(key.equalsIgnoreCase(current));
             }
         };
-        LinearLayout[] cells = new LinearLayout[COLLECTIONS.length + 1];
+        // Six collections, three to a row.
+        LinearLayout[] cells = new LinearLayout[COLLECTIONS.length];
         for (int i = 0; i < COLLECTIONS.length; i++) {
             String key = COLLECTIONS[i];
             LinearLayout choice = HomePopupStyle.capsule(activity, "wallpaper.collection." + key, 0,
                     activity.wallpaperCollectionName(key), "");
+            ((TextView) choice.getChildAt(0)).setEllipsize(android.text.TextUtils.TruncateAt.END);
             choice.setOnClickListener(v -> {
                 SoundEffects.playSelect();
                 if (!key.equalsIgnoreCase(activity.getActiveWallpaperCategory())) activity.switchWallpaperCategory(key);
@@ -60,7 +62,12 @@ final class HomeQuickPopups {
             });
             choices.add(choice);
             cells[i] = choice;
+            controls.add(choice);
         }
+        HomePopupStyle.row(activity, root, cells[0], cells[1], cells[2]);
+        HomePopupStyle.row(activity, root, cells[3], cells[4], cells[5]);
+        mark.run();
+
         LinearLayout own = HomePopupStyle.capsule(activity, "wallpaper.collection.Custom", R.drawable.ic_upload,
                 activity.getString(R.string.wallpaper_manage_title_card),
                 activity.getString(R.string.photo_count_value, activity.uploadedWallpapers().length));
@@ -69,14 +76,25 @@ final class HomeQuickPopups {
             if (dialog[0] != null) dialog[0].dismiss();
             activity.showCustomWallpaperManagerDialog(true);
         });
-        cells[COLLECTIONS.length] = own;
-        for (int i = 0; i < cells.length; i += 2) {
-            View second = i + 1 < cells.length ? cells[i + 1] : null;
-            if (second == null) HomePopupStyle.row(activity, root, cells[i]);
-            else HomePopupStyle.row(activity, root, cells[i], second);
-        }
-        for (LinearLayout cell : cells) controls.add(cell);
-        mark.run();
+        LinearLayout title = HomePopupStyle.capsule(activity, "wallpaper.description", R.drawable.ic_info,
+                activity.getString(R.string.wallpaper_description_title), onOff(activity, activity.isWallpaperDescEnabled()));
+        ((TextView) title.getChildAt(1)).setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setOnClickListener(v -> {
+            SoundEffects.playSelect();
+            boolean shown = !activity.isWallpaperDescEnabled();
+            activity.showWallpaperDescription(shown);
+            ((TextView) title.findViewWithTag("wallpaper.description.value")).setText(onOff(activity, shown));
+        });
+        LinearLayout next = HomePopupStyle.button(activity, "wallpaper.next", R.drawable.ic_play,
+                activity.getString(R.string.wallpaper_next_action));
+        next.setOnClickListener(v -> {
+            SoundEffects.playSelect();
+            activity.showNextWallpaperFromSettings();
+        });
+        HomePopupStyle.row(activity, root, own, title, next);
+        controls.add(own);
+        controls.add(title);
+        controls.add(next);
 
         HomePopupStyle.section(activity, root, activity.getString(R.string.wallpaper_interval_title));
         int[] at = {indexOfInterval(activity.getWallpaperIntervalMinutes())};
@@ -96,13 +114,13 @@ final class HomeQuickPopups {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             int step = keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
             if (step == 0) return false;
-            int next = Math.max(0, Math.min(INTERVALS.length - 1, at[0] + step));
-            if (next != at[0]) {
-                at[0] = next;
-                SoundEffects.playNav();
-                activity.applyWallpaperInterval(INTERVALS[next]);
-                showInterval.run();
-            }
+            // Right from the last length moves on to Order.
+            int next2 = at[0] + step;
+            if (next2 < 0 || next2 >= INTERVALS.length) return step < 0;
+            at[0] = next2;
+            SoundEffects.playNav();
+            activity.applyWallpaperInterval(INTERVALS[next2]);
+            showInterval.run();
             return true;
         });
         LinearLayout order = HomePopupStyle.capsule(activity, "wallpaper.order", R.drawable.ic_wallpaper,
@@ -115,24 +133,6 @@ final class HomeQuickPopups {
         HomePopupStyle.row(activity, root, interval, order);
         controls.add(interval);
         controls.add(order);
-
-        LinearLayout title = HomePopupStyle.capsule(activity, "wallpaper.description", R.drawable.ic_info,
-                activity.getString(R.string.wallpaper_description_title), onOff(activity, activity.isWallpaperDescEnabled()));
-        title.setOnClickListener(v -> {
-            SoundEffects.playSelect();
-            boolean shown = !activity.isWallpaperDescEnabled();
-            activity.showWallpaperDescription(shown);
-            ((TextView) title.findViewWithTag("wallpaper.description.value")).setText(onOff(activity, shown));
-        });
-        LinearLayout next = HomePopupStyle.button(activity, "wallpaper.next", R.drawable.ic_play,
-                activity.getString(R.string.wallpaper_next_action));
-        next.setOnClickListener(v -> {
-            SoundEffects.playSelect();
-            activity.showNextWallpaperFromSettings();
-        });
-        HomePopupStyle.row(activity, root, title, next);
-        controls.add(title);
-        controls.add(next);
 
         View first = cells[0];
         for (LinearLayout choice : choices) if (choice.isSelected()) first = choice;
@@ -213,7 +213,7 @@ final class HomeQuickPopups {
         float density = activity.getResources().getDisplayMetrics().density;
         String current = AppLanguage.getLanguage(activity);
         LinearLayout root = HomePopupStyle.panel(activity, "language.popup");
-        root.setMinimumWidth(px(density, 320));
+        root.setMinimumWidth(px(density, 380));
         HomePopupStyle.title(activity, root, R.drawable.ic_language, activity.getString(R.string.app_language_title));
         AlertDialog[] dialog = new AlertDialog[1];
         String[][] languages = {{AppLanguage.LANG_ID, "Bahasa Indonesia"}, {AppLanguage.LANG_EN, "English"}};
