@@ -925,7 +925,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="watch_timer_used_summary">How long the TV has been on since midnight.</string>
     <string name="watch_timer_bedtime_section">Bedtime</string>
     <string name="watch_timer_bedtime_title">Bedtime</string>
-    <string name="watch_timer_bedtime_summary">Between these times watching time is up, also when the TV is turned on again.</string>
+    <string name="watch_timer_bedtime_summary">Time is up between these hours, even if turned on again.</string>
     <string name="watch_timer_bed_start_title">Bedtime starts</string>
     <string name="watch_timer_bed_start_summary">From this time watching time is up.</string>
     <string name="watch_timer_bed_end_title">Bedtime ends</string>
