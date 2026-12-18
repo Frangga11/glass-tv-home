@@ -276,7 +276,7 @@ public class WatchTimerActivity extends Activity {
                     }
 
                     @Override public void onCancelled() { }
-                });
+                }, true);
     }
 
     /** Why time is up, in a sentence. */

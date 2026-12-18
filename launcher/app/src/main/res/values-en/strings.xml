@@ -1055,4 +1055,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="location_search_offline">Can\'t search right now. Check the internet, or pick from the list.</string>
     <string name="location_search_none">Nothing found. Try another name or add the town.</string>
     <string name="location_search_credit">Place data © OpenStreetMap contributors</string>
+    <string name="azan_audio_downloading">%1$s chosen. Downloading it…</string>
+    <string name="azan_audio_ready">%1$s is ready.</string>
+    <string name="azan_audio_failed">%1$s could not be downloaded yet. Until it is, the azan rings the chime; it will try again by itself.</string>
 </resources>

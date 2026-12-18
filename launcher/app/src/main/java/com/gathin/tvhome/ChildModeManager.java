@@ -369,6 +369,14 @@ public final class ChildModeManager {
      * Shows a TV-friendly 4-digit PIN dialog with a numeric keypad operable by remote control.
      */
     public static void promptPin(Context ctx, String title, String subtitle, PinCallback callback) {
+        promptPin(ctx, title, subtitle, callback, false);
+    }
+
+    /**
+     * As {@link #promptPin(Context, String, String, PinCallback)}; {@code solid} gives the deep dark glass for
+     * a dark screen (the watch timer's), where glass made from the wallpaper would show it through.
+     */
+    public static void promptPin(Context ctx, String title, String subtitle, PinCallback callback, boolean solid) {
         float density = ctx.getResources().getDisplayMetrics().density;
         Typeface font = ctx.getResources().getFont(R.font.inter);
         StringBuilder pinBuilder = new StringBuilder();
@@ -377,6 +385,7 @@ public final class ChildModeManager {
                 title != null ? title : ctx.getString(R.string.security_pin_title),
                 subtitle != null ? subtitle : ctx.getString(R.string.pin_continue_prompt));
         AlertDialog[] dialogHolder = {sheet.dialog};
+        if (solid) sheet.solid();
 
         LinearLayout pad = new LinearLayout(ctx);
         pad.setOrientation(LinearLayout.VERTICAL);

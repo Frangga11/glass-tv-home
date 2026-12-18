@@ -21,11 +21,16 @@ final class HomeTimerPopup {
     private static final int[] QUICK = {15, 30, 60, 120};
 
     static AlertDialog show(MainActivity activity, Runnable changed) {
-        return WatchTimer.sessionEnd(activity) > System.currentTimeMillis()
-                ? showRunning(activity, changed) : showStart(activity, changed);
+        return show(activity, changed, null);
     }
 
-    private static AlertDialog showStart(MainActivity activity, Runnable changed) {
+    /** {@code above}: the Profile popup it was opened from, which it opens under. */
+    static AlertDialog show(MainActivity activity, Runnable changed, android.app.Dialog above) {
+        return WatchTimer.sessionEnd(activity) > System.currentTimeMillis()
+                ? showRunning(activity, changed, above) : showStart(activity, changed, above);
+    }
+
+    private static AlertDialog showStart(MainActivity activity, Runnable changed, android.app.Dialog above) {
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout root = HomePopupStyle.panel(activity, "timer.popup");
         root.setMinimumWidth(px(density, 245));
@@ -115,11 +120,11 @@ final class HomeTimerPopup {
         root.addView(start, HomePopupStyle.below(density));
         controls[controls.length - 1] = start;
 
-        dialog[0] = HomePopupStyle.show(activity, root, controls, value, null);
+        dialog[0] = HomePopupStyle.showUnder(activity, root, controls, value, null, above);
         return dialog[0];
     }
 
-    private static AlertDialog showRunning(MainActivity activity, Runnable changed) {
+    private static AlertDialog showRunning(MainActivity activity, Runnable changed, android.app.Dialog above) {
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout root = HomePopupStyle.panel(activity, "timer.popup");
         root.setMinimumWidth(px(density, 245));
@@ -165,7 +170,7 @@ final class HomeTimerPopup {
             });
         });
         root.addView(stop, HomePopupStyle.below(density));
-        dialog[0] = HomePopupStyle.show(activity, root, new View[]{more, stop}, more, null);
+        dialog[0] = HomePopupStyle.showUnder(activity, root, new View[]{more, stop}, more, null, above);
         return dialog[0];
     }
 

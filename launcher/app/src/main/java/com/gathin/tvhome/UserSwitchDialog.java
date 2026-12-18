@@ -113,7 +113,7 @@ public final class UserSwitchDialog {
             HomeTimerPopup.show(activity, () -> {
                 TextView value = timer.findViewWithTag("profile.watch-timer.value");
                 if (value != null) value.setText(WatchTimerSettings.summary(activity));
-            });
+            }, dialogHolder[0]);
         });
         root.addView(timer, HomePopupStyle.below(density));
         controls.add(timer);
@@ -159,6 +159,35 @@ public final class UserSwitchDialog {
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = left;
         params.y = at[1] + anchor.getHeight() + px(density, GAP_UNDER_NAVIGATION_DP);
+        window.setAttributes(params);
+    }
+
+    /**
+     * Just under the popup {@code above}, sharing its centre, as far below it as it is below the navigation;
+     * kept on the screen.
+     */
+    static void placeUnder(MainActivity activity, android.app.Dialog dialog, View content, android.app.Dialog above) {
+        Window window = dialog.getWindow();
+        View top = above.getWindow() == null ? null : above.getWindow().getDecorView();
+        if (window == null || top == null || top.getWidth() == 0) {
+            anchorUnder(activity, dialog, content, R.id.btnCandyBox);
+            return;
+        }
+        float density = activity.getResources().getDisplayMetrics().density;
+        android.util.DisplayMetrics screen = activity.getResources().getDisplayMetrics();
+        int[] at = new int[2];
+        top.getLocationOnScreen(at);
+        View measured = content != null ? content : window.getDecorView();
+        measured.measure(View.MeasureSpec.makeMeasureSpec(screen.widthPixels, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int width = measured.getMeasuredWidth(), height = measured.getMeasuredHeight();
+        int edge = px(density, 24);
+        int centre = at[0] + top.getWidth() / 2;
+        WindowManager.LayoutParams params = window.getAttributes();
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.x = Math.max(edge, Math.min(screen.widthPixels - edge - width, centre - width / 2));
+        params.y = Math.max(0, Math.min(screen.heightPixels - edge - height,
+                at[1] + top.getHeight() + px(density, GAP_UNDER_NAVIGATION_DP)));
         window.setAttributes(params);
     }
 

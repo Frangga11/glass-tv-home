@@ -126,6 +126,20 @@ final class HomePopupStyle {
     /** As {@link #show}, under the navigation capsule {@code anchorId} (Settings for Quick Settings' popups). */
     static AlertDialog show(MainActivity activity, LinearLayout panel, View[] controls, View first,
                             Runnable onDismiss, int anchorId) {
+        return show(activity, panel, controls, first, onDismiss, anchorId, null);
+    }
+
+    /**
+     * As {@link #show}, opening just under the popup {@code above} (the watch timer under Profile), as if it
+     * came out of it; {@code above} stays where it is.
+     */
+    static AlertDialog showUnder(MainActivity activity, LinearLayout panel, View[] controls, View first,
+                                 Runnable onDismiss, android.app.Dialog above) {
+        return show(activity, panel, controls, first, onDismiss, R.id.btnCandyBox, above);
+    }
+
+    private static AlertDialog show(MainActivity activity, LinearLayout panel, View[] controls, View first,
+                                    Runnable onDismiss, int anchorId, android.app.Dialog above) {
         float density = activity.getResources().getDisplayMetrics().density;
         AlertDialog dialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog).setView(panel).create();
         Window window = dialog.getWindow();
@@ -166,7 +180,9 @@ final class HomePopupStyle {
             window.setAttributes(params);
         }
         // In its place before it shows, so it appears there instead of moving there.
-        if (anchorId != 0) {
+        if (above != null && above.isShowing() && above.getWindow() != null) {
+            UserSwitchDialog.placeUnder(activity, dialog, panel, above);
+        } else if (anchorId != 0) {
             UserSwitchDialog.anchorUnder(activity, dialog, panel, anchorId);
         } else if (window != null) {
             window.setGravity(Gravity.CENTER);  // in the middle of the screen

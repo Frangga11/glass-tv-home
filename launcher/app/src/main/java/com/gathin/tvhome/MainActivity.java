@@ -5943,9 +5943,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     void showAzanSettingsDialog() {
         SoundEffects.playSelect();
         Location.Zone chosenPlace = Location.chosen(this);
-        String zoneCode = (chosenPlace != null) ? chosenPlace.code : "WLY01";
-        PrayerTimes.Day today = chosenPlace == null ? null
-                : PrayerTimes.day(this, zoneCode, java.util.Calendar.getInstance());
+        String zoneCode = (chosenPlace != null) ? chosenPlace.code : "ID_PGA";
+        PrayerTimes.Day today = PrayerTimes.day(this, zoneCode, PrayerTimes.calendar(this));
 
         SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_mosque, getString(R.string.azan_settings_row_title),
                 getString(R.string.azan_sheet_summary));
@@ -5959,7 +5958,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 row.setAlpha(on ? 1f : 0.45f);
             }
         };
-        sheet.toggle("azan.master", R.drawable.ic_info, getString(R.string.azan_master_title),
+        sheet.toggle("azan.master", R.drawable.ic_mosque, getString(R.string.azan_master_title),
                 getString(R.string.azan_master_summary), Azan.isMasterEnabled(this), on -> {
                     Azan.setMasterEnabled(this, on);
                     Azan.schedule(this, zoneCode);
@@ -6002,8 +6001,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             String name = Azan.soundLabel(this, key);
             sheet.choice("azan.sound." + key, 0, name, null, key.equalsIgnoreCase(current), () -> {
                 Azan.setSoundChoice(this, key);
-                Azan.fetch(this, key);
-                TvFeedback.show(this, getString(R.string.azan_audio_selected, name), Toast.LENGTH_SHORT);
+                boolean recording = !Azan.SOUND_CHIME.equals(key) && !Azan.SOUND_SILENT.equals(key);
+                if (!recording || Azan.recording(this, key) != null) {
+                    TvFeedback.show(this, getString(R.string.azan_audio_selected, name), Toast.LENGTH_SHORT);
+                    return;
+                }
+                // Chosen, but heard only once it has arrived: say so, and say when it has.
+                TvFeedback.show(this, getString(R.string.azan_audio_downloading, name), Toast.LENGTH_SHORT);
+                Azan.fetch(this, key, here -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    TvFeedback.show(this, getString(here ? R.string.azan_audio_ready : R.string.azan_audio_failed, name),
+                            Toast.LENGTH_LONG);
+                });
             });
         }
         sheet.show(SettingsSheet.LIST_WIDTH_DP);

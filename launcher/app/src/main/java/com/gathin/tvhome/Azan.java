@@ -150,19 +150,9 @@ final class Azan {
             if (generic.isFile() && generic.length() > 50_000) return generic;
         }
         File kept = new File(ctx.getFilesDir(), targetName);
-        if (kept.isFile() && kept.length() > 50_000) return kept;
-
-        // Fallback to any existing azan file
-        if (dir != null) {
-            File[] files = dir.listFiles((d, n) -> n.startsWith("azan-") && n.endsWith(".mp3"));
-            if (files != null) {
-                for (File f : files) {
-                    if (f.length() > 50_000) return f;
-                }
-            }
-        }
-        File klcc = new File(ctx.getFilesDir(), "azan-klcc.mp3");
-        return (klcc.isFile() && klcc.length() > 50_000) ? klcc : null;
+        // Only the chosen recording: another muezzin in its place would not be what was chosen. Until it has
+        // arrived, the azan card says it is on its way and rings the chime.
+        return kept.isFile() && kept.length() > 50_000 ? kept : null;
     }
 
     /** Legacy helper. */
@@ -172,7 +162,16 @@ final class Azan {
 
     /** Fetches the recording once in the background. */
     static void fetch(Context ctx, String soundKey) {
-        if (SOUND_CHIME.equals(soundKey) || SOUND_SILENT.equals(soundKey)) return;
+        fetch(ctx, soundKey, null);
+    }
+
+    /** As {@link #fetch(Context, String)}; {@code done} hears on the main thread whether the recording is here. */
+    static void fetch(Context ctx, String soundKey, java.util.function.Consumer<Boolean> done) {
+        if (SOUND_CHIME.equals(soundKey) || SOUND_SILENT.equals(soundKey)) {
+            if (done != null) done.accept(true);
+            return;
+        }
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
             String url = SOURCE_MAKKAH;
@@ -185,7 +184,10 @@ final class Azan {
                 fileName = "azan-klcc.mp3";
             }
             File dest = new File(app.getFilesDir(), fileName);
-            if (dest.exists() && dest.length() > 100_000) return;
+            if (dest.exists() && dest.length() > 100_000) {
+                if (done != null) main.post(() -> done.accept(true));
+                return;
+            }
             File part = new File(app.getFilesDir(), fileName + ".part");
             HttpURLConnection c = null;
             try {
@@ -206,6 +208,8 @@ final class Azan {
             } finally {
                 if (c != null) c.disconnect();
                 part.delete();
+                boolean here = dest.isFile() && dest.length() > 100_000;
+                if (done != null) main.post(() -> done.accept(here));
             }
         }, "azan-fetch").start();
     }

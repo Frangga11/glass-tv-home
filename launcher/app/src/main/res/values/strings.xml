@@ -1053,4 +1053,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="location_search_offline">Tidak bisa mencari sekarang. Periksa internet, atau pilih dari daftar.</string>
     <string name="location_search_none">Tidak ditemukan. Coba nama lain atau tambahkan nama kotanya.</string>
     <string name="location_search_credit">Data tempat © kontributor OpenStreetMap</string>
+    <string name="azan_audio_downloading">%1$s dipilih. Mengunduh suaranya…</string>
+    <string name="azan_audio_ready">Suara %1$s siap.</string>
+    <string name="azan_audio_failed">Suara %1$s belum bisa diunduh. Sampai berhasil, azan memakai bunyi lonceng; dicoba lagi otomatis.</string>
 </resources>
