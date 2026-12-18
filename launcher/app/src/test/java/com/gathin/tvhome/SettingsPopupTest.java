@@ -485,6 +485,29 @@ public class SettingsPopupTest {
         return card;
     }
 
+    /** The home screen's Profile popup: under its capsule, with the watch timer below the profiles. */
+    @Test public void theProfilePopupSitsUnderItsCapsuleAndOpensTheTimer() throws Exception {
+        UserSwitchDialog.show(home, null);
+        settle();
+        AlertDialog profiles = ShadowAlertDialog.getLatestAlertDialog();
+        View decor = profiles.getWindow().getDecorView();
+        assertNotNull(decor.findViewWithTag("profile.popup"));
+        assertTrue("starts on the profile in use", String.valueOf(decor.findFocus().getTag()).startsWith("profile.switch."));
+        assertTrue(decor.findFocus().isSelected());
+        View timer = decor.findViewWithTag("profile.watch-timer");
+        assertNotNull("the watch timer is under the profiles", timer);
+        onScreen("screen-profile", profiles);
+        timer.performClick();
+        settle();
+        AlertDialog picker = ShadowAlertDialog.getLatestAlertDialog();
+        assertTrue(picker != profiles && picker.isShowing() && profiles.isShowing());
+        assertNotNull("the timer's own picker", picker.getWindow().getDecorView().findViewWithTag("picker.value"));
+        onScreen("screen-profile-timer", profiles, picker);
+        picker.dismiss();
+        profiles.dismiss();
+        settle();
+    }
+
     /** The two Home capsules divide on the same vertical line, whatever the weather says. */
     @Test public void theHomeCapsulesShareOneCentreLine() throws Exception {
         View location = home.findViewById(R.id.locationPill);

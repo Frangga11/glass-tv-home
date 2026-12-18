@@ -126,10 +126,10 @@
     <string name="weather_condition_rain">Hujan</string>
     <string name="weather_condition_cloudy">Mendung</string>
 
-    <string name="switch_user_title">Ganti Pengguna</string>
+    <string name="switch_user_title">Pilih Profil</string>
     <string name="switch_user_subtitle">Pilih profil yang akan digunakan pada perangkat ini</string>
     <string name="switch_user_section">PILIH PENGGUNA (PROFIL)</string>
-    <string name="add_user_label">Tambah</string>
+    <string name="add_user_label">Tambah Profil</string>
     <string name="profile_already_active">Profil %1$s sudah aktif</string>
     <string name="parent_pin_delete_title">PIN orang tua</string>
     <string name="parent_pin_delete_message">Masukkan PIN orang tua untuk menghapus profil %1$s</string>

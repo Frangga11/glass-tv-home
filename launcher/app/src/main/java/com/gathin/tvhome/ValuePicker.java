@@ -36,7 +36,7 @@ final class ValuePicker {
         String action;
     }
 
-    static void show(android.app.Activity activity, Spec spec, IntConsumer chosen) {
+    static android.app.AlertDialog show(android.app.Activity activity, Spec spec, IntConsumer chosen) {
         float density = activity.getResources().getDisplayMetrics().density;
         Typeface font = activity.getResources().getFont(R.font.inter);
         int[] value = {clamp(spec, spec.value)};
@@ -149,7 +149,7 @@ final class ValuePicker {
             chosen.accept(value[0]);
         });
         sheet.focus(stepper);
-        sheet.show(SettingsSheet.LIST_WIDTH_DP);
+        return sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
     private static int clamp(Spec spec, int value) {

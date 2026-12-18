@@ -126,10 +126,10 @@
     <string name="weather_condition_rain">Rain</string>
     <string name="weather_condition_cloudy">Cloudy</string>
 
-    <string name="switch_user_title">Switch User</string>
+    <string name="switch_user_title">Choose profile</string>
     <string name="switch_user_subtitle">Choose the profile to use on this device</string>
     <string name="switch_user_section">CHOOSE USER (PROFILES)</string>
-    <string name="add_user_label">Add</string>
+    <string name="add_user_label">Add profile</string>
     <string name="profile_already_active">Profile %1$s is already active</string>
     <string name="parent_pin_delete_title">Parent PIN</string>
     <string name="parent_pin_delete_message">Enter the parent PIN to delete profile %1$s</string>

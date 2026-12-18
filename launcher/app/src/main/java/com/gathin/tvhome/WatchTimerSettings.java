@@ -1,5 +1,6 @@
 package com.gathin.tvhome;
 
+import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -84,7 +85,7 @@ final class WatchTimerSettings {
                     activity.getString(R.string.watch_timer_start_title),
                     activity.getString(R.string.watch_timer_start_summary),
                     () -> WatchTimerActivity.minutes(activity, WatchTimer.sessionMinutes(activity)),
-                    () -> pickSession(activity, refresh)));
+                    () -> startTimer(activity, refresh)));
         } else {
             page.addView(buildCardRow(activity, density, font, "timer.add",
                     activity.getString(R.string.watch_timer_more, WatchTimer.EXTEND_MINUTES),
@@ -212,7 +213,8 @@ final class WatchTimerSettings {
                 });
     }
 
-    private static void pickSession(MainActivity activity, Runnable refresh) {
+    /** The timer's picker; {@code refresh} may be null. */
+    static AlertDialog startTimer(android.app.Activity activity, Runnable refresh) {
         ValuePicker.Spec spec = new ValuePicker.Spec();
         spec.icon = R.drawable.ic_timer;
         spec.title = activity.getString(R.string.watch_timer_start_title);
@@ -226,12 +228,31 @@ final class WatchTimerSettings {
         spec.hint = minutes -> activity.getString(R.string.watch_timer_off_at,
                 WatchTimerActivity.clock(minuteOfDay(System.currentTimeMillis() + minutes * 60_000L)));
         spec.action = activity.getString(R.string.watch_timer_start_action);
-        ValuePicker.show(activity, spec, minutes -> {
+        return ValuePicker.show(activity, spec, minutes -> {
             WatchTimer.startSession(activity, minutes, System.currentTimeMillis());
             TvFeedback.show(activity, activity.getString(R.string.watch_timer_started,
                     WatchTimerActivity.minutes(activity, minutes)), android.widget.Toast.LENGTH_LONG);
-            refresh.run();
+            if (refresh != null) refresh.run();
         });
+    }
+
+    /** The running timer from the home screen: how long is left, more time, or stop it. */
+    static AlertDialog showRunning(MainActivity activity) {
+        SettingsSheet sheet = new SettingsSheet(activity, R.drawable.ic_timer,
+                activity.getString(R.string.watch_timer_title),
+                activity.getString(R.string.watch_timer_off_at, WatchTimerActivity.clock(minuteOfDay(WatchTimer.sessionEnd(activity)))));
+        sheet.row("timer.add", R.drawable.ic_plus, activity.getString(R.string.watch_timer_more, WatchTimer.EXTEND_MINUTES),
+                activity.getString(R.string.watch_timer_add_summary), null, () -> guarded(activity, () -> {
+                    WatchTimer.extendSession(activity, WatchTimer.EXTEND_MINUTES);
+                    sheet.setSummary(activity.getString(R.string.watch_timer_off_at,
+                            WatchTimerActivity.clock(minuteOfDay(WatchTimer.sessionEnd(activity)))));
+                }));
+        sheet.row("timer.stop", R.drawable.ic_close, activity.getString(R.string.watch_timer_stop_title),
+                activity.getString(R.string.watch_timer_stop_summary), null, () -> guarded(activity, () -> {
+                    WatchTimer.stopSession(activity);
+                    sheet.dialog.dismiss();
+                }));
+        return sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
     private static void pickDaily(MainActivity activity, Runnable refresh) {

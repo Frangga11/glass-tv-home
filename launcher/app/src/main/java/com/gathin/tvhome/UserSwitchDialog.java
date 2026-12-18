@@ -16,6 +16,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.view.Window;
+import android.view.WindowManager;
 
 import java.util.List;
 
@@ -34,232 +36,108 @@ public final class UserSwitchDialog {
         SoundEffects.playSelect();
 
         float density = activity.getResources().getDisplayMetrics().density;
-        DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         Typeface outfit = activity.getResources().getFont(R.font.inter);
-
         AlertDialog[] dialogHolder = new AlertDialog[1];
 
+        // A caret over the panel points at the Profile capsule it opened from.
+        LinearLayout window = new LinearLayout(activity);
+        window.setOrientation(LinearLayout.VERTICAL);
+        window.setClipChildren(false);
+        window.setClipToPadding(false);
+        View caret = new View(activity);
+        caret.setTag("profile.caret");
+        caret.setBackground(new CaretDrawable(density));
+        window.addView(caret, new LinearLayout.LayoutParams(px(density, 22), px(density, 10)));
+
+        // One sheet of the settings popup's glass.
         LinearLayout root = new LinearLayout(activity);
+        root.setTag("profile.popup");
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding((int) (22 * density), (int) (20 * density), (int) (22 * density), (int) (20 * density));
-        root.setClipChildren(false);
-        root.setClipToPadding(false);
+        root.setPadding(px(density, 18), px(density, 14), px(density, 18), px(density, 16));
+        root.setBackground(SettingsRows.panel(activity, root, density));
+        root.setClipToOutline(true);
+        window.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        root.setBackground(TvDialogStyle.createDialogSurface(activity));
-
-        // Header Title
         LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-
-        ImageView ivIcon = new ImageView(activity);
-        ivIcon.setImageResource(R.drawable.ic_people);
-        ivIcon.setColorFilter(TvUiTokens.TEXT_PRIMARY);
-        header.addView(ivIcon, new LinearLayout.LayoutParams((int) (24 * density), (int) (24 * density)));
-
-        LinearLayout headerTextCol = new LinearLayout(activity);
-        headerTextCol.setOrientation(LinearLayout.VERTICAL);
-        headerTextCol.setPadding((int) (10 * density), 0, 0, 0);
-
+        header.addView(SettingsRows.glyph(activity, R.drawable.ic_person),
+                new LinearLayout.LayoutParams(px(density, 20), px(density, 20)));
         TextView tvTitle = new TextView(activity);
         tvTitle.setText(R.string.switch_user_title);
-        tvTitle.setTextSize(TvUiTokens.SECTION_TITLE_SP);
+        tvTitle.setTextSize(TvUiTokens.SETTINGS_ROW_TITLE_SP);
         tvTitle.setTextColor(TvUiTokens.TEXT_PRIMARY);
         tvTitle.setTypeface(outfit, Typeface.BOLD);
-        headerTextCol.addView(tvTitle);
-
-        TextView tvSub = new TextView(activity);
-        tvSub.setText(R.string.switch_user_subtitle);
-        tvSub.setTextSize(TvUiTokens.CARD_SUBTITLE_SP);
-        tvSub.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        tvSub.setTypeface(outfit, Typeface.NORMAL);
-        headerTextCol.addView(tvSub);
-
-        header.addView(headerTextCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        tvTitle.setPadding(px(density, 10), 0, 0, 0);
+        header.addView(tvTitle);
         root.addView(header);
-
-        // Divider
-        View div1 = new View(activity);
-        div1.setBackgroundColor(TvUiTokens.BORDER);
-        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (1 * density));
-        divLp.topMargin = (int) (14 * density);
-        divLp.bottomMargin = (int) (14 * density);
-        root.addView(div1, divLp);
-
-        // Section 1: User Profiles
-        TextView tvProfSec = new TextView(activity);
-        tvProfSec.setText(R.string.switch_user_section);
-        tvProfSec.setTextSize(TvUiTokens.SECTION_LABEL_SP);
-        tvProfSec.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        tvProfSec.setTypeface(outfit, Typeface.BOLD);
-        root.addView(tvProfSec);
-
-        HorizontalScrollView profScroll = new HorizontalScrollView(activity);
-        profScroll.setHorizontalScrollBarEnabled(false);
-        profScroll.setClipChildren(false);
-        profScroll.setClipToPadding(false);
-        profScroll.setPadding(0, (int) (10 * density), 0, (int) (12 * density));
 
         LinearLayout profRow = new LinearLayout(activity);
         profRow.setOrientation(LinearLayout.HORIZONTAL);
-        profRow.setGravity(Gravity.CENTER_VERTICAL);
         profRow.setClipChildren(false);
         profRow.setClipToPadding(false);
+        profRow.setPadding(0, px(density, 12), 0, 0);
 
         List<ProfileManager.UserProfile> profiles = ProfileManager.getAllProfiles(activity);
         ProfileManager.UserProfile activeProfile = ProfileManager.getActiveProfile(activity);
-
         for (ProfileManager.UserProfile prof : profiles) {
             boolean isActive = prof.id.equals(activeProfile.id);
-
-            LinearLayout itemCol = new LinearLayout(activity);
-            itemCol.setOrientation(LinearLayout.VERTICAL);
-            itemCol.setGravity(Gravity.CENTER_HORIZONTAL);
-            itemCol.setFocusable(true);
-            itemCol.setClickable(true);
-            itemCol.setPadding((int) (8 * density), (int) (6 * density), (int) (8 * density), (int) (6 * density));
-
-            GradientDrawable iBg = new GradientDrawable();
-            iBg.setColor(isActive ? TvUiTokens.NAV_PROFILE_SELECTED : Color.TRANSPARENT);
-            iBg.setCornerRadius(14 * density);
-            if (isActive) iBg.setStroke((int) (1.5f * density), TvUiTokens.NAV_SELECTION_BORDER);
-            itemCol.setBackground(iBg);
-
-            // Avatar Frame with Ring
-            FrameLayout aFrame = new FrameLayout(activity);
-            int frameDim = (int) (60 * density);
-
-            View ring = new View(activity);
-            GradientDrawable ringBg = new GradientDrawable();
-            ringBg.setShape(GradientDrawable.OVAL);
-            ringBg.setColor(Color.TRANSPARENT);
-            ringBg.setStroke((int) (3 * density), isActive ? TvUiTokens.NAV_SELECTION_BORDER : Color.TRANSPARENT);
-            ring.setBackground(ringBg);
-            aFrame.addView(ring, new FrameLayout.LayoutParams(frameDim, frameDim));
-
             boolean profileChildMode = ChildModeManager.isChildModeEnabled(activity, prof.id);
             ImageView aImg = new ImageView(activity);
             aImg.setImageDrawable(ProfileManager.getAvatarDrawable(activity, prof,
                     Math.round(48 * density), profileChildMode));
-            int imgDim = (int) (48 * density);
-            aFrame.addView(aImg, new FrameLayout.LayoutParams(imgDim, imgDim, Gravity.CENTER));
-
-            itemCol.addView(aFrame, new LinearLayout.LayoutParams(frameDim, frameDim));
-
-            TextView tvName = new TextView(activity);
-            tvName.setText(prof.name + (profileChildMode ? activity.getString(R.string.child_mode_suffix) : ""));
-            tvName.setTextSize(TvUiTokens.CARD_SUBTITLE_SP);
-            tvName.setTextColor(isActive ? TvUiTokens.TEXT_PRIMARY : TvUiTokens.TEXT_SECONDARY);
-            tvName.setTypeface(outfit, isActive ? Typeface.BOLD : Typeface.NORMAL);
-            tvName.setPadding(0, (int) (6 * density), 0, 0);
-            tvName.setSingleLine(true);
-            tvName.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            itemCol.addView(tvName);
+            LinearLayout itemCol = tile(activity, density, outfit, "profile.switch." + prof.id, aImg,
+                    prof.name, isActive);
+            itemCol.setContentDescription(prof.name + (profileChildMode ? activity.getString(R.string.child_mode_suffix) : "")
+                    + (isActive ? ", " + activity.getString(R.string.active_label) : ""));
             if (isActive) {
+                // The profile in use is lit, as a chosen row is in Settings; the blue edge is only the cursor.
                 TextView activeLabel = new TextView(activity);
                 activeLabel.setText(R.string.active_label);
-                activeLabel.setTextSize(TvUiTokens.METADATA_SP);
+                activeLabel.setTextSize(TvUiTokens.SETTINGS_EYEBROW_SP);
                 activeLabel.setTextColor(TvUiTokens.ACCENT_SECTION);
                 activeLabel.setTypeface(outfit, Typeface.BOLD);
-                activeLabel.setPadding(0, (int) (3 * density), 0, 0);
+                activeLabel.setPadding(0, px(density, 2), 0, 0);
                 itemCol.addView(activeLabel);
             }
-
             itemCol.setSelected(isActive);
-            itemCol.setBackground(TvFocusIndicator.createSelectableRoundedStateBackground(
-                    density, 14f, Color.TRANSPARENT, TvUiTokens.NAV_PROFILE_SELECTED,
-                    TvUiTokens.SURFACE_FOCUSED, 0x00000000,
-                    TvUiTokens.NAV_SELECTION_BORDER, TvUiTokens.SETTINGS_CURSOR));
             itemCol.setOnClickListener(v -> {
                 SoundEffects.playSelect();
                 if (isActive) {
                     TvFeedback.show(activity, activity.getString(R.string.profile_already_active, prof.name), Toast.LENGTH_SHORT);
                     return;
                 }
-
                 requestProfileSwitch(activity, prof, dialogHolder[0], null);
             });
-
-            LinearLayout.LayoutParams iLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            iLp.setMarginEnd((int) (12 * density));
-            profRow.addView(itemCol, iLp);
+            profRow.addView(itemCol, tileLp(density, profRow));
         }
 
-        // Add Profile Button in Row
-        LinearLayout addCol = new LinearLayout(activity);
-        addCol.setOrientation(LinearLayout.VERTICAL);
-        addCol.setGravity(Gravity.CENTER_HORIZONTAL);
-        addCol.setFocusable(true);
-        addCol.setClickable(true);
-        addCol.setPadding((int) (12 * density), (int) (8 * density), (int) (12 * density), (int) (8 * density));
-
-        GradientDrawable addBg = new GradientDrawable();
-        addBg.setColor(TvUiTokens.SURFACE_IDLE);
-        addBg.setCornerRadius(14 * density);
-        addCol.setBackground(addBg);
-
-        FrameLayout plusFrame = new FrameLayout(activity);
-        int pfDim = (int) (52 * density);
-        GradientDrawable pfBg = new GradientDrawable();
-        pfBg.setShape(GradientDrawable.OVAL);
-        pfBg.setColor(TvUiTokens.SURFACE);
-        plusFrame.setBackground(pfBg);
-
-        TextView tvPlus = new TextView(activity);
-        tvPlus.setText("＋");
-        tvPlus.setTextSize(TvUiTokens.SECTION_TITLE_SP);
-        tvPlus.setTextColor(TvUiTokens.SETTINGS_CURSOR);
-        tvPlus.setGravity(Gravity.CENTER);
-        plusFrame.addView(tvPlus, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        addCol.addView(plusFrame, new LinearLayout.LayoutParams(pfDim, pfDim));
-
-        TextView tvAddLbl = new TextView(activity);
-        tvAddLbl.setText(R.string.add_user_label);
-        tvAddLbl.setTextSize(TvUiTokens.CARD_SUBTITLE_SP);
-        tvAddLbl.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        tvAddLbl.setTypeface(outfit, Typeface.NORMAL);
-        tvAddLbl.setPadding(0, (int) (6 * density), 0, 0);
-        addCol.addView(tvAddLbl);
-
-        addCol.setBackground(TvFocusIndicator.createRoundedStateBackground(
-                density, 14f, TvUiTokens.SURFACE_IDLE, TvUiTokens.SURFACE_FOCUSED,
-                TvUiTokens.BORDER, TvUiTokens.SETTINGS_CURSOR));
-
+        ImageView plus = SettingsRows.glyph(activity, R.drawable.ic_plus);
+        plus.setPadding(px(density, 10), px(density, 10), px(density, 10), px(density, 10));
+        LinearLayout addCol = tile(activity, density, outfit, "profile.switch.add", plus,
+                activity.getString(R.string.add_user_label), false);
         addCol.setOnClickListener(v -> {
             SoundEffects.playSelect();
             showAddProfileDialog(activity, density, () -> {
                 if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-                show(activity);
+                show(activity, onDismiss);
             });
         });
+        profRow.addView(addCol, tileLp(density, profRow));
+        root.addView(profRow);
 
-        profRow.addView(addCol);
-        profScroll.addView(profRow);
-        root.addView(profScroll);
-
-        // Close / Batal Button
-        Button btnClose = new Button(activity);
-        btnClose.setText(R.string.close_label);
-        btnClose.setTextSize(TvUiTokens.NAV_ITEM_TEXT_SP);
-        btnClose.setTextColor(TvUiTokens.TEXT_SECONDARY);
-        btnClose.setTypeface(outfit, Typeface.BOLD);
-        btnClose.setFocusable(true);
-        btnClose.setClickable(true);
-
-        TvFocusIndicator.applyRoundedTextFocus(btnClose, density, 10f,
-                TvUiTokens.SURFACE, TvUiTokens.SURFACE_FOCUSED, TvUiTokens.BORDER,
-                TvUiTokens.SETTINGS_CURSOR, TvUiTokens.TEXT_SECONDARY, TvUiTokens.TEXT_PRIMARY, 1.0f);
-
-        btnClose.setOnClickListener(v -> {
-            SoundEffects.playSelect();
-            if (dialogHolder[0] != null) dialogHolder[0].dismiss();
-        });
-
-        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (TvUiTokens.MIN_DPAD_TARGET_DP * density));
-        root.addView(btnClose, btnLp);
+        // Under the profiles: the watch timer, with what it is set to.
+        LinearLayout timer = SettingsRows.buildCardRow(activity, density, outfit, "profile.watch-timer",
+                activity.getString(R.string.watch_timer_title), null,
+                () -> WatchTimerSettings.summary(activity), () -> openTimer(activity));
+        timer.setMinimumHeight(px(density, 48));
+        LinearLayout.LayoutParams timerLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        timerLp.topMargin = px(density, 10);
+        root.addView(timer, timerLp);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog);
-        builder.setView(root);
+        builder.setView(window);
         AlertDialog dialog = builder.create();
         dialogHolder[0] = dialog;
         dialog.setOnDismissListener(d -> {
@@ -267,14 +145,119 @@ public final class UserSwitchDialog {
                 onDismiss.run();
             }
         });
+        // Back from the timer popup: the row says what the timer is now.
+        dialog.setOnShowListener(d -> window.getViewTreeObserver().addOnWindowFocusChangeListener(hasFocus -> {
+            if (hasFocus) SettingsRows.refreshValues(timer);
+        }));
         dialog.show();
-
-        TvDialogStyle.applyCustom(dialog, activity, 580, 0, 0.68f);
+        TvDialogStyle.applyCustom(dialog, activity, 0, 0, 0.5f);
+        Window w = dialog.getWindow();
+        if (w != null) w.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        anchorUnderProfile(activity, dialog, window, caret);
 
         int activeIndex = ProfileManager.indexOfProfile(profiles, activeProfile.id);
         if (activeIndex < 0) activeIndex = 0;
         View activeCard = profRow.getChildAt(activeIndex);
         if (activeCard != null) activeCard.requestFocus();
+    }
+
+    /** Starts a timer, or shows the one running; the popup opens where the Profile popup does, above it. */
+    private static void openTimer(MainActivity activity) {
+        AlertDialog timer = WatchTimer.sessionEnd(activity) > System.currentTimeMillis()
+                ? WatchTimerSettings.showRunning(activity) : WatchTimerSettings.startTimer(activity, null);
+        if (timer != null) anchorUnderProfile(activity, timer, null, null);
+    }
+
+    /** Under the Profile capsule, centred on it, kept inside the screen; the caret points at the capsule. */
+    static void anchorUnderProfile(MainActivity activity, android.app.Dialog dialog, View content, View caret) {
+        View anchor = activity.findViewById(R.id.btnCandyBox);
+        Window window = dialog.getWindow();
+        if (anchor == null || window == null || !anchor.isShown()) return;
+        float density = activity.getResources().getDisplayMetrics().density;
+        int screenWidth = activity.getResources().getDisplayMetrics().widthPixels;
+        int[] at = new int[2];
+        anchor.getLocationOnScreen(at);
+        int centre = at[0] + anchor.getWidth() / 2;
+        View measured = content != null ? content : window.getDecorView();
+        measured.measure(View.MeasureSpec.makeMeasureSpec(screenWidth, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int width = window.getAttributes().width > 0 ? window.getAttributes().width : measured.getMeasuredWidth();
+        int edge = px(density, 24);
+        int left = Math.max(edge, Math.min(screenWidth - edge - width, centre - width / 2));
+        WindowManager.LayoutParams params = window.getAttributes();
+        params.gravity = Gravity.TOP | Gravity.START;
+        params.x = left;
+        params.y = at[1] + anchor.getHeight() + px(density, caret != null ? 4 : 14);
+        window.setAttributes(params);
+        if (caret != null) {
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) caret.getLayoutParams();
+            lp.setMarginStart(Math.max(px(density, 20), centre - left - lp.width / 2));
+            caret.setLayoutParams(lp);
+        }
+    }
+
+    /** A profile or Add profile: picture over name, in the settings capsule with its cursor. */
+    private static LinearLayout tile(MainActivity activity, float density, Typeface font, String tag,
+                                     ImageView picture, String name, boolean active) {
+        LinearLayout tile = new LinearLayout(activity);
+        tile.setTag(tag);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setFocusable(true);
+        tile.setClickable(true);
+        tile.setDefaultFocusHighlightEnabled(false);
+        tile.setPadding(px(density, 8), px(density, 10), px(density, 8), px(density, 10));
+        tile.setMinimumHeight(px(density, 104));
+        tile.setBackground(SettingsRows.capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP));
+        tile.addView(picture, new LinearLayout.LayoutParams(px(density, 48), px(density, 48)));
+        TextView label = new TextView(activity);
+        label.setText(name);
+        label.setGravity(Gravity.CENTER);
+        label.setTextSize(TvUiTokens.SETTINGS_VALUE_SP);
+        label.setTextColor(TvUiTokens.TEXT_PRIMARY);
+        label.setTypeface(font, active ? Typeface.BOLD : Typeface.NORMAL);
+        label.setMaxLines(2);
+        label.setPadding(0, px(density, 8), 0, 0);
+        tile.addView(label);
+        return tile;
+    }
+
+    private static LinearLayout.LayoutParams tileLp(float density, LinearLayout row) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(density, 100), ViewGroup.LayoutParams.MATCH_PARENT);
+        if (row.getChildCount() > 0) lp.setMarginStart(px(density, 10));
+        return lp;
+    }
+
+    private static int px(float density, float dp) {
+        return Math.round(dp * density);
+    }
+
+    /** The small point over the panel: a hairline caret in the panel's edge colour, lightly filled. */
+    private static final class CaretDrawable extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Paint edge = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        CaretDrawable(float density) {
+            fill.setColor(0x8C2C333B);
+            edge.setColor(0x99DCE5ED);
+            edge.setStyle(android.graphics.Paint.Style.STROKE);
+            edge.setStrokeWidth(Math.max(1f, 1.2f * density));
+            edge.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect b = getBounds();
+            android.graphics.Path path = new android.graphics.Path();
+            path.moveTo(b.left, b.bottom);
+            path.lineTo(b.exactCenterX(), b.top + 1);
+            path.lineTo(b.right, b.bottom);
+            canvas.drawPath(path, fill);
+            canvas.drawPath(path, edge);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     /** Centralized profile-switch policy shared by every profile entry point. */
