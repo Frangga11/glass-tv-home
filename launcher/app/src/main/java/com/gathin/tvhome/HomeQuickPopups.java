@@ -25,49 +25,66 @@ final class HomeQuickPopups {
 
     // ---- Wallpaper ----------------------------------------------------------------------------------
 
-    /** Collection, own photos, automatic change, order, title and next picture, all in one popup. */
+    /**
+     * One column of choices: Collection (its list opens beside it), Title, Next, Change automatically and
+     * Order. Everything is set in place; only the own-photos manager opens a window of its own.
+     */
     static AlertDialog wallpaper(MainActivity activity) {
         if (!SettingsSheet.usable(activity)) return null;
         SoundEffects.playSelect();
         float density = activity.getResources().getDisplayMetrics().density;
-        LinearLayout root = HomePopupStyle.panel(activity, "wallpaper.popup");
-        root.setMinimumWidth(px(density, 500));
+        LinearLayout both = new LinearLayout(activity);
+        both.setTag("wallpaper.popup");
+        both.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout root = HomePopupStyle.panel(activity, "wallpaper.main");
+        root.setMinimumWidth(px(density, 250));
         HomePopupStyle.title(activity, root, R.drawable.ic_wallpaper,
                 activity.getString(R.string.quick_settings_wallpaper_title));
+        both.addView(root, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout side = HomePopupStyle.panel(activity, "wallpaper.collections");
+        side.setMinimumWidth(px(density, 215));
+        side.setVisibility(View.GONE);
+        HomePopupStyle.title(activity, side, R.drawable.ic_wallpaper,
+                activity.getString(R.string.wallpaper_collection_short));
+        LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        sideLp.setMarginStart(px(density, HomePopupStyle.GAP_DP));
+        both.addView(side, sideLp);
         List<View> controls = new ArrayList<>();
         AlertDialog[] dialog = new AlertDialog[1];
 
-        HomePopupStyle.section(activity, root, activity.getString(R.string.wallpaper_collection_short));
+        // 1. Collection: what is showing now; OK or Right opens the list beside it.
+        LinearLayout collection = HomePopupStyle.capsule(activity, "wallpaper.collection", R.drawable.ic_wallpaper,
+                activity.getString(R.string.wallpaper_collection_title), collectionName(activity) + "  ›");
+        root.addView(collection, HomePopupStyle.below(density));
+        controls.add(collection);
+
         List<LinearLayout> choices = new ArrayList<>();
         Runnable mark = () -> {
             String current = activity.getActiveWallpaperCategory();
             for (LinearLayout choice : choices) {
                 String key = String.valueOf(choice.getTag()).substring("wallpaper.collection.".length());
                 TextView end = choice.findViewWithTag(choice.getTag() + ".value");
-                if (end != null) end.setText(key.equalsIgnoreCase(current) ? "✓" : "");
-                choice.setSelected(key.equalsIgnoreCase(current));
+                boolean on = key.equalsIgnoreCase(current);
+                if (end != null && !"Custom".equals(key)) end.setText(on ? "✓" : "");
+                choice.setSelected(on);
             }
+            ((TextView) collection.findViewWithTag("wallpaper.collection.value"))
+                    .setText(collectionName(activity) + "  ›");
         };
-        // Six collections, three to a row.
-        LinearLayout[] cells = new LinearLayout[COLLECTIONS.length];
-        for (int i = 0; i < COLLECTIONS.length; i++) {
-            String key = COLLECTIONS[i];
+        for (String key : COLLECTIONS) {
             LinearLayout choice = HomePopupStyle.capsule(activity, "wallpaper.collection." + key, 0,
                     activity.wallpaperCollectionName(key), "");
-            ((TextView) choice.getChildAt(0)).setEllipsize(android.text.TextUtils.TruncateAt.END);
             choice.setOnClickListener(v -> {
                 SoundEffects.playSelect();
                 if (!key.equalsIgnoreCase(activity.getActiveWallpaperCategory())) activity.switchWallpaperCategory(key);
                 mark.run();
             });
+            side.addView(choice, HomePopupStyle.below(density));
             choices.add(choice);
-            cells[i] = choice;
             controls.add(choice);
         }
-        HomePopupStyle.row(activity, root, cells[0], cells[1], cells[2]);
-        HomePopupStyle.row(activity, root, cells[3], cells[4], cells[5]);
-        mark.run();
-
         LinearLayout own = HomePopupStyle.capsule(activity, "wallpaper.collection.Custom", R.drawable.ic_upload,
                 activity.getString(R.string.wallpaper_manage_title_card),
                 activity.getString(R.string.photo_count_value, activity.uploadedWallpapers().length));
@@ -76,53 +93,102 @@ final class HomeQuickPopups {
             if (dialog[0] != null) dialog[0].dismiss();
             activity.showCustomWallpaperManagerDialog(true);
         });
+        LinearLayout.LayoutParams ownLp = HomePopupStyle.below(density);
+        ownLp.topMargin = px(density, 9);
+        side.addView(own, ownLp);
+        choices.add(own);
+        controls.add(own);
+        mark.run();
+
+        Runnable openList = () -> {
+            if (side.getVisibility() != View.VISIBLE) side.setVisibility(View.VISIBLE);
+            View current = own;
+            for (LinearLayout choice : choices) if (choice.isSelected()) current = choice;
+            View target = current;
+            side.post(target::requestFocus);
+        };
+        Runnable closeList = () -> {
+            side.setVisibility(View.GONE);
+            collection.requestFocus();
+        };
+        collection.setOnClickListener(v -> {
+            SoundEffects.playSelect();
+            openList.run();
+        });
+        collection.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+            if (event.getAction() == KeyEvent.ACTION_DOWN) openList.run();
+            return true;
+        });
+        for (LinearLayout choice : choices) {
+            choice.setOnKeyListener((v, keyCode, event) -> {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+                if (keyCode != KeyEvent.KEYCODE_DPAD_LEFT) return false;
+                if (event.getAction() == KeyEvent.ACTION_DOWN) closeList.run();
+                return true;
+            });
+        }
+
+        // 2. Title on the home screen, on or off.
         LinearLayout title = HomePopupStyle.capsule(activity, "wallpaper.description", R.drawable.ic_info,
-                activity.getString(R.string.wallpaper_title_short), onOff(activity, activity.isWallpaperDescEnabled()));
-        ((TextView) title.getChildAt(1)).setEllipsize(android.text.TextUtils.TruncateAt.END);
+                activity.getString(R.string.wallpaper_description_title), onOff(activity, activity.isWallpaperDescEnabled()));
         title.setOnClickListener(v -> {
             SoundEffects.playSelect();
             boolean shown = !activity.isWallpaperDescEnabled();
             activity.showWallpaperDescription(shown);
             ((TextView) title.findViewWithTag("wallpaper.description.value")).setText(onOff(activity, shown));
         });
-        LinearLayout next = HomePopupStyle.button(activity, "wallpaper.next", R.drawable.ic_play,
-                activity.getString(R.string.wallpaper_next_action));
+        root.addView(title, HomePopupStyle.below(density));
+        controls.add(title);
+
+        // 3. The next picture now; the popup stays open to go on.
+        LinearLayout next = HomePopupStyle.capsule(activity, "wallpaper.next", R.drawable.ic_play,
+                activity.getString(R.string.wallpaper_next_action), null);
         next.setOnClickListener(v -> {
             SoundEffects.playSelect();
             activity.showNextWallpaperFromSettings();
         });
-        HomePopupStyle.row(activity, root, own, title, next);
-        controls.add(own);
-        controls.add(title);
+        root.addView(next, HomePopupStyle.below(density));
         controls.add(next);
 
-        HomePopupStyle.section(activity, root, activity.getString(R.string.wallpaper_interval_title));
+        // 4. Change automatically: ◀ ▶ step through the lengths.
         int[] at = {indexOfInterval(activity.getWallpaperIntervalMinutes())};
-        LinearLayout interval = HomePopupStyle.capsule(activity, "wallpaper.interval",
-                R.drawable.ic_standby_clock, "", null);
-        TextView intervalText = (TextView) interval.getChildAt(interval.getChildCount() - 1);
+        LinearLayout interval = HomePopupStyle.capsule(activity, "wallpaper.interval", R.drawable.ic_standby_clock,
+                activity.getString(R.string.wallpaper_interval_title), "");
+        TextView intervalValue = interval.findViewWithTag("wallpaper.interval.value");
         Runnable showInterval = () -> {
             int minutes = INTERVALS[at[0]];
             String value = minutes == 0 ? activity.getString(R.string.wallpaper_interval_manual)
                     : minutes == 60 ? activity.getString(R.string.one_hour_label)
                     : activity.getString(R.string.minutes_label, minutes);
-            intervalText.setText("‹  " + value + "  ›");
+            intervalValue.setText("‹ " + value + " ›");
             interval.setContentDescription(activity.getString(R.string.wallpaper_interval_title) + ", " + value);
         };
         showInterval.run();
         interval.setOnKeyListener((v, keyCode, event) -> {
-            if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             int step = keyCode == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
             if (step == 0) return false;
-            // Right from the last length moves on to Order.
-            int next2 = at[0] + step;
-            if (next2 < 0 || next2 >= INTERVALS.length) return step < 0;
-            at[0] = next2;
-            SoundEffects.playNav();
-            activity.applyWallpaperInterval(INTERVALS[next2]);
-            showInterval.run();
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+            int moved = Math.max(0, Math.min(INTERVALS.length - 1, at[0] + step));
+            if (moved != at[0]) {
+                at[0] = moved;
+                SoundEffects.playNav();
+                activity.applyWallpaperInterval(INTERVALS[moved]);
+                showInterval.run();
+            }
             return true;
         });
+        interval.setOnClickListener(v -> {
+            int moved = (at[0] + 1) % INTERVALS.length;
+            at[0] = moved;
+            SoundEffects.playSelect();
+            activity.applyWallpaperInterval(INTERVALS[moved]);
+            showInterval.run();
+        });
+        root.addView(interval, HomePopupStyle.below(density));
+        controls.add(interval);
+
+        // 5. Order: random or in turn.
         LinearLayout order = HomePopupStyle.capsule(activity, "wallpaper.order", R.drawable.ic_wallpaper,
                 activity.getString(R.string.wallpaper_order_label), orderName(activity));
         order.setOnClickListener(v -> {
@@ -130,15 +196,27 @@ final class HomeQuickPopups {
             activity.toggleWallpaperShuffleFromSettings();
             ((TextView) order.findViewWithTag("wallpaper.order.value")).setText(orderName(activity));
         });
-        HomePopupStyle.row(activity, root, interval, order);
-        controls.add(interval);
+        root.addView(order, HomePopupStyle.below(density));
         controls.add(order);
+        for (View tab : new View[]{title, next, order}) tab.setNextFocusRightId(tab.getId());
 
-        View first = cells[0];
-        for (LinearLayout choice : choices) if (choice.isSelected()) first = choice;
-        if ("Custom".equalsIgnoreCase(activity.getActiveWallpaperCategory())) first = own;
-        dialog[0] = HomePopupStyle.show(activity, root, controls.toArray(new View[0]), first, null, R.id.btnSettings);
+        dialog[0] = HomePopupStyle.show(activity, both, controls.toArray(new View[0]), collection, null,
+                R.id.btnSettings);
+        // Back closes the list first, then the popup.
+        dialog[0].setOnKeyListener((d, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_BACK) return false;
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                if (side.getVisibility() == View.VISIBLE) closeList.run();
+                else dialog[0].dismiss();
+            }
+            return true;
+        });
         return dialog[0];
+    }
+
+    private static String collectionName(MainActivity activity) {
+        String current = activity.getActiveWallpaperCategory();
+        return activity.wallpaperCollectionName(current);
     }
 
     private static int indexOfInterval(int minutes) {
@@ -164,34 +242,34 @@ final class HomeQuickPopups {
                 activity.getString(R.string.restart_tv_question_short), R.drawable.ic_restart,
                 activity.getString(R.string.restart_tv_action), () -> activity.handler.postDelayed(() ->
                         TvFeedback.show(activity, HomeKeyService.restartTv(activity)
-                                ? R.string.restart_tv_requested : R.string.restart_tv_failed, Toast.LENGTH_LONG), 300));
+                                ? R.string.restart_tv_requested : R.string.restart_tv_failed, Toast.LENGTH_LONG), 300), R.id.btnSettings);
     }
 
-    /** Sleep and Turn off side by side; Back closes. */
+    /** Sleep, then Turn off, one under the other; Back closes. */
     static AlertDialog power(MainActivity activity) {
         if (!serviceReady(activity, R.drawable.ic_power, R.string.power_tv_title)) return null;
         SoundEffects.playSelect();
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout root = HomePopupStyle.panel(activity, "power.popup");
-        root.setMinimumWidth(px(density, 320));
+        root.setMinimumWidth(px(density, 240));
         HomePopupStyle.title(activity, root, R.drawable.ic_power, activity.getString(R.string.power_tv_title));
-        HomePopupStyle.note(activity, root, activity.getString(R.string.power_hint_short));
         AlertDialog[] dialog = new AlertDialog[1];
-        LinearLayout sleep = HomePopupStyle.button(activity, "power.sleep", R.drawable.ic_sleep,
-                activity.getString(R.string.power_sleep_short));
+        LinearLayout sleep = HomePopupStyle.capsule(activity, "power.sleep", R.drawable.ic_sleep,
+                activity.getString(R.string.power_sleep_short), null);
         sleep.setOnClickListener(v -> {
             SoundEffects.playSelect();
             dialog[0].dismiss();
             if (!HomeKeyService.sleepScreen()) TvFeedback.show(activity, R.string.power_menu_failed, Toast.LENGTH_LONG);
         });
-        LinearLayout off = HomePopupStyle.button(activity, "power.off", R.drawable.ic_power,
-                activity.getString(R.string.power_tv_action));
+        LinearLayout off = HomePopupStyle.capsule(activity, "power.off", R.drawable.ic_power,
+                activity.getString(R.string.power_tv_action), null);
         off.setOnClickListener(v -> {
             SoundEffects.playSelect();
             dialog[0].dismiss();
             if (!HomeKeyService.turnOffTv(activity)) TvFeedback.show(activity, R.string.power_menu_failed, Toast.LENGTH_LONG);
         });
-        HomePopupStyle.row(activity, root, sleep, off);
+        root.addView(sleep, HomePopupStyle.below(density));
+        root.addView(off, HomePopupStyle.below(density));
         dialog[0] = HomePopupStyle.show(activity, root, new View[]{sleep, off}, sleep, null, R.id.btnSettings);
         return dialog[0];
     }
@@ -200,8 +278,8 @@ final class HomeQuickPopups {
     private static boolean serviceReady(MainActivity activity, int icon, int title) {
         if (DeviceSettingsStatus.isAccessibilityServiceEnabled(activity, HomeKeyService.class)) return true;
         ask(activity, "service", icon, activity.getString(title), activity.getString(R.string.power_service_needed),
-                0, activity.getString(R.string.service_turn_on_action),
-                () -> ModernSettingsDialog.showHomeService(activity, null));
+                R.drawable.ic_power, activity.getString(R.string.service_turn_on_action),
+                () -> ModernSettingsDialog.showHomeService(activity, null), R.id.btnSettings);
         return false;
     }
 
@@ -213,7 +291,7 @@ final class HomeQuickPopups {
         float density = activity.getResources().getDisplayMetrics().density;
         String current = AppLanguage.getLanguage(activity);
         LinearLayout root = HomePopupStyle.panel(activity, "language.popup");
-        root.setMinimumWidth(px(density, 380));
+        root.setMinimumWidth(px(density, 240));
         HomePopupStyle.title(activity, root, R.drawable.ic_language, activity.getString(R.string.app_language_title));
         AlertDialog[] dialog = new AlertDialog[1];
         String[][] languages = {{AppLanguage.LANG_ID, "Bahasa Indonesia"}, {AppLanguage.LANG_EN, "English"}};
@@ -230,16 +308,17 @@ final class HomeQuickPopups {
                 dialog[0].dismiss();
                 activity.applyLanguage(code, current);
             });
+            root.addView(cell, HomePopupStyle.below(density));
             cells[i] = cell;
             if (chosen || first == null) first = cell;
         }
-        HomePopupStyle.row(activity, root, cells);
         dialog[0] = HomePopupStyle.show(activity, root, cells, first, null, R.id.btnSettings);
         return dialog[0];
     }
 
     // ---- Cache --------------------------------------------------------------------------------------
 
+    /** In the middle of the screen: what is removed, what stays safe, and how much room there is now. */
     static AlertDialog cache(MainActivity activity) {
         if (!SettingsSheet.usable(activity)) return null;
         String free = android.text.format.Formatter.formatFileSize(activity, CacheCleaner.getFreeStorageBytes());
@@ -250,32 +329,31 @@ final class HomeQuickPopups {
                 R.drawable.ic_clean, activity.getString(R.string.cache_action), () -> {
                     TvFeedback.show(activity, R.string.cache_cleaning, Toast.LENGTH_SHORT);
                     java.lang.ref.WeakReference<MainActivity> ref = new java.lang.ref.WeakReference<>(activity);
-                    CacheCleaner.cleanNow(activity, (freed, before, after, system) -> {
+                    CacheCleaner.cleanNow(activity, report -> {
                         MainActivity home = ref.get();
-                        if (home != null && SettingsSheet.usable(home)) cacheResult(home, freed, before, after, system);
+                        if (home != null && SettingsSheet.usable(home)) cacheResult(home, report);
                     });
-                });
+                }, 0);
     }
 
-    /** Three facts side by side and Close. */
-    static AlertDialog cacheResult(MainActivity activity, long freed, int before, int after, boolean system) {
+    /** The report: how much was freed, room before and after, and each step with what it did. */
+    static AlertDialog cacheResult(MainActivity activity, CacheCleaner.Report report) {
         SoundEffects.playSelect();
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout root = HomePopupStyle.panel(activity, "cache.result");
-        root.setMinimumWidth(px(density, 340));
+        root.setMinimumWidth(px(density, 380));
         HomePopupStyle.title(activity, root, R.drawable.ic_clean, activity.getString(R.string.cache_result_title));
+
         LinearLayout facts = new LinearLayout(activity);
-        String[][] rows = {
-                {activity.getString(R.string.cache_freed_short), freed > 0
-                        ? android.text.format.Formatter.formatShortFileSize(activity, freed)
-                        : activity.getString(R.string.cache_nothing_short)},
-                {activity.getString(R.string.cache_used_short), before + "% → " + after + "%"},
-                {activity.getString(R.string.cache_system_short), activity.getString(system
-                        ? R.string.cache_system_done_short : R.string.cache_system_skipped_short)}};
-        for (String[] fact : rows) {
+        String[][] top = {
+                {activity.getString(R.string.cache_report_freed), size(activity, report.freedBytes())},
+                {activity.getString(R.string.cache_report_free), size(activity, report.freeBefore) + " → "
+                        + size(activity, report.freeAfter)},
+                {activity.getString(R.string.cache_report_used), report.percentBefore + "% → " + report.percentAfter + "%"}};
+        for (String[] fact : top) {
             LinearLayout cell = new LinearLayout(activity);
             cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setPadding(px(density, 9), px(density, 6), px(density, 9), px(density, 6));
+            cell.setPadding(px(density, 9), px(density, 6), px(density, 9), px(density, 7));
             cell.setBackground(UniversalGlassMaterial.controlIdle(activity, density, HomePopupStyle.CAPSULE_RADIUS_DP,
                     0x332D3741, 0x339EABB8));
             cell.addView(HomePopupStyle.text(activity, fact[0], HomePopupStyle.SMALL_SP, TvUiTokens.TEXT_SECONDARY,
@@ -293,39 +371,84 @@ final class HomeQuickPopups {
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         factsLp.topMargin = px(density, HomePopupStyle.GAP_DP);
         root.addView(facts, factsLp);
+
+        HomePopupStyle.section(activity, root, activity.getString(R.string.cache_report_done_section));
+        step(activity, root, report.launcherCacheBytes > 0, activity.getString(R.string.cache_report_launcher),
+                report.launcherCacheBytes > 0 ? activity.getString(R.string.cache_report_deleted,
+                        size(activity, report.launcherCacheBytes)) : activity.getString(R.string.cache_report_none));
+        step(activity, root, report.tempFiles > 0, activity.getString(R.string.cache_report_temp),
+                report.tempFiles > 0 ? activity.getString(R.string.cache_report_files, report.tempFiles,
+                        size(activity, report.tempBytes)) : activity.getString(R.string.cache_report_none));
+        step(activity, root, report.systemTrimmed, activity.getString(R.string.cache_report_system),
+                activity.getString(report.systemTrimmed ? R.string.cache_report_system_done
+                        : R.string.cache_report_system_skipped));
+        HomePopupStyle.note(activity, root, activity.getString(R.string.cache_report_safe,
+                String.format(java.util.Locale.getDefault(), "%.1f", report.tookMs / 1000f)));
+
         AlertDialog[] dialog = new AlertDialog[1];
         LinearLayout close = HomePopupStyle.button(activity, "cache.close", 0, activity.getString(R.string.close_label));
         close.setOnClickListener(v -> dialog[0].dismiss());
-        HomePopupStyle.row(activity, root, close);
-        dialog[0] = HomePopupStyle.show(activity, root, new View[]{close}, close, null, R.id.btnSettings);
+        root.addView(close, HomePopupStyle.below(density));
+        dialog[0] = HomePopupStyle.show(activity, root, new View[]{close}, close, null, 0);
         return dialog[0];
+    }
+
+    /** One step of the report: ✓ when it removed something, a dash when there was nothing or it was skipped. */
+    private static void step(MainActivity activity, LinearLayout root, boolean did, String label, String value) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(px(density, 9), 0, px(density, 10), 0);
+        row.setBackground(UniversalGlassMaterial.controlIdle(activity, density, HomePopupStyle.CAPSULE_RADIUS_DP,
+                0x332D3741, 0x339EABB8));
+        TextView mark = HomePopupStyle.text(activity, did ? "✓" : "–", HomePopupStyle.TEXT_SP,
+                did ? 0xFF7FE0A4 : TvUiTokens.TEXT_SECONDARY, Typeface.BOLD);
+        LinearLayout.LayoutParams markLp = new LinearLayout.LayoutParams(px(density, 18),
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        row.addView(mark, markLp);
+        TextView name = HomePopupStyle.text(activity, label, HomePopupStyle.TEXT_SP, TvUiTokens.TEXT_PRIMARY,
+                Typeface.NORMAL);
+        name.setSingleLine(true);
+        row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView end = HomePopupStyle.text(activity, value, 12f, TvUiTokens.TEXT_SECONDARY, Typeface.BOLD);
+        end.setSingleLine(true);
+        row.addView(end);
+        root.addView(row, HomePopupStyle.below(density));
+    }
+
+    private static String size(MainActivity activity, long bytes) {
+        return android.text.format.Formatter.formatShortFileSize(activity, Math.max(0, bytes));
     }
 
     // ---- Shared -------------------------------------------------------------------------------------
 
-    /** Title, a short note, then Cancel and the action side by side; the action has the cursor. */
+    /**
+     * Title and a short note, then the action and Cancel one under the other; the action has the cursor.
+     * {@code anchorId} 0 puts it in the middle of the screen.
+     */
     static AlertDialog ask(MainActivity activity, String tag, int icon, String title, String note,
-                           int actionIcon, String action, Runnable run) {
+                           int actionIcon, String action, Runnable run, int anchorId) {
         if (!SettingsSheet.usable(activity)) return null;
         SoundEffects.playSelect();
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout root = HomePopupStyle.panel(activity, tag + ".popup");
-        root.setMinimumWidth(px(density, 320));
+        root.setMinimumWidth(px(density, 260));
         HomePopupStyle.title(activity, root, icon, title);
         TextView words = HomePopupStyle.note(activity, root, note);
-        words.setMaxWidth(px(density, 340));
+        words.setMaxWidth(px(density, 280));
         AlertDialog[] dialog = new AlertDialog[1];
-        LinearLayout cancel = HomePopupStyle.button(activity, tag + ".cancel", 0,
-                activity.getString(R.string.cancel_action));
-        cancel.setOnClickListener(v -> dialog[0].dismiss());
-        LinearLayout go = HomePopupStyle.button(activity, tag + ".action", actionIcon, action);
+        LinearLayout go = HomePopupStyle.capsule(activity, tag + ".action", actionIcon, action, null);
         go.setOnClickListener(v -> {
             SoundEffects.playSelect();
             dialog[0].dismiss();
             if (run != null) run.run();
         });
-        HomePopupStyle.row(activity, root, cancel, go);
-        dialog[0] = HomePopupStyle.show(activity, root, new View[]{cancel, go}, go, null, R.id.btnSettings);
+        LinearLayout cancel = HomePopupStyle.capsule(activity, tag + ".cancel", R.drawable.ic_close,
+                activity.getString(R.string.cancel_action), null);
+        cancel.setOnClickListener(v -> dialog[0].dismiss());
+        root.addView(go, HomePopupStyle.below(density));
+        root.addView(cancel, HomePopupStyle.below(density));
+        dialog[0] = HomePopupStyle.show(activity, root, new View[]{go, cancel}, go, null, anchorId);
         return dialog[0];
     }
 

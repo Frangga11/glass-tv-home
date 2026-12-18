@@ -221,8 +221,7 @@ public final class ModernSettingsDialog {
             if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
             int direction = focusDirection(keyCode);
             if (direction == View.FOCUS_DOWN) profileCard.requestFocus();
-            else if (direction == View.FOCUS_RIGHT) wifiBox.requestFocus();
-            else if (direction == View.FOCUS_LEFT) searchBox.requestFocus();
+            // Search is the header's one control: Left and Right stay on it.
             return direction != 0;
         };
         searchBox.setOnKeyListener(headerKeys);
@@ -1205,8 +1204,7 @@ public final class ModernSettingsDialog {
         wifiBox.addView(wifiStatus);
         showNetwork(activity, wifiBox, wifiStatus);
         wifiBox.setOnClickListener(v -> activity.showWifiPopup(() -> wifiBox.post(wifiBox::requestFocus)));
-        header.addView(wifiBox, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // Wi-Fi is not in this header: it is one press away on the home screen, and the header stays calm.
 
         // The time, and under it the day: the popup covers the home screen's clock.
         LinearLayout when = new LinearLayout(activity);
@@ -1260,13 +1258,18 @@ public final class ModernSettingsDialog {
         body.addView(rightCol, rightLp);
         root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (TvUiTokens.SETTINGS_HEADER_HEIGHT_DP * density)));
-        // The signature: Mount Dempo's outline rising under the name, in the gap above the pages.
-        View ridge = new View(activity);
-        ridge.setTag("settings.ridge");
-        ridge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        ridge.setBackground(new DempoRidgeDrawable(density, (4 + 38 + 10 + 46) * density));
-        root.addView(ridge, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, (int) (14 * density)));
+        // A fine line under the header that fades out at both ends.
+        View rule = new View(activity);
+        rule.setTag("settings.rule");
+        rule.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        rule.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0x00FFFFFF, 0x33FFFFFF, 0x33FFFFFF, 0x00FFFFFF}));
+        LinearLayout.LayoutParams ruleLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.max(1, (int) density));
+        ruleLp.topMargin = (int) (7 * density);
+        ruleLp.bottomMargin = (int) (8 * density);
+        root.addView(rule, ruleLp);
         LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         bodyLp.bottomMargin = (int) (10 * density);
         root.addView(body, bodyLp);
@@ -1335,20 +1338,8 @@ public final class ModernSettingsDialog {
         sSettingsActiveSidebarView = new WeakReference<>(activeSidebarView);
         final ViewTreeObserver.OnGlobalFocusChangeListener[] focusListener =
                 new ViewTreeObserver.OnGlobalFocusChangeListener[1];
-        // Some TVs ignore a window's dimming, so Home is covered by a view of its own.
-        ViewGroup homeRoot = activity.findViewById(R.id.root);
-        View scrim = new View(activity);
-        scrim.setBackgroundColor(TvUiTokens.SETTINGS_HOME_SCRIM);
-        scrim.setTag("settings.scrim");
-        // Home softens behind the popup instead of going dark at once: a light veil that fades in with it.
-        scrim.setAlpha(0f);
-        homeRoot.addView(scrim, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        scrim.animate().alpha(1f).setDuration(220)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        // Home is not darkened: the popup's own glass carries it, with the wallpaper bright around it.
         dialog.setOnDismissListener(d -> {
-            scrim.animate().cancel();
-            scrim.animate().alpha(0f).setDuration(160).withEndAction(() -> homeRoot.removeView(scrim)).start();
             if (focusListener[0] != null && root.getViewTreeObserver().isAlive()) {
                 root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener[0]);
             }

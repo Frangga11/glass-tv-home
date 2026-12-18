@@ -892,7 +892,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="home_apps_remove_question">The app and its data are deleted from this TV. It can be installed again from the Play Store.</string>
     <string name="home_apps_remove_action">Remove</string>
     <string name="home_apps_remove_none">No app can be removed. Apps built into the TV can only be disabled in Android settings.</string>
-    <string name="watch_timer_title">Watch timer</string>
+    <string name="watch_timer_title">Screen time limit</string>
     <string name="watch_timer_page_summary">Limit watching time. When it is up, the screen asks: turn the TV off, or go on with the PIN.</string>
     <string name="watch_timer_status_title">Status</string>
     <string name="watch_timer_none_title">No timer is set</string>
@@ -937,11 +937,11 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="watch_timer_pin_switch_title">Lock with PIN</string>
     <string name="watch_timer_pin_switch_summary">Adding time or loosening the timer needs the parent PIN.</string>
     <string name="watch_timer_pin_title">Parent PIN</string>
-    <string name="watch_timer_pin_change">Enter the PIN to change the watch timer.</string>
+    <string name="watch_timer_pin_change">Enter the PIN to change the screen time limit.</string>
     <string name="watch_timer_soon">Watching time is almost up</string>
     <string name="watch_timer_ending">Watching time is up</string>
     <string name="watch_timer_ok">OK</string>
-    <string name="watch_timer_reason_session">Watch timer</string>
+    <string name="watch_timer_reason_session">Screen time limit</string>
     <string name="watch_timer_reason_daily">Daily limit %1$s</string>
     <string name="watch_timer_reason_bedtime">Bedtime %1$s–%2$s</string>
     <string name="duration_minutes">%1$d min</string>
@@ -958,7 +958,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="watch_timer_until">Until %1$s</string>
     <string name="watch_timer_continue_action">Continue</string>
     <string name="watch_timer_pin_continue">Enter the PIN to keep watching.</string>
-    <string name="watch_timer_reached_session">The watch timer has ended.</string>
+    <string name="watch_timer_reached_session">The screen time limit has been reached.</string>
     <string name="watch_timer_reached_daily">The daily limit of %1$s is reached.</string>
     <string name="watch_timer_reached_bedtime">It is bedtime, %1$s–%2$s.</string>
     <string name="watch_timer_auto_off_title">If nobody answers</string>
@@ -1024,4 +1024,17 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="power_sleep_short">Sleep</string>
     <string name="power_hint_short">Sleep: the screen turns off; wake it with the remote.</string>
     <string name="wallpaper_title_short">Title</string>
+    <string name="cache_report_launcher">Dempo Home cache</string>
+    <string name="cache_report_temp">Temporary downloads</string>
+    <string name="cache_report_system">Caches of all apps</string>
+    <string name="cache_report_free">Free space</string>
+    <string name="cache_report_freed">Freed in total</string>
+    <string name="cache_report_used">Used</string>
+    <string name="cache_report_files">%1$d files, %2$s</string>
+    <string name="cache_report_none">None</string>
+    <string name="cache_report_deleted">%1$s removed</string>
+    <string name="cache_report_system_done">Cleaned</string>
+    <string name="cache_report_system_skipped">Skipped, no ADB permission yet</string>
+    <string name="cache_report_done_section">What was done</string>
+    <string name="cache_report_safe">Accounts, data and apps were not touched. Done in %1$s s.</string>
 </resources>

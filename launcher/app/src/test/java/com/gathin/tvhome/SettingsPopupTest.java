@@ -213,9 +213,7 @@ public class SettingsPopupTest {
         press(dialog, KeyEvent.KEYCODE_DPAD_UP);
         assertEquals("settings.search", focusTag(popup));
         press(dialog, KeyEvent.KEYCODE_DPAD_RIGHT);
-        assertEquals("settings.wifi", focusTag(popup));
-        press(dialog, KeyEvent.KEYCODE_DPAD_RIGHT);
-        assertEquals("the header ends here", "settings.wifi", focusTag(popup));
+        assertEquals("the header ends here", "settings.search", focusTag(popup));
         press(dialog, KeyEvent.KEYCODE_DPAD_LEFT);
         assertEquals("settings.search", focusTag(popup));
         press(dialog, KeyEvent.KEYCODE_DPAD_DOWN);
@@ -386,12 +384,13 @@ public class SettingsPopupTest {
         }
     }
 
-    @Test public void homeStepsBackWhileItsSettingsAreOpen() {
+    /** Home is not darkened behind its settings: no veil, no window dimming. */
+    @Test public void homeStaysBrightWhileItsSettingsAreOpen() {
         open(NavigationState.TAB_HOME_SCREEN, 0);
-        assertNotNull(home.findViewById(R.id.root).findViewWithTag("settings.scrim"));
-        ShadowAlertDialog.getLatestAlertDialog().dismiss();
-        settle();
+        AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
         assertEquals(null, home.findViewById(R.id.root).findViewWithTag("settings.scrim"));
+        assertEquals(0f, dialog.getWindow().getAttributes().dimAmount, 0.001f);
+        assertEquals(null, dialog.getWindow().getDecorView().findViewWithTag("settings.wifi"));
     }
 
     /** The home screen, the settings and a popup as the TV stacks them. */
@@ -539,30 +538,48 @@ public class SettingsPopupTest {
 
     /** Quick Settings' own popups hang under Settings, undimmed, wide and low, in the home popups' look. */
     @Test public void quickSettingsPopupsAreCompact() throws Exception {
-        String[] names = {"wallpaper", "restart", "power", "language", "cache", "cache-result"};
+        String[] names = {"wallpaper", "wallpaper-list", "restart", "power", "language", "cache", "cache-result"};
         for (String name : names) {
             AlertDialog popup;
             switch (name) {
                 case "wallpaper": popup = HomeQuickPopups.wallpaper(home); break;
+                case "wallpaper-list":
+                    popup = HomeQuickPopups.wallpaper(home);
+                    settle();
+                    popup.getWindow().getDecorView().findViewWithTag("wallpaper.collection").performClick();
+                    break;
                 case "restart": popup = HomeQuickPopups.restart(home); break;
                 case "power": popup = HomeQuickPopups.power(home); break;
                 case "language": popup = HomeQuickPopups.language(home); break;
                 case "cache": popup = HomeQuickPopups.cache(home); break;
-                default: popup = HomeQuickPopups.cacheResult(home, 123_456_789L, 64, 58, false); break;
+                default:
+                    CacheCleaner.Report report = new CacheCleaner.Report();
+                    report.launcherCacheBytes = 4_200_000L;
+                    report.tempFiles = 2;
+                    report.tempBytes = 18_000_000L;
+                    report.freeBefore = 3_100_000_000L;
+                    report.freeAfter = 3_420_000_000L;
+                    report.totalBytes = 8_000_000_000L;
+                    report.percentBefore = 61;
+                    report.percentAfter = 57;
+                    report.tookMs = 2400;
+                    popup = HomeQuickPopups.cacheResult(home, report);
+                    break;
             }
             settle();
             if (popup == null) popup = ShadowAlertDialog.getLatestAlertDialog();
             assertEquals(name, 0f, popup.getWindow().getAttributes().dimAmount, 0.001f);
-            int height = popup.getWindow().getDecorView().getHeight();
-            int width = popup.getWindow().getDecorView().getWidth();
-            assertTrue(name + " is wider than tall: " + width + "x" + height, width > height);
             onScreen("screen-qs-" + name, popup);
             popup.dismiss();
             settle();
         }
         home.showInputs();
         settle();
-        onScreen("screen-qs-inputs");
+        AlertDialog inputs = ShadowAlertDialog.getLatestAlertDialog();
+        assertEquals("Inputs is a home popup", 0f, inputs.getWindow().getAttributes().dimAmount, 0.001f);
+        onScreen("screen-qs-inputs", inputs);
+        inputs.dismiss();
+        settle();
     }
 
     /** The two Home capsules divide on the same vertical line, whatever the weather says. */

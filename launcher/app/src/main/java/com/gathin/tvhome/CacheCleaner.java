@@ -72,6 +72,29 @@ final class CacheCleaner {
         void onCleanFinished(long bytesFreed, int percentBefore, int percentAfter, boolean systemCachesTrimmed);
     }
 
+    /** What one clean did, step by step, for the report shown afterwards. */
+    static final class Report {
+        long launcherCacheBytes;
+        int tempFiles;
+        long tempBytes;
+        boolean systemTrimmed;
+        long freeBefore;
+        long freeAfter;
+        long totalBytes;
+        int percentBefore;
+        int percentAfter;
+        long tookMs;
+
+        /** What the storage gained overall: the TV's own count when it saw more than our files. */
+        long freedBytes() {
+            return Math.max(launcherCacheBytes + tempBytes, Math.max(0, freeAfter - freeBefore));
+        }
+    }
+
+    interface ReportCallback {
+        void onReport(Report report);
+    }
+
     private CacheCleaner() {
     }
 
@@ -113,22 +136,37 @@ final class CacheCleaner {
 
     /** Manually triggers an immediate deep cache clean from Settings. */
     public static void cleanNow(Context ctx, CleanCallback callback) {
+        cleanNow(ctx, report -> {
+            if (callback != null) callback.onCleanFinished(report.freedBytes(), report.percentBefore,
+                    report.percentAfter, report.systemTrimmed);
+        });
+    }
+
+    /** As {@link #cleanNow(Context, CleanCallback)}, telling every step on the main thread. */
+    static void cleanNow(Context ctx, ReportCallback callback) {
         if (running) {
             if (callback != null) {
-                callback.onCleanFinished(0, usedPercent(), usedPercent(), false);
+                Report busy = new Report();
+                busy.freeBefore = busy.freeAfter = getFreeStorageBytes();
+                busy.totalBytes = getTotalStorageBytes();
+                busy.percentBefore = busy.percentAfter = usedPercent();
+                callback.onReport(busy);
             }
             return;
         }
         running = true;
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
-            long bytesFreed = 0;
-            int beforePercent = usedPercent();
+            Report report = new Report();
+            long started = android.os.SystemClock.uptimeMillis();
+            report.freeBefore = getFreeStorageBytes();
+            report.totalBytes = getTotalStorageBytes();
+            report.percentBefore = usedPercent();
             boolean systemTrimmed = false;
             try {
                 // 1. Delete app internal and external cache
-                bytesFreed += deleteDirContents(app.getCacheDir());
-                bytesFreed += deleteDirContents(app.getExternalCacheDir());
+                report.launcherCacheBytes += deleteDirContents(app.getCacheDir());
+                report.launcherCacheBytes += deleteDirContents(app.getExternalCacheDir());
 
                 // 2. Clear any lingering .tmp downloads
                 File onlineDir = OnlineWallpapers.dir(app);
@@ -137,7 +175,10 @@ final class CacheCleaner {
                     if (tmps != null) {
                         for (File f : tmps) {
                             long tmpBytes = f.length();
-                            if (f.delete()) bytesFreed += tmpBytes;
+                            if (f.delete()) {
+                                report.tempBytes += tmpBytes;
+                                report.tempFiles++;
+                            }
                         }
                     }
                 }
@@ -157,13 +198,14 @@ final class CacheCleaner {
 
                 // File deletion releases storage immediately; let ART schedule memory reclamation
                 // naturally instead of forcing a stop-the-world collection during launcher use.
-                int afterPercent = usedPercent();
+                report.systemTrimmed = systemTrimmed;
+                report.freeAfter = getFreeStorageBytes();
+                report.percentAfter = usedPercent();
+                report.tookMs = android.os.SystemClock.uptimeMillis() - started;
 
                 if (callback != null) {
-                    long finalFreed = bytesFreed;
-                    boolean finalTrimmed = systemTrimmed;
                     android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-                    mainHandler.post(() -> callback.onCleanFinished(finalFreed, beforePercent, afterPercent, finalTrimmed));
+                    mainHandler.post(() -> callback.onReport(report));
                 }
             } finally {
                 running = false;

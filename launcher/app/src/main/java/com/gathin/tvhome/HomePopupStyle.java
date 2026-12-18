@@ -166,7 +166,11 @@ final class HomePopupStyle {
             window.setAttributes(params);
         }
         // In its place before it shows, so it appears there instead of moving there.
-        UserSwitchDialog.anchorUnder(activity, dialog, panel, anchorId);
+        if (anchorId != 0) {
+            UserSwitchDialog.anchorUnder(activity, dialog, panel, anchorId);
+        } else if (window != null) {
+            window.setGravity(Gravity.CENTER);  // in the middle of the screen
+        }
         dialog.show();
         return dialog;
     }

@@ -157,8 +157,9 @@ final class SettingsRows {
         Drawable glass = UniversalGlassMaterial.panel(ctx, owner, density, TvUiTokens.POPUP_RADIUS_DP,
                 TvUiTokens.SHELL, TvUiTokens.BORDER);
         if (!UniversalGlassMaterial.isGlassEnabled(ctx)) return glass;
-        GradientDrawable shade = new GradientDrawable();
-        shade.setColor(TvUiTokens.SETTINGS_PANEL_SHADE);
+        // Lighter at the top, deeper at the bottom: the glass reads fresh and the long texts stay clear.
+        GradientDrawable shade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{TvUiTokens.SETTINGS_PANEL_SHADE_TOP, TvUiTokens.SETTINGS_PANEL_SHADE});
         shade.setCornerRadius(TvUiTokens.POPUP_RADIUS_DP * density);
         return new LayerDrawable(new Drawable[]{glass, shade});
     }

@@ -889,7 +889,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="home_apps_remove_question">Aplikasi dan datanya dihapus dari TV ini. Bisa dipasang lagi dari Play Store.</string>
     <string name="home_apps_remove_action">Hapus</string>
     <string name="home_apps_remove_none">Tidak ada aplikasi yang bisa dihapus. Aplikasi bawaan TV hanya bisa dinonaktifkan dari pengaturan Android.</string>
-    <string name="watch_timer_title">Timer menonton</string>
+    <string name="watch_timer_title">Batas waktu menonton</string>
     <string name="watch_timer_page_summary">Batasi waktu menonton. Saat waktunya habis, layar bertanya: matikan TV, atau lanjut dengan PIN.</string>
     <string name="watch_timer_status_title">Status</string>
     <string name="watch_timer_none_title">Tidak ada timer aktif</string>
@@ -934,11 +934,11 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="watch_timer_pin_switch_title">Kunci dengan PIN</string>
     <string name="watch_timer_pin_switch_summary">Menambah waktu atau melonggarkan timer perlu PIN orang tua.</string>
     <string name="watch_timer_pin_title">PIN orang tua</string>
-    <string name="watch_timer_pin_change">Masukkan PIN untuk mengubah timer menonton.</string>
+    <string name="watch_timer_pin_change">Masukkan PIN untuk mengubah batas waktu menonton.</string>
     <string name="watch_timer_soon">Waktu menonton hampir habis</string>
     <string name="watch_timer_ending">Waktu menonton habis</string>
     <string name="watch_timer_ok">Oke</string>
-    <string name="watch_timer_reason_session">Timer menonton</string>
+    <string name="watch_timer_reason_session">Batas waktu menonton</string>
     <string name="watch_timer_reason_daily">Batas harian %1$s</string>
     <string name="watch_timer_reason_bedtime">Jam tidur %1$s–%2$s</string>
     <string name="duration_minutes">%1$d menit</string>
@@ -955,7 +955,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="watch_timer_until">Sampai pukul %1$s</string>
     <string name="watch_timer_continue_action">Lanjutkan</string>
     <string name="watch_timer_pin_continue">Masukkan PIN untuk lanjut menonton.</string>
-    <string name="watch_timer_reached_session">Timer menonton sudah selesai.</string>
+    <string name="watch_timer_reached_session">Batas waktu menonton sudah habis.</string>
     <string name="watch_timer_reached_daily">Batas harian %1$s sudah tercapai.</string>
     <string name="watch_timer_reached_bedtime">Sekarang jam tidur, %1$s–%2$s.</string>
     <string name="watch_timer_auto_off_title">Jika tidak ada pilihan</string>
@@ -1020,4 +1020,17 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="power_sleep_short">Tidurkan</string>
     <string name="power_hint_short">Tidurkan: layar mati, nyalakan lagi dengan remote.</string>
     <string name="wallpaper_title_short">Judul</string>
+    <string name="cache_report_launcher">Cache Dempo Home</string>
+    <string name="cache_report_temp">Unduhan sementara</string>
+    <string name="cache_report_system">Cache semua aplikasi</string>
+    <string name="cache_report_free">Ruang kosong</string>
+    <string name="cache_report_freed">Total dibebaskan</string>
+    <string name="cache_report_used">Terpakai</string>
+    <string name="cache_report_files">%1$d berkas, %2$s</string>
+    <string name="cache_report_none">Tidak ada</string>
+    <string name="cache_report_deleted">%1$s dihapus</string>
+    <string name="cache_report_system_done">Dibersihkan</string>
+    <string name="cache_report_system_skipped">Dilewati, izin ADB belum ada</string>
+    <string name="cache_report_done_section">Yang dikerjakan</string>
+    <string name="cache_report_safe">Akun, data, dan aplikasi tidak disentuh. Selesai dalam %1$s detik.</string>
 </resources>

@@ -7820,12 +7820,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             TvFeedback.show(this, R.string.not_available, Toast.LENGTH_SHORT);
             return;
         }
-        FrameLayout panel = (FrameLayout) getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
-        LinearLayout rows = panel.findViewById(R.id.rows);
-        Runnable close = () -> closeMenu(false);
-
-        // Compact: as wide as the Inputs pill (a touch wider so "HDMI 1" fits), hanging right below it.
-        int width = Math.max(anchor.getWidth(), (int) (150 * density));
+        // The rows are gathered first, then shown as the home popups are: Quick Settings' glass and cursor.
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        AlertDialog[] inputsDialog = new AlertDialog[1];
+        Runnable close = () -> {
+            if (inputsDialog[0] != null) inputsDialog[0].dismiss();
+        };
         TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
         boolean sawNonHdmi = false;
         String tunerId = null;
@@ -7906,11 +7907,39 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                     () -> TvFeedback.show(this, R.string.input_external_tv_hint, Toast.LENGTH_LONG));
         }
 
-        // Fit the widest row: TVs that report a status on every port (Sony) would otherwise squeeze the names out.
-        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        width = Math.max(width, panel.getMeasuredWidth());
+        inputsDialog[0] = showInputsPopup(rows, anchor.getId());
+    }
 
-        showMenu(panel, rows, anchor, width, false);
+    /** The Inputs rows as capsules under {@code anchorId}, each with its icon and, when known, its state. */
+    private AlertDialog showInputsPopup(LinearLayout rows, int anchorId) {
+        LinearLayout panel = HomePopupStyle.panel(this, "inputs.popup");
+        panel.setMinimumWidth(Math.round(240 * density));
+        HomePopupStyle.title(this, panel, R.drawable.ic_input, getString(R.string.inputs));
+        List<View> controls = new ArrayList<>();
+        boolean gap = false;
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View row = rows.getChildAt(i);
+            if (!row.isFocusable()) {  // a separator: a little more room before the next group
+                gap = true;
+                continue;
+            }
+            Object icon = row.getTag(R.id.icon);
+            TextView status = row.findViewById(R.id.status);
+            CharSequence state = status != null && status.getVisibility() == View.VISIBLE ? status.getText() : null;
+            LinearLayout capsule = HomePopupStyle.capsule(this, "inputs.row." + i, icon instanceof Integer ? (Integer) icon : 0,
+                    ((TextView) row.findViewById(R.id.title)).getText(), state);
+            capsule.setOnClickListener(v -> {
+                SoundEffects.playSelect();
+                row.performClick();
+            });
+            LinearLayout.LayoutParams lp = HomePopupStyle.below(density);
+            if (gap) lp.topMargin = Math.round(10 * density);
+            gap = false;
+            panel.addView(capsule, lp);
+            controls.add(capsule);
+        }
+        return HomePopupStyle.show(this, panel, controls.toArray(new View[0]),
+                controls.isEmpty() ? null : controls.get(0), null, anchorId);
     }
 
     /**
@@ -8104,7 +8133,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         rows.addView(line, lp);
     }
 
-    private void addInputRow(LinearLayout rows, Runnable close, int iconRes, String title, int state, Runnable action) {        View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
+    private void addInputRow(LinearLayout rows, Runnable close, int iconRes, String title, int state, Runnable action) {
+        View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
+        row.setTag(R.id.icon, iconRes);
         ((ImageView) row.findViewById(R.id.icon)).setImageResource(iconRes);
         ((TextView) row.findViewById(R.id.title)).setText(title);
         TextView status = row.findViewById(R.id.status);
