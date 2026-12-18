@@ -53,6 +53,25 @@ public class ServiceSwitchTest {
         assertNull(SplitPillTextView.halves("one piece"));
     }
 
+    @Test public void ramReadsAsTheChipIsSold() {
+        assertEquals("2 GB", DeviceInfoSheet.gigabytes(1990L * 1024 * 1024));
+        assertEquals("1.5 GB", DeviceInfoSheet.gigabytes(1500L * 1024 * 1024));
+        assertEquals("4 GB", DeviceInfoSheet.gigabytes(3800L * 1024 * 1024));
+        assertEquals("512 MB", DeviceInfoSheet.gigabytes(512L * 1024 * 1024));
+    }
+
+    @Test public void streamingReadinessNeedsBothScreenAndDecoder() {
+        java.util.List<DeviceSpecs.Codec> hevc4k = java.util.Arrays.asList(
+                new DeviceSpecs.Codec("H.264", true, 2160), new DeviceSpecs.Codec("HEVC", true, 2160));
+        java.util.List<DeviceSpecs.Codec> avcOnly = java.util.Arrays.asList(new DeviceSpecs.Codec("H.264", true, 2160));
+        DeviceSpecs.Screen fullHd = new DeviceSpecs.Screen(1920, 1080, 60, 60, new java.util.ArrayList<>());
+        DeviceSpecs.Screen uhdHdr = new DeviceSpecs.Screen(3840, 2160, 60, 60, java.util.Arrays.asList("HDR10"));
+        assertEquals("Full HD", DeviceSpecs.streamingReady(fullHd, hevc4k));
+        assertEquals("4K HDR", DeviceSpecs.streamingReady(uhdHdr, hevc4k));
+        assertEquals("Full HD", DeviceSpecs.streamingReady(new DeviceSpecs.Screen(3840, 2160, 60, 60,
+                new java.util.ArrayList<>()), avcOnly).equals("Full HD") ? "Full HD" : "x");
+    }
+
     @Test public void shortWordsKeepTheirMeaning() {
         for (int code : new int[]{0, 1, 2, 3, 45, 51, 61, 71, 80, 95}) {
             String word = WeatherAirQuality.getShortCondition(code, false);

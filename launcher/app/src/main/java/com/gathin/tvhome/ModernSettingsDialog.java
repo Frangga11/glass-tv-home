@@ -1050,25 +1050,10 @@ public final class ModernSettingsDialog {
                         activity::showCleanTvCacheDialog));
 
                 addSectionHeader(rightContent, outfit, activity.getString(R.string.device_information_section));
-                Display display = activity.getWindowManager().getDefaultDisplay();
-                Display.Mode mode = (display != null) ? display.getMode() : null;
-                int physW = (mode != null) ? mode.getPhysicalWidth() : dm.widthPixels;
-                int physH = (mode != null) ? mode.getPhysicalHeight() : dm.heightPixels;
-                int hertz = Math.round((mode != null) ? mode.getRefreshRate() : 60f);
-                String panel = physW >= 3840 || physH >= 2160 ? "4K Ultra HD · "
-                        : physW >= 2560 || physH >= 1440 ? "2K QHD · "
-                        : physW >= 1920 || physH >= 1080 ? "Full HD · " : "";
-                rightContent.addView(buildInfoList(activity, density, outfit, "device.information",
-                        activity.getString(R.string.device_information_section), new String[][] {
-                        {activity.getString(R.string.device_model_title), Build.MANUFACTURER + " " + Build.MODEL},
-                        {activity.getString(R.string.android_version_title),
-                                activity.getString(R.string.android_version_value, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)},
-                        {activity.getString(R.string.physical_resolution_title), panel + physW + " × " + physH + " · " + hertz + " Hz"},
-                        {activity.getString(R.string.ui_resolution_title), dm.widthPixels + " × " + dm.heightPixels + " · " + Math.round(density * 160) + " dpi"},
-                        {activity.getString(R.string.storage_capacity_title), activity.getString(R.string.storage_capacity_summary,
-                                android.text.format.Formatter.formatFileSize(activity, CacheCleaner.getFreeStorageBytes()),
-                                android.text.format.Formatter.formatFileSize(activity, CacheCleaner.getTotalStorageBytes()))},
-                }));
+                // Everything about this TV in one popup of tiles, read from Android when it opens.
+                rightContent.addView(buildCardRow(activity, density, outfit, "device.information",
+                        activity.getString(R.string.device_specs_title), activity.getString(R.string.device_specs_row_summary),
+                        DeviceInfoSheet::model, () -> DeviceInfoSheet.show(activity)));
 
             } else if (tab == TAB_GENERAL) {
                 // === TAB: LANGUAGE, UPDATES, HELP ===
@@ -1881,7 +1866,7 @@ public final class ModernSettingsDialog {
         addSearchEntry(entries, "device.clear-cache", TAB_DEVICE_SETTINGS,
                 activity.getString(R.string.clear_tv_cache_title), activity.getString(R.string.clear_tv_cache_summary));
         addSearchEntry(entries, "device.information", TAB_DEVICE_SETTINGS,
-                activity.getString(R.string.device_information_section), activity.getString(R.string.device_information_keywords));
+                activity.getString(R.string.device_specs_title), activity.getString(R.string.device_information_keywords));
 
         addSearchEntry(entries, "general.language", TAB_GENERAL,
                 activity.getString(R.string.app_language_title), activity.getString(R.string.app_language_summary));

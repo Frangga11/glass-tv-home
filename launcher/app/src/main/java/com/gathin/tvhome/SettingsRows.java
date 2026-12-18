@@ -87,6 +87,7 @@ final class SettingsRows {
         ICONS.put("device.power", R.drawable.ic_power);
         ICONS.put("device.restart", R.drawable.ic_restart);
         ICONS.put("device.clear-cache", R.drawable.ic_clean);
+        ICONS.put("device.information", R.drawable.ic_info);
         ICONS.put("general.language", R.drawable.ic_language);
         ICONS.put("general.updates", R.drawable.ic_update);
         ICONS.put("general.info-actions", R.drawable.ic_info);

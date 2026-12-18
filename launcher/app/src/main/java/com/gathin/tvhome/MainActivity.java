@@ -2070,6 +2070,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) DeviceSpecs.markFirstFrame();  // how long Dempo Home took to open, for TV specifications
         updateHomeTabIndicator();
         if (hasFocus) showCardPrompt();
     }

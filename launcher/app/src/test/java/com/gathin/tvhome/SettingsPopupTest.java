@@ -264,6 +264,7 @@ public class SettingsPopupTest {
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.home-key>homekey.service"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.input-key"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.notification-access"},
+            {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.information"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.power"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.restart"},
             {NavigationState.TAB_DEVICE_SETTINGS, 0, "device.clear-cache"},
