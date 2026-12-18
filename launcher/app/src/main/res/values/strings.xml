@@ -1076,4 +1076,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="weather_aqi_desc_unhealthy">Tidak sehat: kurangi aktivitas luar ruangan yang berat.</string>
     <string name="weather_aqi_desc_very_unhealthy">Sangat tidak sehat: sebaiknya tetap di dalam ruangan.</string>
     <string name="weather_aqi_desc_hazardous">Berbahaya: hindari aktivitas luar ruangan.</string>
+    <string name="weather_air_quality_title">Kualitas Udara</string>
+    <string name="weather_uv_short">Indeks UV</string>
+    <string name="weather_sun_short">Terbit · Terbenam</string>
 </resources>

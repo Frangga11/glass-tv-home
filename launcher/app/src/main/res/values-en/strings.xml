@@ -1078,4 +1078,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="weather_aqi_desc_unhealthy">Unhealthy: limit hard activity outdoors.</string>
     <string name="weather_aqi_desc_very_unhealthy">Very unhealthy: better to stay indoors.</string>
     <string name="weather_aqi_desc_hazardous">Hazardous: avoid going outdoors.</string>
+    <string name="weather_air_quality_title">Air Quality</string>
+    <string name="weather_uv_short">UV index</string>
+    <string name="weather_sun_short">Sunrise · Sunset</string>
 </resources>

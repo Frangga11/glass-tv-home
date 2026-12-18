@@ -60,20 +60,14 @@ final class OnlineWallpapers {
             // Nature & Landscapes (Alam Semula Jadi - Pexels & Unsplash 4K)
             new WallpaperItem("https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=3840&h=2160&q=80",
                     "Moody Alpine Mountains", "Silhouetted mountain peaks under starry skies", "Landscape"),
-            new WallpaperItem("https://images.pexels.com/photos/1366919/pexels-photo-1366919.jpeg?auto=compress&cs=tinysrgb&w=3840&h=2160",
-                    "Moody Mountain Fog", "Mist rolling through dense mountain evergreen pine forest", "Landscape"),
             new WallpaperItem("https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=3840&h=2160&q=80",
                     "Dark Aurora Borealis", "Green atmospheric aurora dancing across arctic skies", "Nature"),
             new WallpaperItem("https://images.pexels.com/photos/1624496/pexels-photo-1624496.jpeg?auto=compress&cs=tinysrgb&w=3840&h=2160",
                     "Starry Night Over Pines", "Bright starry cosmos illuminating tall silhouette pine forest", "Nature"),
             new WallpaperItem("https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=3840&h=2160&q=80",
                     "Dark Misty Pine Forest", "Dense evergreen canopy cloaked in rolling fog", "Forest"),
-            new WallpaperItem("https://images.pexels.com/photos/1287145/pexels-photo-1287145.jpeg?auto=compress&cs=tinysrgb&w=3840&h=2160",
-                    "Serene Alpine Twilight", "Calm dusk sky casting reflections across quiet mountain lake", "Nature"),
             new WallpaperItem("https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=3840&h=2160&q=80",
                     "Moody Lake Twilight", "Still dark waters reflecting misty mountain ridges", "Landscape"),
-            new WallpaperItem("https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=3840&h=2160&q=80",
-                    "Dark Desert Dunes", "Shadows sweeping over desert dunes under the night sky", "Desert"),
             new WallpaperItem("https://images.pexels.com/photos/3408744/pexels-photo-3408744.jpeg?auto=compress&cs=tinysrgb&w=3840&h=2160",
                     "Majestic Snow Mountain Peak", "Crisp dramatic snow ridges against deep blue atmosphere", "Mountains"),
             new WallpaperItem("https://images.unsplash.com/photo-1508739773434-c26b3d09e071?auto=format&fit=crop&w=3840&h=2160&q=80",
@@ -90,8 +84,6 @@ final class OnlineWallpapers {
                     "Modern Glass Skyscraper", "Geometric glass architectural patterns rising into sky", "Architecture"),
             new WallpaperItem("https://images.pexels.com/photos/169647/pexels-photo-169647.jpeg?auto=compress&cs=tinysrgb&w=3840&h=2160",
                     "Cyberpunk Neon Night", "Futuristic high-density city streets glowing in vibrant magenta", "Cityscape"),
-            new WallpaperItem("https://images.unsplash.com/photo-1494548162494-384bba4ab999?auto=format&fit=crop&w=3840&h=2160&q=80",
-                    "Dark Foggy Suspension Bridge", "Golden Gate towers emerging through evening fog", "Architecture"),
 
             // Space & Astronomy (Angkasa & Kosmos - Unsplash 4K)
             new WallpaperItem("https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=3840&h=2160&q=80",
@@ -108,10 +100,6 @@ final class OnlineWallpapers {
                     "Deep Underwater Abyss", "Sunlight penetrating into the dark deep ocean", "Underwater"),
             new WallpaperItem("https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=3840&h=2160&q=80",
                     "Midnight Ocean Waves", "Deep blue waves crashing on a tranquil dark shore", "Oceans"),
-            new WallpaperItem("https://images.pexels.com/photos/1001682/pexels-photo-1001682.jpeg?auto=compress&cs=tinysrgb&w=3840&h=2160",
-                    "Deep Ocean Wave Crest", "Powerful sea water curling in turquoise deep shades", "Oceans"),
-            new WallpaperItem("https://images.pexels.com/photos/1032650/pexels-photo-1032650.jpeg?auto=compress&cs=tinysrgb&w=3840&h=2160",
-                    "Tropical Turquoise Deep Water", "Aerial view of calm ocean reef gradient", "Oceans"),
             new WallpaperItem("https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=3840&h=2160&q=80",
                     "Dark Ocean Trench", "Bioluminescent glow illuminating the deep ocean", "Underwater"),
             new WallpaperItem("https://images.pexels.com/photos/1295138/pexels-photo-1295138.jpeg?auto=compress&cs=tinysrgb&w=3840&h=2160",
@@ -158,8 +146,6 @@ final class OnlineWallpapers {
                     "Tekstur Hitam Tulen OLED", "Latar permukaan hitam arang minimalis khas untuk menjimatkan piksel OLED", "Minimalist_OLED"),
             new WallpaperItem("https://images.unsplash.com/photo-1508739773434-c26b3d09e071?auto=format&fit=crop&w=3840&h=2160&q=80",
                     "Gurun Basalt Hitam", "Bumi hitam gunung berapi dengan garisan ufuk tenang dan redup", "Minimalist_OLED"),
-            new WallpaperItem("https://images.unsplash.com/photo-1491557345352-5929e343eb89?auto=format&fit=crop&w=3840&h=2160&q=80",
-                    "Puncak Gunung Obsidian", "Puncak batu gunung tajam meredah awan ribut hitam dramatik", "Minimalist_OLED")
     };
 
     private OnlineWallpapers() {
