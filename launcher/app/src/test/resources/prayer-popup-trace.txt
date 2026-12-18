@@ -64,13 +64,13 @@ capacity 4
      62 View 4,5 18x18
   63 View 14,395 444x2
   64 LinearLayout 0,399 472x59 focusable "Azan, aktif"
-   65 LinearLayout 18,0 364x59
-    66 TextView 0,0 364x35 21.580952 'Azan'
-    67 TextView 0,35 364x24 16.0 'Notifikasi azan'
+   65 LinearLayout 18,0 390x59
+    66 TextView 0,0 390x35 21.580952 'Azan'
+    67 TextView 0,35 390x24 16.0 'Notifikasi azan'
    68 TextView 0,0 0x0 19.619047 ''
-   69 FrameLayout 382,10 72x39
-    70 View 2,2 68x35
-    71 View 6,7 24x24
+   69 FrameLayout 408,15 52x29
+    70 View 2,1 48x26
+    71 View 4,5 18x18
   72 View 14,458 444x2
   73 LinearLayout 0,462 472x55 focusable
    74 LinearLayout 18,0 244x55
@@ -154,13 +154,13 @@ capacity 6
      62 View 4,6 18x18
   63 View 14,402 444x2
   64 LinearLayout 0,406 472x60 focusable "Azan, aktif"
-   65 LinearLayout 18,0 364x60
-    66 TextView 0,0 364x35 22.0 'Azan'
-    67 TextView 0,35 364x25 16.0 'Notifikasi azan'
+   65 LinearLayout 18,0 390x60
+    66 TextView 0,0 390x35 22.0 'Azan'
+    67 TextView 0,35 390x25 16.0 'Notifikasi azan'
    68 TextView 0,0 0x0 20.0 ''
-   69 FrameLayout 382,10 72x40
-    70 View 2,2 68x36
-    71 View 6,8 24x24
+   69 FrameLayout 408,15 52x30
+    70 View 2,2 48x26
+    71 View 4,6 18x18
   72 View 14,466 444x2
   73 LinearLayout 0,470 472x56 focusable
    74 LinearLayout 18,0 244x56
@@ -178,3 +178,4 @@ capacity 6
    86 TextView 224,0 24x24 16.0 'OK Pilih . BACK Kembali.'
 keys 22+ma 22+ma 34+ma 34+ma 22+ma 22+ma 22+ma 34+ma 34+ma 49+ma 64+ma 49+ma 34+ma 22+ma 
 closed true btnHome
+

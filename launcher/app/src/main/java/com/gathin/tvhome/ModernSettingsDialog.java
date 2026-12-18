@@ -303,21 +303,38 @@ public final class ModernSettingsDialog {
             if (categoriesPlaced[0]) return;
             if (NavigationState.normalizeSettingsTab(activeTab[0]) != TAB_PROFILE || profilePage[0] != PROFILE_MAIN
                     || rightContent.getChildCount() < 2 || menuList.getChildCount() == 0) return;
+            // Search is centred on the page's title beside it (icon, title and line under it); Profile's top is
+            // level with the page's first box.
+            View pageTitle = rightContent.getChildAt(0);
             View firstBox = rightContent.getChildAt(1);
             View firstTab = menuList.getChildAt(0);
-            int[] box = new int[2], tabAt = new int[2];
+            int[] title = new int[2], box = new int[2], tabAt = new int[2], searchAt = new int[2];
+            pageTitle.getLocationInWindow(title);
             firstBox.getLocationInWindow(box);
             firstTab.getLocationInWindow(tabAt);
-            int shift = box[1] - tabAt[1];
-            if (Math.abs(shift) < 1) {
+            searchBox.getLocationInWindow(searchAt);
+            int searchShift = (title[1] + pageTitle.getHeight() / 2) - (searchAt[1] + searchBox.getHeight() / 2);
+            int tabShift = box[1] - tabAt[1];
+            if (Math.abs(searchShift) < 1 && Math.abs(tabShift) < 1) {
                 categoriesPlaced[0] = true;
                 return;
             }
+            LinearLayout.LayoutParams searchLp = (LinearLayout.LayoutParams) searchBox.getLayoutParams();
             ViewGroup.LayoutParams gap = categoriesTop.getLayoutParams();
-            int height = Math.max(0, gap.height + shift);
-            if (height == gap.height) return;
+            // Moving search moves the categories with it, so the gap takes the rest of Profile's move.
+            int newTop = Math.max(0, searchLp.topMargin + searchShift);
+            int moved = newTop - searchLp.topMargin;
+            int height = Math.max(0, gap.height + tabShift - moved);
+            if (newTop == searchLp.topMargin && height == gap.height) {
+                categoriesPlaced[0] = true;
+                return;
+            }
+            searchLp.topMargin = newTop;
             gap.height = height;
-            categoriesTop.post(() -> categoriesTop.setLayoutParams(gap));
+            categoriesTop.post(() -> {
+                searchBox.setLayoutParams(searchLp);
+                categoriesTop.setLayoutParams(gap);
+            });
         });
         int[] lastRenderedPage = new int[]{PROFILE_MAIN};
         int[] lastRenderedTab = new int[]{activeTab[0]};
