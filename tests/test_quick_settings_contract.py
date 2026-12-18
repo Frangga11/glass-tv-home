@@ -179,7 +179,7 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertIn("actions::openInputs", DIALOG)
         self.assertIn("@Override public void openInputs() {", MAIN)
         self.assertIn("showInputs();", MAIN)
-        self.assertIn("private void showInputs()", MAIN)
+        self.assertIn("void showInputs()", MAIN)
         self.assertIn("TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);", MAIN)
         self.assertIn("TvContract.buildChannelUriForPassthroughInput(inputId)", MAIN)
         self.assertIn("private void openInput(String inputId)", MAIN)
