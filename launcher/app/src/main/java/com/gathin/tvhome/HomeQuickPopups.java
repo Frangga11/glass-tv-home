@@ -77,7 +77,7 @@ final class HomeQuickPopups {
             activity.showCustomWallpaperManagerDialog(true);
         });
         LinearLayout title = HomePopupStyle.capsule(activity, "wallpaper.description", R.drawable.ic_info,
-                activity.getString(R.string.wallpaper_description_title), onOff(activity, activity.isWallpaperDescEnabled()));
+                activity.getString(R.string.wallpaper_title_short), onOff(activity, activity.isWallpaperDescEnabled()));
         ((TextView) title.getChildAt(1)).setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setOnClickListener(v -> {
             SoundEffects.playSelect();

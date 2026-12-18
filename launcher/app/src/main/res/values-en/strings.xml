@@ -1023,4 +1023,5 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="restart_tv_question_short">Running apps close, then the TV turns back on.</string>
     <string name="power_sleep_short">Sleep</string>
     <string name="power_hint_short">Sleep: the screen turns off; wake it with the remote.</string>
+    <string name="wallpaper_title_short">Title</string>
 </resources>

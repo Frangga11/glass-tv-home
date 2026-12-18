@@ -1021,4 +1021,5 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="restart_tv_question_short">Aplikasi yang berjalan ditutup, lalu TV menyala lagi.</string>
     <string name="power_sleep_short">Tidurkan</string>
     <string name="power_hint_short">Tidurkan: layar mati, nyalakan lagi dengan remote.</string>
+    <string name="wallpaper_title_short">Judul</string>
 </resources>
