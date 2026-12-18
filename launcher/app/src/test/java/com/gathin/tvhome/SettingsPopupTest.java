@@ -509,6 +509,14 @@ public class SettingsPopupTest {
         wd.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
         wd.layout(0, 0, 1920, 1080);
+        ViewGroup cell = (ViewGroup) ((ViewGroup) weather.findViewById(R.id.hourlyContainer)).getChildAt(0);
+        for (int i = 0; i < cell.getChildCount(); i++) {
+            View c = cell.getChildAt(i);
+            System.out.println("WXDBG " + c + " " + c.getWidth() + "x" + c.getHeight() + " vis=" + c.getVisibility()
+                    + (c instanceof TextView ? " '" + ((TextView) c).getText() + "' color=" + Integer.toHexString(((TextView) c).getCurrentTextColor()) + " size=" + ((TextView) c).getTextSize() : ""));
+        }
+        TextView chip = weather.findViewById(R.id.weatherAqiLabel);
+        System.out.println("WXDBG chip " + chip.getWidth() + " '" + chip.getText() + "' pad=" + chip.getPaddingLeft() + " scroll=" + chip.getScrollX());
         Bitmap shot = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
         wd.draw(new Canvas(shot));
         File pictures = new File("build/test-results/testReleaseUnitTest/popup");
