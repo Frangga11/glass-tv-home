@@ -39,7 +39,7 @@ public final class UserSwitchDialog {
 
         // Built as Quick Settings is under Settings: its glass, its type sizes, its cursor.
         LinearLayout root = HomePopupStyle.panel(activity, "profile.popup");
-        root.setMinimumWidth(px(density, 245));
+        root.setMinimumWidth(px(density, 268));  // "Batas waktu menonton" and its value fit
         HomePopupStyle.title(activity, root, R.drawable.ic_person, activity.getString(R.string.switch_user_title));
 
         LinearLayout profRow = new LinearLayout(activity);
