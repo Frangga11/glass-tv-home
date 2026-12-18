@@ -42,7 +42,7 @@ import java.util.List;
 public class SettingsPopupTest {
     private static final int[] TABS = {
             NavigationState.TAB_PROFILE, NavigationState.TAB_HOME_SCREEN, NavigationState.TAB_APPEARANCE,
-            NavigationState.TAB_PRAYER, NavigationState.TAB_STANDBY, NavigationState.TAB_DEVICE_SETTINGS,
+            NavigationState.TAB_STANDBY, NavigationState.TAB_DEVICE_SETTINGS,
             NavigationState.TAB_GENERAL};
 
     private ActivityController<HomeModesIntegrationTest.FocusReportingHome> controller;
@@ -244,8 +244,8 @@ public class SettingsPopupTest {
             {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper"},
             {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper>photos.delete-all"},
             {NavigationState.TAB_APPEARANCE, 0, "appearance.custom-wallpaper>photos.file."},
-            {NavigationState.TAB_PRAYER, 0, "prayer.azan"},
-            {NavigationState.TAB_PRAYER, 0, "prayer.azan>azan.sound"},
+            {NavigationState.TAB_GENERAL, 0, "prayer.azan"},
+            {NavigationState.TAB_GENERAL, 0, "prayer.azan>azan.sound"},
             {NavigationState.TAB_STANDBY, 2, "standby.shape"},
             {NavigationState.TAB_HOME_SCREEN, 1, "home.apps-order"},
             {NavigationState.TAB_HOME_SCREEN, 1, "home.apps-hide"},

@@ -35,7 +35,7 @@ import java.util.WeakHashMap;
  * <li>OPEN / CLOSE: a popup appears or goes; SIDE_OPEN / SIDE_CLOSE: the big Settings panel.</li>
  * <li>TAB: another Settings tab. BACK: Back that steps out without closing a window. LAUNCH: an app opens.</li>
  * </ul>
- * One press is one sound: sounds asked for together are held until the main thread is idle, and only the
+ * One press is one sound: sounds asked for together are held until the message that asked for them is done, and only the
  * most telling one plays (OK that opens a popup is heard as the popup opening, Cancel as it closing).
  */
 final class SoundEffects {
@@ -74,6 +74,7 @@ final class SoundEffects {
     /** Every sound asked for, heard or not: an arrow key that asked for none bumped. */
     private static long requests;
     private static long lastArrow = -1000;
+    private static final android.os.Handler MAIN = new android.os.Handler(Looper.getMainLooper());
     private static final Set<Window> ATTACHED = Collections.newSetFromMap(new WeakHashMap<>());
 
     private SoundEffects() { }
@@ -173,18 +174,18 @@ final class SoundEffects {
         if (!THEME_OFF.equalsIgnoreCase(theme)) play(CONFIRM);
     }
 
-    /** Asks for a sound; it plays when the main thread is idle, unless a more telling one was asked for too. */
+    /** Asks for a sound; it plays once the current message is handled, unless a more telling one was asked for too. */
     static void play(int kind) {
         if (kind < 0 || kind >= sounds.length) return;
         requests++;
         if (Looper.myLooper() != Looper.getMainLooper()) return;
         if (pending < 0) {
             pending = kind;
-            Looper.myQueue().addIdleHandler(() -> {
+            // Right after the message that asked: a key press and the focus moves it causes ask together.
+            MAIN.post(() -> {
                 int chosen = pending;
                 pending = -1;
                 sound(chosen);
-                return false;
             });
         } else if (RANK[kind] >= RANK[pending]) {
             pending = kind;
