@@ -152,7 +152,9 @@ final class StandbyGlass extends Drawable {
         Drawable shown = picture.getDrawable();
         Bitmap blurred = BLURRED.get(shown);
         int w = Math.max(1, picture.getWidth() / SHRINK), h = Math.max(1, picture.getHeight() / SHRINK);
-        if (blurred != null && blurred.getWidth() == w && blurred.getHeight() == h) return blurred;
+        if (blurred != null && blurred.getWidth() == Math.max(1, w * 6) && blurred.getHeight() == Math.max(1, h * 6)) {
+            return blurred;
+        }
         // Drawn at a sixth of its size, then halved twice: each halving averages, so the result is smooth.
         int w6 = Math.max(1, w * 4), h6 = Math.max(1, h * 4);
         Bitmap start = Bitmap.createBitmap(w6, h6, Bitmap.Config.ARGB_8888);
@@ -160,9 +162,12 @@ final class StandbyGlass extends Drawable {
         small.scale(w6 / (float) picture.getWidth(), h6 / (float) picture.getHeight());
         picture.draw(small);
         Bitmap half = Bitmap.createScaledBitmap(start, Math.max(1, w * 2), Math.max(1, h * 2), true);
-        blurred = Bitmap.createScaledBitmap(half, w, h, true);
+        Bitmap tiny = Bitmap.createScaledBitmap(half, w, h, true);
+        // Stretched back to a quarter of the screen here, smoothly, so drawing it never shows its pixels.
+        blurred = Bitmap.createScaledBitmap(tiny, Math.max(1, w * 6), Math.max(1, h * 6), true);
         if (half != start) start.recycle();
-        if (blurred != half) half.recycle();
+        if (tiny != half) half.recycle();
+        if (blurred != tiny) tiny.recycle();
         BLURRED.put(shown, blurred);
         BRIGHTNESS.put(blurred, brightness(blurred));
         return blurred;

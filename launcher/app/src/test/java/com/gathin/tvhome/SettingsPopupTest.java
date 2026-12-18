@@ -447,6 +447,7 @@ public class SettingsPopupTest {
                     settle();
                     View stand = home.findViewById(R.id.nightstandRoot);
                     android.widget.ImageView picture = stand.findViewById(R.id.nightstandWallpaper);
+                    if ("light".equals(light)) picture.setImageResource(R.drawable.standby_family_wallpaper);
                     if ("dark".equals(light) || "night".equals(light)) picture.setImageBitmap(dark);
                     if ("busy".equals(light)) picture.setImageBitmap(busy);
                     settle();

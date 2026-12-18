@@ -126,88 +126,88 @@ final class StandbyWidgetLayoutController {
         float d = p.density;
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(dp(d, 26), dp(d, 12), dp(d, 14), dp(d, 12));
-        glass(root, p, 48, false);
-        size(root, Math.min(dp(d, 1100), screenWidth(c) - dp(d, 48)), dp(d, 96));
+        root.setPadding(dp(d, 22), dp(d, 8), dp(d, 10), dp(d, 8));
+        glass(root, p, 40, false);
+        size(root, Math.min(dp(d, 880), screenWidth(c) - dp(d, 40)), dp(d, 78));
 
-        p.clock = clock(c, 50f);
+        p.clock = clock(c, 44f);
         root.addView(p.clock, wrap());
-        root.addView(rule(c, d, true), ruleLp(d, true, 52, 14));
+        root.addView(rule(c, d, true), ruleLp(d, true, 44, 11));
         LinearLayout dates = stack(c, Gravity.START);
-        p.day = text(c, 17f, true);
-        p.date = text(c, 14f, false);
-        p.hijri = text(c, 12.5f, true);
+        p.day = text(c, 14f, true);
+        p.date = text(c, 12f, false);
+        p.hijri = text(c, 11f, true);
         dates.addView(p.day);
         dates.addView(p.date, topGap(d, 2));
         dates.addView(p.hijri, topGap(d, 2));
-        root.addView(dates, new LinearLayout.LayoutParams(dp(d, 190), -2));
-        root.addView(rule(c, d, true), ruleLp(d, true, 52, 12));
+        root.addView(dates, wrap());
+        root.addView(rule(c, d, true), ruleLp(d, true, 44, 10));
 
         // The next prayer, in a lighter pane of its own.
         LinearLayout next = new LinearLayout(c);
         next.setGravity(Gravity.CENTER_VERTICAL);
-        next.setPadding(dp(d, 12), 0, dp(d, 16), 0);
-        glass(next, p, 22, true);
-        p.mosque = mosque(c, d, 34);
-        next.addView(p.mosque, new LinearLayout.LayoutParams(dp(d, 34), dp(d, 34)));
+        next.setPadding(dp(d, 10), 0, dp(d, 12), 0);
+        glass(next, p, 18, true);
+        p.mosque = mosque(c, d, 26);
+        next.addView(p.mosque, new LinearLayout.LayoutParams(dp(d, 26), dp(d, 26)));
         LinearLayout words = stack(c, Gravity.START);
-        p.nextName = text(c, 17f, true);
-        p.nextIn = text(c, 14f, true);
+        p.nextName = text(c, 14f, true);
+        p.nextIn = text(c, 12f, true);
         words.addView(p.nextName);
-        words.addView(p.nextIn, topGap(d, 3));
+        words.addView(p.nextIn, topGap(d, 2));
         LinearLayout.LayoutParams wordsLp = new LinearLayout.LayoutParams(-2, -2);
-        wordsLp.setMarginStart(dp(d, 10));
+        wordsLp.setMarginStart(dp(d, 8));
         next.addView(words, wordsLp);
-        root.addView(next, new LinearLayout.LayoutParams(-2, dp(d, 66)));
-        root.addView(rule(c, d, true), ruleLp(d, true, 52, 12));
+        root.addView(next, new LinearLayout.LayoutParams(-2, dp(d, 54)));
+        root.addView(rule(c, d, true), ruleLp(d, true, 44, 8));
 
-        LinearLayout schedule = scheduleRow(c, p, 14f, 21f, 4, 64);
+        LinearLayout schedule = scheduleRow(c, p, 12f, 18f, 0, 54);
         root.addView(schedule, new LinearLayout.LayoutParams(0, -1, 1f));
     }
 
     /** A panel at the side: time and dates, the countdown, the prayers one under the other, the weather. */
     private static void buildColumn(Context c, LinearLayout root, Parts p) {
         float d = p.density;
-        root.setPadding(dp(d, 18), dp(d, 16), dp(d, 18), dp(d, 14));
-        glass(root, p, 30, false);
-        size(root, dp(d, 380), -2);
+        root.setPadding(dp(d, 14), dp(d, 12), dp(d, 14), dp(d, 10));
+        glass(root, p, 24, false);
+        size(root, dp(d, 300), -2);
 
         LinearLayout header = new LinearLayout(c);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        p.clock = clock(c, 52f);
+        p.clock = clock(c, 42f);
         header.addView(p.clock, wrap());
-        header.addView(rule(c, d, true), ruleLp(d, true, 54, 14));
+        header.addView(rule(c, d, true), ruleLp(d, true, 44, 10));
         LinearLayout dates = stack(c, Gravity.START);
-        p.day = text(c, 17f, true);
-        p.date = text(c, 14f, false);
-        p.hijri = text(c, 12.5f, true);
+        p.day = text(c, 14f, true);
+        p.date = text(c, 11.5f, false);
+        p.hijri = text(c, 10.5f, true);
         dates.addView(p.day);
         dates.addView(p.date, topGap(d, 2));
         dates.addView(p.hijri, topGap(d, 2));
         header.addView(dates, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
-        root.addView(diamond(c, d), diamondLp(d, 220, 10, 10));
+        root.addView(diamond(c, d), diamondLp(d, 180, 7, 7));
 
-        root.addView(countdownPane(c, p, 17f, 26), new LinearLayout.LayoutParams(-1, dp(d, 50)));
+        root.addView(countdownPane(c, p, 13.5f, 20), new LinearLayout.LayoutParams(-1, dp(d, 38)));
 
         LinearLayout list = stack(c, Gravity.CENTER);
         for (int i = 0; i < 5; i++) {
             LinearLayout line = new LinearLayout(c);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setPadding(dp(d, 16), 0, dp(d, 16), 0);
-            p.labels[i] = text(c, 18f, false);
-            p.times[i] = text(c, 19f, true);
+            line.setPadding(dp(d, 13), 0, dp(d, 13), 0);
+            p.labels[i] = text(c, 15f, false);
+            p.times[i] = text(c, 15.5f, true);
             line.addView(p.labels[i], new LinearLayout.LayoutParams(0, -2, 1f));
             line.addView(p.times[i], wrap());
             p.cells[i] = line;
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(d, 38));
-            lp.topMargin = dp(d, i == 0 ? 8 : 3);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(d, 30));
+            lp.topMargin = dp(d, i == 0 ? 6 : 2);
             list.addView(line, lp);
         }
         root.addView(list, new LinearLayout.LayoutParams(-1, -2));
-        p.weather = text(c, 13f, false);
+        p.weather = text(c, 11.5f, false);
         p.weather.setGravity(Gravity.CENTER);
-        root.addView(p.weather, topGap(d, 10));
+        root.addView(p.weather, topGap(d, 8));
     }
 
     /** Large in the middle: the time over a glass band of the five prayers, and the countdown under it. */
@@ -216,80 +216,80 @@ final class StandbyWidgetLayoutController {
         root.setPadding(dp(d, 8), dp(d, 8), dp(d, 8), dp(d, 8));
         root.setBackground(null);
         root.setElevation(0f);
-        size(root, Math.min(dp(d, 820), screenWidth(c) - dp(d, 48)), -2);
+        size(root, Math.min(dp(d, 620), screenWidth(c) - dp(d, 40)), -2);
 
         LinearLayout header = new LinearLayout(c);
         header.setGravity(Gravity.CENTER);
-        p.clock = clock(c, 104f);
+        p.clock = clock(c, 92f);
         header.addView(p.clock, wrap());
-        header.addView(rule(c, d, true), ruleLp(d, true, 96, 22));
+        header.addView(rule(c, d, true), ruleLp(d, true, 84, 18));
         LinearLayout dates = stack(c, Gravity.START);
-        p.day = text(c, 17f, true);
+        p.day = text(c, 14f, true);
         p.day.setLetterSpacing(0.16f);
-        p.date = text(c, 22f, true);
-        p.hijri = text(c, 18f, true);
-        p.weather = text(c, 15f, false);
+        p.date = text(c, 18f, true);
+        p.hijri = text(c, 15f, true);
+        p.weather = text(c, 12.5f, false);
         dates.addView(p.day);
         dates.addView(p.date, topGap(d, 4));
         dates.addView(p.hijri, topGap(d, 4));
         dates.addView(p.weather, topGap(d, 4));
         header.addView(dates, wrap());
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
-        root.addView(diamond(c, d), diamondLp(d, 380, 12, 16));
+        root.addView(diamond(c, d), diamondLp(d, 300, 8, 12));
 
-        LinearLayout band = scheduleRow(c, p, 17f, 29f, 6, 78);
-        band.setPadding(dp(d, 14), dp(d, 8), dp(d, 14), dp(d, 8));
-        glass(band, p, 34, false);
-        root.addView(band, new LinearLayout.LayoutParams(-1, dp(d, 96)));
+        LinearLayout band = scheduleRow(c, p, 14f, 24f, 4, 62);
+        band.setPadding(dp(d, 10), dp(d, 6), dp(d, 10), dp(d, 6));
+        glass(band, p, 28, false);
+        root.addView(band, new LinearLayout.LayoutParams(-1, dp(d, 76)));
 
         LinearLayout line = new LinearLayout(c);
         line.setGravity(Gravity.CENTER);
-        p.mosque = mosque(c, d, 34);
-        line.addView(p.mosque, new LinearLayout.LayoutParams(dp(d, 34), dp(d, 34)));
-        p.countdown = text(c, 23f, true);
+        p.mosque = mosque(c, d, 28);
+        line.addView(p.mosque, new LinearLayout.LayoutParams(dp(d, 28), dp(d, 28)));
+        p.countdown = text(c, 19f, true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
-        lp.setMarginStart(dp(d, 12));
+        lp.setMarginStart(dp(d, 10));
         line.addView(p.countdown, lp);
-        root.addView(line, topGap(d, 16));
+        root.addView(line, topGap(d, 12));
     }
 
     /** A card for a corner: countdown, dates, time, weather and air quality, the day's prayers. */
     private static void buildCompact(Context c, LinearLayout root, Parts p) {
         float d = p.density;
-        root.setPadding(dp(d, 14), dp(d, 14), dp(d, 14), dp(d, 12));
-        glass(root, p, 28, false);
-        size(root, dp(d, 360), -2);
+        root.setPadding(dp(d, 12), dp(d, 12), dp(d, 12), dp(d, 10));
+        glass(root, p, 24, false);
+        size(root, dp(d, 290), -2);
 
-        root.addView(countdownPane(c, p, 15f, 20), new LinearLayout.LayoutParams(-1, dp(d, 42)));
-        p.date = text(c, 15f, true);
+        root.addView(countdownPane(c, p, 12.5f, 17), new LinearLayout.LayoutParams(-1, dp(d, 34)));
+        p.date = text(c, 13f, true);
         p.date.setGravity(Gravity.CENTER);
-        root.addView(p.date, topGap(d, 10));
-        p.hijri = text(c, 12.5f, true);
+        root.addView(p.date, topGap(d, 8));
+        p.hijri = text(c, 11f, true);
         p.hijri.setGravity(Gravity.CENTER);
         root.addView(p.hijri, topGap(d, 3));
-        p.clock = clock(c, 64f);
+        p.clock = clock(c, 54f);
         p.clock.setGravity(Gravity.CENTER);
         root.addView(p.clock, topGap(d, 2));
 
         LinearLayout metrics = new LinearLayout(c);
-        p.weather = text(c, 15f, true);
-        p.aqi = text(c, 15f, true);
+        p.weather = text(c, 13f, true);
+        p.aqi = text(c, 13f, true);
         for (TextView metric : new TextView[]{p.weather, p.aqi}) {
             metric.setGravity(Gravity.CENTER);
             metric.setPadding(dp(d, 6), 0, dp(d, 6), 0);
             glass(metric, p, 16, true);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(d, 44), 1f);
-            if (metrics.getChildCount() > 0) lp.setMarginStart(dp(d, 8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(d, 36), 1f);
+            if (metrics.getChildCount() > 0) lp.setMarginStart(dp(d, 6));
             metrics.addView(metric, lp);
         }
         root.addView(metrics, topGap(d, 8));
 
-        TextView title = text(c, 13f, true);
+        TextView title = text(c, 11.5f, true);
         title.setText(R.string.standby_prayer_schedule_title);
         title.setGravity(Gravity.CENTER);
         p.extra.add(title);
-        root.addView(title, topGap(d, 12));
-        root.addView(scheduleRow(c, p, 12.5f, 16f, 2, 50), new LinearLayout.LayoutParams(-1, dp(d, 52)));
+        root.addView(title, topGap(d, 9));
+        root.addView(scheduleRow(c, p, 10.5f, 13.5f, 0, 40), new LinearLayout.LayoutParams(-1, dp(d, 42)));
     }
 
     // ---- Filling in -------------------------------------------------------------------------------------
