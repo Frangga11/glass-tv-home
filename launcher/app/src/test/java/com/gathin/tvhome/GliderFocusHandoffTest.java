@@ -65,7 +65,7 @@ public class GliderFocusHandoffTest {
     public void screenTargetsIgnoreTheGridsEarlierScrolling() {
         Context context = RuntimeEnvironment.getApplication();
         Glider glider = new Glider(context, false);
-        glider.moveToVisualImmediately(100f, 200f, 220f, 320f, 20f);
+        glider.appearAt(100f, 200f, 220f, 320f, 20f);
         glider.scrolled(300f);  // the Grid scrolled a row and a half while a tile had focus
         float[] shape = new float[5];
 

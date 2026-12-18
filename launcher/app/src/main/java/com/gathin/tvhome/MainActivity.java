@@ -258,7 +258,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     /** The Inputs or Module cards dropdown while one is open, so onPause can close it. */
     private PopupWindow openPopup;
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    final Handler handler = new Handler(Looper.getMainLooper());
     /** Rotating wallpaper (Config.wallpapers), the view that shows it and the bitmap on screen. */
     private List<File> wallpapers = Collections.emptyList();
     private long wallpaperIntervalMs;
@@ -1393,7 +1393,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         Backdrop.update(bmp, dm.widthPixels, dm.heightPixels, placesMode ? 0xFF7A7A7A : 0, wallDecoder, handler);
     }
 
-    private int getWallpaperIntervalMinutes() {
+    int getWallpaperIntervalMinutes() {
         return getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).getInt("wallpaper_interval_minutes", 5);
     }
 
@@ -1409,7 +1409,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         return min * 60_000L;
     }
 
-    private boolean isWallpaperDescEnabled() {
+    boolean isWallpaperDescEnabled() {
         return getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).getBoolean("show_wallpaper_desc", true);
     }
 
@@ -5755,16 +5755,16 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 showInputs();
             }
             @Override public void restart() {
-                showRestartDialog();
+                HomeQuickPopups.restart(MainActivity.this);
             }
             @Override public void chooseLanguage() {
-                showLanguageDialog();
+                HomeQuickPopups.language(MainActivity.this);
             }
             @Override public void openPowerMenu() {
-                showTurnOffDialog();
+                HomeQuickPopups.power(MainActivity.this);
             }
             @Override public void cleanCache() {
-                showCleanTvCacheDialog();
+                HomeQuickPopups.cache(MainActivity.this);
             }
             @Override public void nextPhoto() {
                 showNextWallpaperFromSettings();
@@ -5773,7 +5773,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 showWallpaperIntervalDialog(false);
             }
             @Override public void manageWallpaper() {
-                showWallpaperDialog();
+                HomeQuickPopups.wallpaper(MainActivity.this);
             }
             @Override public void openGlassSettings() {
                 showSettingsPopup();
@@ -5892,7 +5892,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
-    private void applyLanguage(String chosenLang, String currentLang) {
+    void applyLanguage(String chosenLang, String currentLang) {
         boolean languageChanged = !chosenLang.equalsIgnoreCase(currentLang);
         if (languageChanged && getIntent() != null) {
             // Reopen Settings after recreation; its selected tab is persisted by B01.
@@ -6035,7 +6035,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         }).show(SettingsSheet.QUESTION_WIDTH_DP);
     }
 
-    private void showCacheResult(long bytesFreed, int percentBefore, int percentAfter, boolean systemTrimmed) {
+    void showCacheResult(long bytesFreed, int percentBefore, int percentAfter, boolean systemTrimmed) {
         SoundEffects.playSelect();
         SettingsSheet sheet = new SettingsSheet(this, R.drawable.ic_clean, getString(R.string.cache_result_title), null);
         sheet.facts(getString(R.string.cache_result_title), new String[][]{
@@ -6348,7 +6348,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     private TextView qrUrlText;
 
     /** Keeps retired or unknown wallpaper selections compatible with the current catalog. */
-    private String getActiveWallpaperCategory() {
+    String getActiveWallpaperCategory() {
         android.content.SharedPreferences prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE);
         String category = prefs.getString("active_category", "Default");
         if (!isSupportedWallpaperCategory(category)) {
@@ -6411,17 +6411,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     /** Compact three-action control center used by Quick Control. */
+    /** Quick Settings' wallpaper popup: everything about the wallpaper in one place under Settings. */
     void showWallpaperDialog() {
-        WallpaperSettingsDialog.show(this, new WallpaperSettingsDialog.Actions() {
-            @Override public void openCollection() { showWallpaperCollectionDialog(); }
-            @Override public void openInterval() { showWallpaperIntervalDialog(); }
-            @Override public void showNext() { showNextWallpaperFromSettings(); }
-            @Override public boolean isShuffleEnabled() {
-                return getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).getBoolean("shuffle_mode", true);
-            }
-            @Override public String intervalSummary() { return getWallpaperIntervalSummary(); }
-            @Override public void toggleShuffle() { toggleWallpaperShuffleFromSettings(); }
-        });
+        HomeQuickPopups.wallpaper(this);
     }
 
     /** Full Appearance > Wallpaper management entry points; they never reopen Quick Control. */
@@ -6437,7 +6429,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         showCustomWallpaperManagerDialog(false);
     }
 
-    private void toggleWallpaperShuffleFromSettings() {
+    void toggleWallpaperShuffleFromSettings() {
         android.content.SharedPreferences prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE);
         boolean enabled = !prefs.getBoolean("shuffle_mode", true);
         prefs.edit().putBoolean("shuffle_mode", enabled).remove("shuffle_cycle")
@@ -6446,7 +6438,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 Toast.LENGTH_SHORT);
     }
 
-    private void showNextWallpaperFromSettings() {
+    void showNextWallpaperFromSettings() {
         if (wallpapers == null || wallpapers.isEmpty()) {
             TvFeedback.show(this, R.string.default_wallpaper_missing, Toast.LENGTH_SHORT);
             return;
@@ -6472,7 +6464,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
     }
 
     /** What each collection is called in the app's language; the keys are internal. */
-    private String wallpaperCollectionName(String category) {
+    String wallpaperCollectionName(String category) {
         int name = "Natural".equalsIgnoreCase(category) ? R.string.wallpaper_natural
                 : "Skyscraper".equalsIgnoreCase(category) ? R.string.wallpaper_skyscraper
                 : "Space".equalsIgnoreCase(category) ? R.string.wallpaper_space
@@ -6487,7 +6479,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         return wallpaperCollectionName(getActiveWallpaperCategory());
     }
 
-    private File[] uploadedWallpapers() {
+    File[] uploadedWallpapers() {
         File[] files = new File(getFilesDir(), "custom_wallpapers")
                 .listFiles((dir, name) -> UploadFilePolicy.isSafeStoredImageName(name));
         if (files == null) return new File[0];
@@ -6522,7 +6514,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
-    private void showWallpaperDescription(boolean shown) {
+    void showWallpaperDescription(boolean shown) {
         setWallpaperDescEnabled(shown);
         if (heroShelf == null) return;
         if (!shown) {
@@ -6561,7 +6553,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         sheet.show(SettingsSheet.LIST_WIDTH_DP);
     }
 
-    private void applyWallpaperInterval(int minutes) {
+    void applyWallpaperInterval(int minutes) {
         getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).edit()
                 .putInt("wallpaper_interval_minutes", minutes)
                 .apply();
@@ -6763,7 +6755,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         }
     }
 
-    private void switchWallpaperCategory(String category) {
+    void switchWallpaperCategory(String category) {
         getSharedPreferences("wallpaper_prefs", MODE_PRIVATE).edit().putString("active_category", category).apply();
         String displayLabel = wallpaperCollectionName(category);
         TvFeedback.show(this, getString(R.string.wallpaper_category_selected, displayLabel), Toast.LENGTH_SHORT);
@@ -7348,7 +7340,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         showCustomWallpaperManagerDialog(true);
     }
 
-    private void showCustomWallpaperManagerDialog(boolean returnToQuickControl) {
+    void showCustomWallpaperManagerDialog(boolean returnToQuickControl) {
         File[] files = uploadedWallpapers();
         android.content.SharedPreferences prefs = getSharedPreferences("wallpaper_prefs", MODE_PRIVATE);
         boolean ownActive = "Custom".equalsIgnoreCase(getActiveWallpaperCategory());
@@ -7809,7 +7801,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
      * it. Here Home's own focus shape glides from the pill to the first row, the way it glides into
      * the dock's tray, and the menu's glass paints it over itself.
      */
-    private void showInputs() {
+    void showInputs() {
         if (openMenu != null) return;
         SoundEffects.playSelect();
         View anchor = btnInputs;

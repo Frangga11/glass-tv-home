@@ -1006,4 +1006,21 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="watch_timer_continue_free_summary">No limit until the TV is turned off. Then the timer rules apply again.</string>
     <string name="watch_timer_continue_free_given">Watching without a timer until the TV is turned off.</string>
     <string name="duration_minutes_short">%1$d min</string>
+    <string name="wallpaper_order_label">Order</string>
+    <string name="wallpaper_order_random">Random</string>
+    <string name="wallpaper_order_sequential">In order</string>
+    <string name="wallpaper_next_action">Next</string>
+    <string name="wallpaper_change_every">Change every</string>
+    <string name="wallpaper_collection_short">Collection</string>
+    <string name="cache_question_short">Temporary files are removed. Accounts and app data stay safe.</string>
+    <string name="cache_free_short">%1$s free of %2$s</string>
+    <string name="cache_freed_short">Freed</string>
+    <string name="cache_used_short">Used</string>
+    <string name="cache_system_short">System cache</string>
+    <string name="cache_nothing_short">Already clean</string>
+    <string name="cache_system_done_short">Cleaned</string>
+    <string name="cache_system_skipped_short">Skipped</string>
+    <string name="restart_tv_question_short">Running apps close, then the TV turns back on.</string>
+    <string name="power_sleep_short">Sleep</string>
+    <string name="power_hint_short">Sleep: the screen turns off; wake it with the remote.</string>
 </resources>

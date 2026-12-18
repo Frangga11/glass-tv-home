@@ -87,7 +87,7 @@ final class TvUiTokens {
     static final int SETTINGS_COLUMN_GAP_DP = 18;
     static final int SETTINGS_HEADER_HEIGHT_DP = 40;
     static final int SETTINGS_FOOTER_HEIGHT_DP = 22;
-    static final int SETTINGS_HOME_SCRIM = 0xB80B1117; // Home steps back while its settings are open
+    static final int SETTINGS_HOME_SCRIM = 0x6B0B1117; // Home steps back while its settings are open
     static final int SETTINGS_PANEL_SHADE = 0x52151D25; // the header capsules' dark glass, for long texts
     static final int SETTINGS_CURSOR = 0xFF5CC8FF; // the only blue in the popup: where the remote is
     static final int SETTINGS_SWITCH_OFF = 0xFF8B98A5;

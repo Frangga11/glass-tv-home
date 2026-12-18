@@ -1002,4 +1002,21 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="watch_timer_continue_free_summary">Tanpa batas sampai TV dimatikan. Setelah itu aturan timer berlaku lagi.</string>
     <string name="watch_timer_continue_free_given">Lanjut menonton tanpa timer sampai TV dimatikan.</string>
     <string name="duration_minutes_short">%1$d mnt</string>
+    <string name="wallpaper_order_label">Urutan</string>
+    <string name="wallpaper_order_random">Acak</string>
+    <string name="wallpaper_order_sequential">Berurutan</string>
+    <string name="wallpaper_next_action">Berikutnya</string>
+    <string name="wallpaper_change_every">Ganti tiap</string>
+    <string name="wallpaper_collection_short">Koleksi</string>
+    <string name="cache_question_short">Berkas sementara dihapus. Akun dan data aplikasi tetap aman.</string>
+    <string name="cache_free_short">Ruang kosong %1$s dari %2$s</string>
+    <string name="cache_freed_short">Dibebaskan</string>
+    <string name="cache_used_short">Terpakai</string>
+    <string name="cache_system_short">Cache sistem</string>
+    <string name="cache_nothing_short">Sudah bersih</string>
+    <string name="cache_system_done_short">Dibersihkan</string>
+    <string name="cache_system_skipped_short">Dilewati</string>
+    <string name="restart_tv_question_short">Aplikasi yang berjalan ditutup, lalu TV menyala lagi.</string>
+    <string name="power_sleep_short">Tidurkan</string>
+    <string name="power_hint_short">Tidurkan: layar mati, nyalakan lagi dengan remote.</string>
 </resources>

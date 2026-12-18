@@ -34,7 +34,7 @@ class WallpaperDeleteFailureFeedbackTest(unittest.TestCase):
         self.assertIn("R.string.wallpaper_delete_failed", action)
 
     def test_every_deletion_asks_first_and_starts_on_cancel(self):
-        popups = self.main[self.main.index("private void showCustomWallpaperManagerDialog("):
+        popups = self.main[self.main.index("void showCustomWallpaperManagerDialog(boolean"):
                            self.main.index("private void deleteUploadedWallpaper(")]
         self.assertEqual(popups.count("SettingsSheet.question("), 3)
         self.assertEqual(popups.count(".focusCancel()"), 3)

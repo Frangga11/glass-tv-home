@@ -1340,10 +1340,15 @@ public final class ModernSettingsDialog {
         View scrim = new View(activity);
         scrim.setBackgroundColor(TvUiTokens.SETTINGS_HOME_SCRIM);
         scrim.setTag("settings.scrim");
+        // Home softens behind the popup instead of going dark at once: a light veil that fades in with it.
+        scrim.setAlpha(0f);
         homeRoot.addView(scrim, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        scrim.animate().alpha(1f).setDuration(220)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
         dialog.setOnDismissListener(d -> {
-            homeRoot.removeView(scrim);
+            scrim.animate().cancel();
+            scrim.animate().alpha(0f).setDuration(160).withEndAction(() -> homeRoot.removeView(scrim)).start();
             if (focusListener[0] != null && root.getViewTreeObserver().isAlive()) {
                 root.getViewTreeObserver().removeOnGlobalFocusChangeListener(focusListener[0]);
             }
@@ -1359,6 +1364,13 @@ public final class ModernSettingsDialog {
             if (hasFocus) refreshValues(rightContent);
         });
         applyPopupTextShadow(root, density);
+        // The theme's 70% dimming is switched off before the first frame: it flashed the screen black
+        // for a moment before the lighter veil above took over.
+        android.view.Window settingsWindow = dialog.getWindow();
+        if (settingsWindow != null) {
+            settingsWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            settingsWindow.setDimAmount(0f);
+        }
         dialog.show();
 
         // Every move of the cursor is heard here too, as it is on the home screen.

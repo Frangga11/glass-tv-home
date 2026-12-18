@@ -120,6 +120,12 @@ final class HomePopupStyle {
      */
     static AlertDialog show(MainActivity activity, LinearLayout panel, View[] controls, View first,
                             Runnable onDismiss) {
+        return show(activity, panel, controls, first, onDismiss, R.id.btnCandyBox);
+    }
+
+    /** As {@link #show}, under the navigation capsule {@code anchorId} (Settings for Quick Settings' popups). */
+    static AlertDialog show(MainActivity activity, LinearLayout panel, View[] controls, View first,
+                            Runnable onDismiss, int anchorId) {
         float density = activity.getResources().getDisplayMetrics().density;
         AlertDialog dialog = new AlertDialog.Builder(activity, R.style.Theme_TvHome_GlassDialog).setView(panel).create();
         Window window = dialog.getWindow();
@@ -160,7 +166,7 @@ final class HomePopupStyle {
             window.setAttributes(params);
         }
         // In its place before it shows, so it appears there instead of moving there.
-        UserSwitchDialog.anchorUnderProfile(activity, dialog, panel);
+        UserSwitchDialog.anchorUnder(activity, dialog, panel, anchorId);
         dialog.show();
         return dialog;
     }
@@ -176,6 +182,64 @@ final class HomePopupStyle {
         int animation = theme.getResourceId(0, 0);
         theme.recycle();
         if (animation != 0) window.setWindowAnimations(animation);
+    }
+
+    /** A capsule whose label is centred, for buttons and choices laid side by side. */
+    static LinearLayout button(MainActivity activity, String tag, int icon, CharSequence label) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        LinearLayout button = capsule(activity, tag, icon, label, null);
+        button.setGravity(Gravity.CENTER);
+        TextView name = (TextView) button.getChildAt(button.getChildCount() - 1);
+        name.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        name.setTypeface(name.getTypeface(), Typeface.BOLD);
+        button.setPadding(px(density, 8), 0, px(density, 8), 0);
+        return button;
+    }
+
+    /** A row of equal capsules with the popup's gap between them. */
+    static LinearLayout row(MainActivity activity, LinearLayout panel, View... cells) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        for (View cell : cells) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, px(density, CAPSULE_HEIGHT_DP), 1f);
+            if (row.getChildCount() > 0) lp.setMarginStart(px(density, GAP_DP));
+            row.addView(cell, lp);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(density, GAP_DP);
+        panel.addView(row, lp);
+        return row;
+    }
+
+    /** One or two lines of plain words under the title, 12sp, in the secondary colour. */
+    static TextView note(MainActivity activity, LinearLayout panel, CharSequence words) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        TextView note = text(activity, words, 12f, TvUiTokens.TEXT_SECONDARY, Typeface.NORMAL);
+        note.setLineSpacing(px(density, 2), 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(density, 2);
+        lp.bottomMargin = px(density, 3);
+        lp.setMarginStart(px(density, 2));
+        panel.addView(note, lp);
+        return note;
+    }
+
+    /** A small heading inside a popup, 11sp in capitals. */
+    static TextView section(MainActivity activity, LinearLayout panel, CharSequence words) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        TextView label = text(activity, String.valueOf(words).toUpperCase(java.util.Locale.getDefault()),
+                SMALL_SP - 1f, TvUiTokens.TEXT_SECONDARY, Typeface.BOLD);
+        label.setLetterSpacing(0.08f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = px(density, 7);
+        lp.setMarginStart(px(density, 2));
+        panel.addView(label, lp);
+        return label;
     }
 
     static int px(float density, float dp) {

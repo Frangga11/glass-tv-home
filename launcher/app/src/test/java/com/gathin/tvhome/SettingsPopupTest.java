@@ -537,6 +537,34 @@ public class SettingsPopupTest {
         settle();
     }
 
+    /** Quick Settings' own popups hang under Settings, undimmed, wide and low, in the home popups' look. */
+    @Test public void quickSettingsPopupsAreCompact() throws Exception {
+        String[] names = {"wallpaper", "restart", "power", "language", "cache", "cache-result"};
+        for (String name : names) {
+            AlertDialog popup;
+            switch (name) {
+                case "wallpaper": popup = HomeQuickPopups.wallpaper(home); break;
+                case "restart": popup = HomeQuickPopups.restart(home); break;
+                case "power": popup = HomeQuickPopups.power(home); break;
+                case "language": popup = HomeQuickPopups.language(home); break;
+                case "cache": popup = HomeQuickPopups.cache(home); break;
+                default: popup = HomeQuickPopups.cacheResult(home, 123_456_789L, 64, 58, false); break;
+            }
+            settle();
+            if (popup == null) popup = ShadowAlertDialog.getLatestAlertDialog();
+            assertEquals(name, 0f, popup.getWindow().getAttributes().dimAmount, 0.001f);
+            int height = popup.getWindow().getDecorView().getHeight();
+            int width = popup.getWindow().getDecorView().getWidth();
+            assertTrue(name + " is wider than tall: " + width + "x" + height, width > height);
+            onScreen("screen-qs-" + name, popup);
+            popup.dismiss();
+            settle();
+        }
+        home.showInputs();
+        settle();
+        onScreen("screen-qs-inputs");
+    }
+
     /** The two Home capsules divide on the same vertical line, whatever the weather says. */
     @Test public void theHomeCapsulesShareOneCentreLine() throws Exception {
         View location = home.findViewById(R.id.locationPill);

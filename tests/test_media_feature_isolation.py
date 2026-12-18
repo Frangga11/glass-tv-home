@@ -209,10 +209,8 @@ class MediaFeatureIsolationTest(unittest.TestCase):
         )[1].split(
             "} else if (tab == TAB_PRAYER)", 1
         )[0]
-        self.assertIn("WallpaperSettingsDialog.show(this", quick)
-        self.assertIn("openCollection()", quick)
-        self.assertIn("openInterval()", quick)
-        self.assertIn("showNext()", quick)
+        # Quick Settings' own compact wallpaper popup, in the home popups' look.
+        self.assertIn("HomeQuickPopups.wallpaper(this)", quick)
         self.assertIn("showWallpaperCollectionManagementDialog", appearance)
         self.assertIn("showWallpaperIntervalManagementDialog", appearance)
         self.assertIn("showCustomWallpaperManagerManagementDialog", appearance)

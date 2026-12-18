@@ -122,7 +122,12 @@ public final class UserSwitchDialog {
 
     /** Right under the Profile capsule and centred on it, as Quick Settings sits under Settings. */
     static void anchorUnderProfile(MainActivity activity, android.app.Dialog dialog, View content) {
-        View anchor = activity.findViewById(R.id.btnCandyBox);
+        anchorUnder(activity, dialog, content, R.id.btnCandyBox);
+    }
+
+    /** Centred under the navigation capsule {@code anchorId}, 5dp below it, kept inside the screen. */
+    static void anchorUnder(MainActivity activity, android.app.Dialog dialog, View content, int anchorId) {
+        View anchor = activity.findViewById(anchorId);
         Window window = dialog.getWindow();
         if (anchor == null || window == null || !anchor.isShown()) return;
         float density = activity.getResources().getDisplayMetrics().density;
@@ -139,7 +144,7 @@ public final class UserSwitchDialog {
             width = window.getAttributes().width > 0 ? window.getAttributes().width : measured.getMeasuredWidth();
             // Once laid out, centre again on the window's real width.
             decor.post(() -> {
-                if (decor.getWidth() > 0 && dialog.isShowing()) anchorUnderProfile(activity, dialog, content);
+                if (decor.getWidth() > 0 && dialog.isShowing()) anchorUnder(activity, dialog, content, anchorId);
             });
         }
         int edge = px(density, 24);
