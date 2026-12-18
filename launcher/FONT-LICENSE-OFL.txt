@@ -1,4 +1,11 @@
-Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+Fonts shipped in the launcher (launcher/app/src/main/res/font):
+
+- inter.ttf (Inter Medium): Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+- amiri_quran.ttf (Amiri Quran): Copyright 2010-2022 The Amiri Project Authors (https://github.com/aliftype/amiri)
+
+Both are licensed under the SIL Open Font License, Version 1.1, below. (This file first carried the notice
+for Outfit, Copyright 2021 The Outfit Project Authors; Outfit is no longer shipped.)
+
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

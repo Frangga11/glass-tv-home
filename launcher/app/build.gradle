@@ -16,6 +16,20 @@ android {
         versionName '0.5.0'
     }
 
+    // The owner's own key, only on the release workflow: it gives the four DEMPO_* values from GitHub Secrets.
+    // Every other build (CI, tests, a developer's machine) keeps the debug key, exactly as before.
+    def releaseKeystore = System.getenv('DEMPO_KEYSTORE')
+    signingConfigs {
+        if (releaseKeystore) {
+            owner {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv('DEMPO_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('DEMPO_KEY_ALIAS')
+                keyPassword System.getenv('DEMPO_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
             // R8 strips and optimises the code (AndroidX included): smaller APK, faster start on a slow TV CPU.
@@ -23,7 +37,7 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
-            signingConfig signingConfigs.debug
+            signingConfig releaseKeystore ? signingConfigs.owner : signingConfigs.debug
         }
     }
 
