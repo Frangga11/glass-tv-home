@@ -234,6 +234,10 @@ final class StandbyWidgetLayoutController {
         dates.addView(p.hijri, topGap(d, 4));
         dates.addView(p.weather, topGap(d, 4));
         header.addView(dates, wrap());
+        // No glass behind the time here: a deeper shadow keeps it clear over a light sky too.
+        for (TextView open : new TextView[]{p.clock, p.day, p.date, p.hijri, p.weather}) {
+            open.setShadowLayer(6f * d, 0f, 1.5f * d, 0x8C000000);
+        }
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
         root.addView(diamond(c, d), diamondLp(d, 300, 8, 12));
 
@@ -250,6 +254,7 @@ final class StandbyWidgetLayoutController {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMarginStart(dp(d, 10));
         line.addView(p.countdown, lp);
+        p.countdown.setShadowLayer(6f * d, 0f, 1.5f * d, 0x8C000000);
         root.addView(line, topGap(d, 12));
     }
 
