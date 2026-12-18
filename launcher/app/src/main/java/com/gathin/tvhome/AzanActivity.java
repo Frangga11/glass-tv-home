@@ -130,6 +130,7 @@ public class AzanActivity extends Activity {
 
         // Attach the card first, then register it to redraw with the shared Home backdrop.
         setContentView(card);
+        SoundEffects.watch(this);
         // Backdrop maps the same blurred Home wallpaper into this floating Activity window.
         Backdrop.watch(card);
         card.requestFocus();

@@ -76,6 +76,7 @@ public class WeatherActivity extends Activity {
         super.onCreate(savedInstanceState);
         reducedMotion = Config.isReducedMotion(this);
         setContentView(R.layout.activity_weather);
+        SoundEffects.watch(this);
 
         weatherBgView = findViewById(R.id.weatherBgView);
         if (weatherBgView != null) {
@@ -150,8 +151,8 @@ public class WeatherActivity extends Activity {
         setupCardFocus(findViewById(R.id.cardRadar));
         setupCardFocus(findViewById(R.id.tileHumidity));
         setupCardFocus(findViewById(R.id.tilePressure));
-
-        populateUi();
+        // Filled in once, by onResume, which always follows: filling it here too doubled the work before the
+        // panel could first show.
     }
 
     @Override
@@ -757,6 +758,7 @@ public class WeatherActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            SoundEffects.playClose();
             finish();
             return true;
         }

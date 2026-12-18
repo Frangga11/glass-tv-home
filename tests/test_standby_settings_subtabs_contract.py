@@ -29,8 +29,8 @@ class StandbySettingsSubtabsContractTest(unittest.TestCase):
         settings = SETTINGS.read_text(encoding="utf-8")
         main = MAIN.read_text(encoding="utf-8")
         editor = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/StandbyWidgetEditor.java").read_text(encoding="utf-8")
-        self.assertIn('"widget_x"', editor)
-        self.assertIn('"widget_y"', editor)
+        self.assertIn('StandbyWidgetLayoutController.xKey(shape[0])', editor)
+        self.assertIn('StandbyWidgetLayoutController.yKey(shape[0])', editor)
         self.assertIn('"widget_layout"', settings)
         for shape in ("linear", "column", "wide", "compact"):
             self.assertIn("R.string.standby_shape_" + shape, settings)

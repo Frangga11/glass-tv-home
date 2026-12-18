@@ -424,6 +424,8 @@ public class SettingsPopupTest {
     @Test public void standbyWidgetShapes() throws Exception {
         Bitmap dark = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888);
         new Canvas(dark).drawPaint(gradient(0xFF0B1A2E, 0xFF2B3F66));
+        Bitmap bright = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888);
+        new Canvas(bright).drawPaint(gradient(0xFFDDEEFF, 0xFFE9F6FF));
         Bitmap busy = Bitmap.createBitmap(640, 360, Bitmap.Config.ARGB_8888);
         Canvas b = new Canvas(busy);
         b.drawPaint(gradient(0xFF7FB0D8, 0xFFF2A65A));
@@ -442,12 +444,13 @@ public class SettingsPopupTest {
                 for (String light : new String[]{"light", "dark", "busy", "night"}) {
                     StandbyWidgetLayoutController.nightForPictures = "night".equals(light);
                     home.getSharedPreferences("standby_prefs", Context.MODE_PRIVATE).edit()
-                            .putString("widget_layout", shape).remove("widget_x").remove("widget_y").commit();
+                            .putString("widget_layout", shape).remove(StandbyWidgetLayoutController.xKey(shape))
+                            .remove(StandbyWidgetLayoutController.yKey(shape)).commit();
                     home.showNightstandScreensaver();
                     settle();
                     View stand = home.findViewById(R.id.nightstandRoot);
                     android.widget.ImageView picture = stand.findViewById(R.id.nightstandWallpaper);
-                    if ("light".equals(light)) picture.setImageResource(R.drawable.standby_family_wallpaper);
+                    if ("light".equals(light)) picture.setImageBitmap(bright);
                     if ("dark".equals(light) || "night".equals(light)) picture.setImageBitmap(dark);
                     if ("busy".equals(light)) picture.setImageBitmap(busy);
                     settle();

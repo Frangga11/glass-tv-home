@@ -601,6 +601,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (weatherAirQualityView != null) {
             weatherAirQualityView.setVisibility(isWeatherWidgetEnabled() ? View.VISIBLE : View.GONE);
             weatherAirQualityView.setOnClickListener(v -> {
+                SoundEffects.playOpen();
                 startActivity(new Intent(this, WeatherActivity.class));
             });
             // Single authoritative Weather/AQI DPAD listener. Keep its vertical destination
@@ -5828,6 +5829,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         if (openMenu != null) {
             closeMenu(false);
         }
+        // Every time it is opened it starts at Profile, with the cursor there.
+        getSharedPreferences(NavigationState.PREFS, MODE_PRIVATE).edit()
+                .putInt(NavigationState.SETTINGS_TAB, NavigationState.TAB_PROFILE).apply();
         ModernSettingsDialog.show(this);
     }
 
@@ -7532,7 +7536,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         View content = screensaverView.findViewById(R.id.nightstandContent);
         if (content == null) return;
         android.content.SharedPreferences prefs = getSharedPreferences("standby_prefs", MODE_PRIVATE);
-        String widgetLayout = prefs.getString("widget_layout", StandbyWidgetLayoutController.COMPACT);
+        String widgetLayout = prefs.getString("widget_layout", StandbyWidgetLayoutController.DEFAULT_SHAPE);
         if (content.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) content.getLayoutParams();
             lp.gravity = Gravity.TOP | Gravity.START;
@@ -7546,10 +7550,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         // remain bound to PrayerTimes and WeatherAirQuality; Compact restores the original tree.
         StandbyWidgetLayoutController.apply(this, (LinearLayout) content, density, widgetLayout);
         // Where it was saved, or where its shape belongs (Linear low in the middle, Column at the right).
-        content.post(() -> {
-            if (screensaverView == null || content.getParent() == null) return;
-            StandbyWidgetLayoutController.place(content, prefs, widgetLayout, density);
-        });
+        if (content.getParent() != null) {
+            StandbyWidgetLayoutController.placeSettled(content, prefs, widgetLayout, density);
+        }
     }
 
     void showStandbyPreviewWindow() {
@@ -7671,7 +7674,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             if (hint != null) hint.setTextColor(0x66475569);
         }
         String widgetLayout = getSharedPreferences("standby_prefs", MODE_PRIVATE)
-                .getString("widget_layout", StandbyWidgetLayoutController.COMPACT);
+                .getString("widget_layout", StandbyWidgetLayoutController.DEFAULT_SHAPE);
         StandbyWidgetLayoutController.refreshPalette(screensaverView, widgetLayout, density);
     }
 

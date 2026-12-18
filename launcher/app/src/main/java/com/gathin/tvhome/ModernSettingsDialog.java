@@ -945,7 +945,7 @@ public final class ModernSettingsDialog {
                             activity.getString(R.string.standby_shape_linear), activity.getString(R.string.standby_shape_column),
                             activity.getString(R.string.standby_shape_wide), activity.getString(R.string.standby_shape_compact)};
                     int selectedWidget = Math.max(0, java.util.Arrays.asList(widgetValues)
-                            .indexOf(standbyPrefs.getString("widget_layout", "compact")));
+                            .indexOf(standbyPrefs.getString("widget_layout", StandbyWidgetLayoutController.DEFAULT_SHAPE)));
                     rightContent.addView(buildCardRow(activity, density, outfit, "standby.shape",
                             activity.getString(R.string.standby_shape_title),
                             activity.getString(R.string.standby_shape_summary),

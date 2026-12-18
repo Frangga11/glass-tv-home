@@ -39,6 +39,15 @@ final class StandbyWidgetLayoutController {
     static final String LINEAR = "linear";
     static final String COLUMN = "column";
     static final String BENTANG = "bentang";
+    /** The shape a TV starts with: the long bar low in the middle. */
+    static final String DEFAULT_SHAPE = LINEAR;
+
+    /** While the editor is open, the shape on show there: the minute's refresh keeps it, not the saved one. */
+    static String previewShape;
+
+    /** Saved positions are kept per shape, so changing shape never carries one shape's place to another. */
+    static String xKey(String style) { return "widget_x_" + known(style); }
+    static String yKey(String style) { return "widget_y_" + known(style); }
 
     static final int WHITE = 0xFFFFFFFF;
     static final int GOLD = 0xFFF2CF7A;
@@ -72,6 +81,7 @@ final class StandbyWidgetLayoutController {
     /** Fills in times, dates, the countdown and weather, in the day's or the night's palette. */
     static void refreshPalette(View root, String style, float density) {
         if (root == null) return;
+        if (previewShape != null) style = previewShape;
         View found = root.findViewById(R.id.nightstandContent);
         if (!(found instanceof LinearLayout)) return;
         LinearLayout content = (LinearLayout) found;
@@ -90,11 +100,27 @@ final class StandbyWidgetLayoutController {
     /** Where a widget sits when it has never been moved: as fractions of the free room across and down. */
     static float[] defaultPosition(String style, float freeWidthPx, float density) {
         switch (known(style)) {
-            case LINEAR: return new float[]{0.5f, 0.88f};
+            case LINEAR: return new float[]{0.5f, 0.92f};
             case COLUMN: return new float[]{freeWidthPx <= 0 ? 1f : Math.max(0f, 1f - (42f * density) / freeWidthPx), 0.5f};
             case BENTANG: return new float[]{0.5f, 0.5f};
             default: return new float[]{freeWidthPx <= 0 ? 0f : Math.min(1f, (42f * density) / freeWidthPx), 0.5f};
         }
+    }
+
+    /**
+     * As {@link #place}, now and again whenever the widget's size settles after a new shape was built, so a
+     * shape never sits where the previous shape's size put it.
+     */
+    static void placeSettled(View content, SharedPreferences prefs, String style, float density) {
+        if (content == null) return;
+        content.post(() -> place(content, prefs, style, density));
+        content.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l == or - ol && b - t == ob - ot) return;
+                v.removeOnLayoutChangeListener(this);
+                if (previewShape == null) place(v, prefs, style, density);
+            }
+        });
     }
 
     /** Puts the widget where it was saved, or where its shape belongs. */
@@ -104,8 +130,8 @@ final class StandbyWidgetLayoutController {
         float maxX = Math.max(0f, area.getWidth() - content.getWidth());
         float maxY = Math.max(0f, area.getHeight() - content.getHeight());
         float[] home = defaultPosition(style, maxX, density);
-        float x = prefs == null ? home[0] : prefs.getFloat("widget_x", home[0]);
-        float y = prefs == null ? home[1] : prefs.getFloat("widget_y", home[1]);
+        float x = prefs == null ? home[0] : prefs.getFloat(xKey(style), home[0]);
+        float y = prefs == null ? home[1] : prefs.getFloat(yKey(style), home[1]);
         content.setTranslationX(Math.max(0f, Math.min(1f, x)) * maxX);
         content.setTranslationY(Math.max(0f, Math.min(1f, y)) * maxY);
     }

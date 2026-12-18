@@ -89,7 +89,7 @@ public class ClockDream extends DreamService {
 
     private String shape() {
         return getSharedPreferences("standby_prefs", MODE_PRIVATE)
-                .getString("widget_layout", StandbyWidgetLayoutController.COMPACT);
+                .getString("widget_layout", StandbyWidgetLayoutController.DEFAULT_SHAPE);
     }
 
     @Override public void onDreamingStarted() {

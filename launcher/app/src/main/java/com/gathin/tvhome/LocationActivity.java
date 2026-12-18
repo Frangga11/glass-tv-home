@@ -91,6 +91,7 @@ public class LocationActivity extends Activity {
         hint.setPadding(0, dp(14), 0, 0);
         page.addView(hint);
         setContentView(page);
+        SoundEffects.watch(this);
 
         View focus = null;
         String nowState = now == null ? null : now.state;
@@ -209,7 +210,7 @@ public class LocationActivity extends Activity {
         go.setGravity(Gravity.CENTER);
         go.setFocusable(true);
         go.setClickable(true);
-        go.setBackground(pill());
+        go.setBackground(card()); // the same capsule as the search box beside it
         go.setPadding(dp(22), 0, dp(22), 0);
         LinearLayout.LayoutParams goLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
         goLp.leftMargin = dp(10);

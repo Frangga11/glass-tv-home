@@ -45,12 +45,14 @@ final class StandbyWidgetEditor {
         final int[] selectedAction = {0};
         final TextView[] actionViews = new TextView[4];
         // The shape can be changed here too, live: OK on Shape steps through the four.
-        final String startShape = prefs.getString("widget_layout", StandbyWidgetLayoutController.COMPACT);
+        final String startShape = prefs.getString("widget_layout", StandbyWidgetLayoutController.DEFAULT_SHAPE);
         final String[] shape = {startShape};
         final boolean[] centred = {false, false};
         final LinearLayout[] keyHints = new LinearLayout[1];
         final Runnable[] cancel = {null};
         final Runnable[] perform = {null};
+        final Runnable[] placeBar = {null};
+        StandbyWidgetLayoutController.previewShape = startShape;
 
         Dialog dialog = new Dialog(activity) {
             @Override
@@ -78,6 +80,13 @@ final class StandbyWidgetEditor {
                         renderActionSelection(actionViews, selectedAction[0], density);
                         showKeys(keyHints[0], 1, density);
                     }
+                    // Held at an edge it stays there; the edge sounds once.
+                    float maxXNow = maxX, maxYNow = maxY;
+                    if (mode[0] == 0 && event.getRepeatCount() == 0
+                            && ((x < 0f && widget.getTranslationX() <= 0f) || (x > maxXNow && widget.getTranslationX() >= maxXNow)
+                            || (y < 0f && widget.getTranslationY() <= 0f) || (y > maxYNow && widget.getTranslationY() >= maxYNow))) {
+                        SoundEffects.playBump();
+                    }
                     // Close to the middle it settles exactly there, and a guide line shows it.
                     if (mode[0] == 0) {
                         centred[0] = Math.abs(x - maxX / 2f) < step * 0.75f;
@@ -87,6 +96,7 @@ final class StandbyWidgetEditor {
                     }
                     widget.setTranslationX(Math.max(0f, Math.min(maxX, x)));
                     widget.setTranslationY(Math.max(0f, Math.min(maxY, y)));
+                    if (placeBar[0] != null) placeBar[0].run();
                     host.findViewWithTag("standby_widget_editor").invalidate();
                     return true;
                 }
@@ -99,10 +109,12 @@ final class StandbyWidgetEditor {
                     mode[0] = 0;
                     renderActionSelection(actionViews, -1, density);
                     showKeys(keyHints[0], 0, density);
+                    if (placeBar[0] != null) placeBar[0].run();
                     host.findViewWithTag("standby_widget_editor").invalidate();
                 } else if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
                     if (perform[0] != null) perform[0].run();
                 }
+                if (placeBar[0] != null) placeBar[0].run();
                 return true;
             }
         };
@@ -123,6 +135,7 @@ final class StandbyWidgetEditor {
         DashPathEffect dashes = new DashPathEffect(new float[]{10f * density, 6f * density}, 0f);
         FrameLayout overlay = new FrameLayout(activity) {
             @Override protected void dispatchDraw(Canvas canvas) {
+                // Measured afresh each frame from the widget as laid out now: a new shape's size, never the last one's.
                 Rect bounds = new Rect(0, 0, widget.getWidth(), widget.getHeight());
                 if (widget.getParent() != null && bounds.width() > 0) {
                     try {
@@ -236,6 +249,44 @@ final class StandbyWidgetEditor {
         actionsLp.bottomMargin = Math.round(28*density);
         overlay.addView(actions, actionsLp);
 
+        // While moving, the buttons wait at the bottom, faint where they cover the widget. Once OK is pressed
+        // they come up just above the widget (or under it, near the top), clear of it, to Save, Cancel or Reset.
+        placeBar[0] = () -> {
+            if (actions.getHeight() == 0 || overlay.getHeight() == 0) return;
+            float gap = 14f * density;
+            float widgetTop = widget.getTop() + widget.getTranslationY();
+            float widgetBottom = widgetTop + widget.getHeight();
+            float restingTop = overlay.getHeight() - actionsLp.bottomMargin - actions.getHeight();
+            float topLimit = top.getBottom() + gap;
+            float target = restingTop;
+            if (mode[0] == 1) {
+                float above = widgetTop - gap - actions.getHeight();
+                float below = widgetBottom + gap;
+                if (above >= topLimit) target = above;
+                else if (below + actions.getHeight() <= overlay.getHeight() - gap) target = below;
+            }
+            actions.animate().cancel();
+            actions.animate().translationY(target - restingTop).setDuration(160).start();
+            boolean covers = mode[0] == 0 && restingTop < widgetBottom && restingTop + actions.getHeight() > widgetTop;
+            actions.setAlpha(covers ? 0.35f : 1f);
+        };
+        // The outline and the buttons follow every change of the widget's size (a new shape) or place.
+        widget.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (finished[0]) {
+                    v.removeOnLayoutChangeListener(this);
+                    return;
+                }
+                float maxX = Math.max(0f, host.getWidth() - v.getWidth());
+                float maxY = Math.max(0f, host.getHeight() - v.getHeight());
+                v.setTranslationX(Math.max(0f, Math.min(maxX, v.getTranslationX())));
+                v.setTranslationY(Math.max(0f, Math.min(maxY, v.getTranslationY())));
+                overlay.invalidate();
+                placeBar[0].run();
+            }
+        });
+        actions.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeBar[0].run());
+
         cancel[0] = () -> {
             if (finished[0]) return;
             finished[0] = true;
@@ -253,7 +304,8 @@ final class StandbyWidgetEditor {
                 float maxY = Math.max(0f, host.getHeight() - widget.getHeight());
                 float x = maxX <= 0f ? 0f : clamp(widget.getTranslationX() / maxX);
                 float y = maxY <= 0f ? 0f : clamp(widget.getTranslationY() / maxY);
-                if (!prefs.edit().putFloat("widget_x", x).putFloat("widget_y", y)
+                if (!prefs.edit().putFloat(StandbyWidgetLayoutController.xKey(shape[0]), x)
+                        .putFloat(StandbyWidgetLayoutController.yKey(shape[0]), y)
                         .putString("widget_layout", shape[0]).commit()) return;
                 finished[0] = true;
                 dialog.dismiss();
@@ -267,18 +319,21 @@ final class StandbyWidgetEditor {
                 int at = 0;
                 for (int i = 0; i < order.length; i++) if (order[i].equals(shape[0])) at = i;
                 shape[0] = order[(at + 1) % order.length];
+                StandbyWidgetLayoutController.previewShape = shape[0];
                 if (widget instanceof LinearLayout) {
                     StandbyWidgetLayoutController.apply(activity, (LinearLayout) widget, density, shape[0]);
                 }
                 actionViews[3].setText(shapeLabel(activity, shape[0]));
-                widget.post(() -> {
-                    float maxX = Math.max(0f, host.getWidth() - widget.getWidth());
-                    float maxY = Math.max(0f, host.getHeight() - widget.getHeight());
-                    float[] home = StandbyWidgetLayoutController.defaultPosition(shape[0], maxX, density);
-                    widget.setTranslationX(maxX * home[0]);
-                    widget.setTranslationY(maxY * home[1]);
+                // Where this shape was last saved, or where it belongs; placed once its new size is known.
+                String placed = shape[0];
+                Runnable settle = () -> {
+                    if (finished[0] || !placed.equals(shape[0])) return;
+                    StandbyWidgetLayoutController.place(widget, prefs, placed, density);
                     overlay.invalidate();
-                });
+                    placeBar[0].run();
+                };
+                widget.post(settle);
+                widget.postDelayed(settle, 120);
             } else {
                 float maxX = Math.max(0f, host.getWidth() - widget.getWidth());
                 float maxY = Math.max(0f, host.getHeight() - widget.getHeight());
@@ -294,6 +349,8 @@ final class StandbyWidgetEditor {
         };
 
         dialog.setOnDismissListener(ignored -> {
+            finished[0] = true;
+            StandbyWidgetLayoutController.previewShape = null;
             if (overlay.getParent() instanceof ViewGroup) {
                 ((ViewGroup) overlay.getParent()).removeView(overlay);
             }
@@ -324,6 +381,7 @@ final class StandbyWidgetEditor {
                     WindowManager.LayoutParams.MATCH_PARENT);
         }
         windowRoot.post(windowRoot::requestFocus);
+        windowRoot.post(placeBar[0]);
     }
 
     private static void renderActionSelection(TextView[] actions, int selected, float density) {

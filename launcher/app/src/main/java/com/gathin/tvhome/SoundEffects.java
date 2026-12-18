@@ -75,6 +75,14 @@ final class SoundEffects {
     /** Every sound asked for, heard or not: an arrow key that asked for none bumped. */
     private static long requests;
     private static long lastArrow = -1000;
+    /**
+     * One press of a remote key, one sound: when it was pressed, and whether it has been heard. A cursor move
+     * with no fresh press (focus put back by code, a window coming back) is silent.
+     */
+    private static long pressAt = -10000;
+    private static boolean pressHeard;
+    private static boolean forced;
+    private static final long PRESS_MS = 700;
     private static final android.os.Handler MAIN = new android.os.Handler(Looper.getMainLooper());
     private static final Set<Window> ATTACHED = Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -171,8 +179,11 @@ final class SoundEffects {
 
     static void playBump() { play(BUMP); }
 
+    /** The new pack's own sound, heard even though the press that chose it was already heard. */
     static void playPreview(Context context, String theme) {
-        if (!THEME_OFF.equalsIgnoreCase(theme)) play(CONFIRM);
+        if (THEME_OFF.equalsIgnoreCase(theme)) return;
+        forced = true;
+        play(CONFIRM);
     }
 
     /** Asks for a sound; it plays once the current message is handled, unless a more telling one was asked for too. */
@@ -202,9 +213,18 @@ final class SoundEffects {
      * key or two listeners on one move never stack.
      */
     private static void sound(int kind) {
+        boolean force = forced;
+        forced = false;
         if (kind < 0 || THEME_OFF.equals(activeTheme) || volume == 0 || pool == null) return;
         long now = SystemClock.uptimeMillis();
         if (now < lastSound || now < lastAction) lastSound = lastAction = -1000;  // the clock started again
+        if (now < pressAt) pressAt = -10000;
+        boolean fresh = now - pressAt < PRESS_MS;
+        if (!force) {
+            if ((kind == NAV || kind == BUMP) && !fresh) return;  // moved by code, not by a key: silent
+            if (fresh && pressHeard) return;                      // this press has had its one sound
+        }
+        if (fresh) pressHeard = true;
         if ((kind == NAV || kind == BUMP) && (now - lastSound < 70 || now - lastAction < 120)) return;
         if (kind == lastKind && now - lastSound < 70) return;
         lastSound = now;
@@ -225,6 +245,9 @@ final class SoundEffects {
      */
     static void keyDown(KeyEvent event, View root) {
         if (event == null || root == null || event.getAction() != KeyEvent.ACTION_DOWN) return;
+        // Every press, held repeats included, may be heard once.
+        pressAt = SystemClock.uptimeMillis();
+        pressHeard = false;
         int code = event.getKeyCode();
         if (code < KeyEvent.KEYCODE_DPAD_UP || code > KeyEvent.KEYCODE_DPAD_RIGHT) return;
         lastArrow = SystemClock.uptimeMillis();
@@ -244,6 +267,17 @@ final class SoundEffects {
         root.getViewTreeObserver().addOnGlobalFocusChangeListener((before, now) -> {
             if (before != null && now != null && SystemClock.uptimeMillis() - lastArrow < 400) play(NAV);
         });
+    }
+
+    /** A full-screen window of its own (weather, location, the call to prayer): its presses and moves are heard. */
+    static void watch(android.app.Activity activity) {
+        Window window = activity == null ? null : activity.getWindow();
+        if (window == null || !ATTACHED.add(window)) return;
+        init(activity);
+        View decor = window.getDecorView();
+        Window.Callback inner = window.getCallback();
+        if (inner != null) window.setCallback(new Keys(inner, decor));
+        follow(decor);
     }
 
     /**

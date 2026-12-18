@@ -15,7 +15,7 @@ class StandbyWidgetEditorContractTest(unittest.TestCase):
     def test_editor_supports_move_save_cancel_and_reset(self):
         editor = EDITOR.read_text(encoding="utf-8")
         for token in ("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_UP",
-                      "KEYCODE_DPAD_DOWN", '"widget_x"', '"widget_y"', "R.string.widget_editor_save",
+                      "KEYCODE_DPAD_DOWN", 'xKey(shape[0])', 'yKey(shape[0])', "R.string.widget_editor_save",
                       "R.string.widget_editor_cancel", "R.string.widget_editor_reset",
                       "dispatchKeyEvent", "selectedAction", "perform[0].run()"):
             self.assertIn(token, editor)
@@ -67,7 +67,7 @@ class StandbyWidgetEditorContractTest(unittest.TestCase):
         controller = controller_path.read_text(encoding="utf-8")
         for token in ('"linear", "column", "bentang", "compact"', "R.string.standby_shape_title"):
             self.assertIn(token, settings)
-        self.assertIn('getString("widget_layout", StandbyWidgetLayoutController.COMPACT)', main)
+        self.assertIn('getString("widget_layout", StandbyWidgetLayoutController.DEFAULT_SHAPE)', main)
         self.assertIn("StandbyWidgetLayoutController.apply(", main)
         for token in ("buildLinear(", "buildColumn(", "buildBentang(", "buildCompact(",
                       "refreshPalette(", "nightstandPrayerSchedule"):

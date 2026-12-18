@@ -98,7 +98,7 @@
             android:exported="true"
             android:excludeFromRecents="false"
             android:screenOrientation="landscape"
-            android:theme="@style/Theme.TvHome">
+            android:theme="@style/Theme.TvHome.Panel">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
