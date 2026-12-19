@@ -487,41 +487,6 @@ public class SettingsPopupTest {
         onScreen("screen-settings", ShadowAlertDialog.getLatestAlertDialog());
     }
 
-    // TEMPPIC begin
-    @Test public void tempPictures() throws Exception {
-        for (boolean day : new boolean[]{false, true}) {
-            WeatherActivity weather = Robolectric.buildActivity(WeatherActivity.class).setup().get();
-            java.util.List<WeatherAirQuality.HourlyItem> hours = new java.util.ArrayList<>();
-            hours.add(new WeatherAirQuality.HourlyItem(weather.getString(R.string.now_label), "☁️", 21, 0));
-            hours.add(new WeatherAirQuality.HourlyItem("3 AM", "🌫️", 20, 10));
-            hours.add(new WeatherAirQuality.HourlyItem("4 AM", "☁️", 20, 0));
-            hours.add(new WeatherAirQuality.HourlyItem("5 AM", "🌧️", 20, 40));
-            java.util.List<WeatherAirQuality.DailyItem> days = new java.util.ArrayList<>();
-            String[] names = {"Hari ini", "Min", "Sen", "Sel", "Rab", "Kam", "Jum"};
-            String[] skies = {"⛈️", "🌧️", "⛅", "⛈️", "☀️", "⛅", "☁️"};
-            for (int i = 0; i < 7; i++) days.add(new WeatherAirQuality.DailyItem(names[i], skies[i], 29 - i % 2, 20 + i % 2, i * 10));
-            WeatherAirQuality.FullWeather w = new WeatherAirQuality.FullWeather("Pagar Alam", "", "", false,
-                    21, 26, day ? "Cerah Berawan" : "Mendung", day ? "⛅" : "☁️", 29, 20, 96, 5, 225f, 12, 0.2, 10, 1015, 19.5, 0.3, "—", "—", 210.4, 4.3, 2.2,
-                    "2026-12-19 01:15", "Asia/Jakarta", "2026-12-19T01:15", true, true, false, false, false, false, true,
-                    true, day, 7, 60, "5:52 AM", "6:21 PM", 51, "Sedang", 0xFFFFD60A, "pm2_5", 12.4, 20.3,
-                    "2026-12-19 01:15 Asia/Jakarta", hours, days);
-            w.ozone = 75.1;
-            weather.show(w, false, null, null);
-            View wd = weather.getWindow().getDecorView();
-            wd.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
-            wd.layout(0, 0, 1920, 1080);
-            Bitmap shot = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888);
-            wd.draw(new Canvas(shot));
-            File pictures = new File("build/test-results/testReleaseUnitTest/popup");
-            pictures.mkdirs();
-            try (FileOutputStream out = new FileOutputStream(new File(pictures, "screen-weather-" + (day ? "day" : "night") + ".png"))) {
-                shot.compress(Bitmap.CompressFormat.PNG, 100, out);
-            }
-        }
-    }
-    // TEMPPIC end
-
     /** The standby widget editor over the standby screen, as the TV shows it. */
     @Test public void theWidgetEditorShowsItsKeysAndButtons() throws Exception {
         home.showStandbyWidgetEditor();
