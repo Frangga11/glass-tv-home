@@ -771,7 +771,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_photos_needed">No photos yet. Upload some from your phone first.</string>
     <string name="update_no_release_yet">There is no public release yet, so there is nothing to check from here. For now, new versions are installed by hand from the APK file.</string>
     <string name="wallpaper_collection_sheet_summary">Pictures download when a collection is first chosen.</string>
-    <string name="wallpaper_default">Dempo Morning Mist</string>
+    <string name="wallpaper_default">Default Wallpaper</string>
     <string name="wallpaper_default_summary">The built-in wallpaper, no internet needed.</string>
     <string name="wallpaper_natural">Nature</string>
     <string name="wallpaper_natural_summary">Mountains, forests and aurora.</string>
