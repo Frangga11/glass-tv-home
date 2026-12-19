@@ -59,7 +59,6 @@ public class NavigationStateTest {
                 NavigationState.TAB_PROFILE,
                 NavigationState.TAB_HOME_SCREEN,
                 NavigationState.TAB_APPEARANCE,
-                NavigationState.TAB_PRAYER,
                 NavigationState.TAB_GENERAL,
                 NavigationState.TAB_STANDBY,
                 NavigationState.TAB_DEVICE_SETTINGS
@@ -67,6 +66,8 @@ public class NavigationStateTest {
         for (int tab : validTabs) {
             assertEquals(tab, NavigationState.normalizeSettingsTab(tab));
         }
+        // The Prayer & Location tab was folded into Home screen and General.
+        assertEquals(NavigationState.TAB_HOME_SCREEN, NavigationState.normalizeSettingsTab(NavigationState.TAB_PRAYER));
         assertEquals(NavigationState.DEFAULT_SETTINGS_TAB, NavigationState.normalizeSettingsTab(-1));
         assertEquals(NavigationState.DEFAULT_SETTINGS_TAB, NavigationState.normalizeSettingsTab(6));
         assertEquals(NavigationState.DEFAULT_SETTINGS_TAB, NavigationState.normalizeSettingsTab(8));

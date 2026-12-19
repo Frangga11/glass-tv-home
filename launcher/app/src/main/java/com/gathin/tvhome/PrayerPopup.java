@@ -15,6 +15,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -96,7 +97,9 @@ final class PrayerPopup {
         panel.setClipChildren(true);
         panel.setClipToPadding(true);
         panel.setElevation(12 * density);
-        panel.setBackground(new GlassDrawable(panel, 20 * density, density, null, 0.5f));
+        // Quick Settings' glass, as every popup opened from the home screen.
+        panel.setBackground(UniversalGlassMaterial.panel(home, panel, density, TvUiTokens.POPUP_RADIUS_DP,
+                TvUiTokens.POPUP_SURFACE, TvUiTokens.BORDER));
         panel.setPadding((int) (12 * density), (int) (4 * density),
                 (int) (12 * density), (int) (4 * density));
 
@@ -107,6 +110,7 @@ final class PrayerPopup {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         ArrayList<View> focusOrder = new ArrayList<>();
+        Runnable[] masterRefresh = new Runnable[1];
 
         LinearLayout header = new LinearLayout(home);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -205,23 +209,67 @@ final class PrayerPopup {
         headingLp.bottomMargin = (int) (2 * density);
         rows.addView(scheduleHeading, headingLp);
 
-        for (int pair = 0; pair < schedule.size(); pair += 2) {
+        // Each prayer's capsule is also its own azan switch: OK turns that prayer's call on or off.
+        // Sunrise (Terbit) has no call to prayer, so it stays a time to read.
+        ArrayList<View> prayerSwitches = new ArrayList<>();
+        // Two columns read top to bottom: Subuh, Terbit, Dzuhur on the left; Ashar, Maghrib, Isya on the right.
+        int rowsOfTimes = (schedule.size() + 1) / 2;
+        for (int pair = 0; pair < rowsOfTimes; pair++) {
             LinearLayout gridRow = new LinearLayout(home);
             gridRow.setOrientation(LinearLayout.HORIZONTAL);
             gridRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.CENTER_HORIZONTAL);
-            for (int column = 0; column < 2 && pair + column < schedule.size(); column++) {
-                final PrayerTimes.ScheduleItem item = schedule.get(pair + column);
+            for (int column = 0; column < 2 && pair + column * rowsOfTimes < schedule.size(); column++) {
+                final int prayerIndex = pair + column * rowsOfTimes;
+                final PrayerTimes.ScheduleItem item = schedule.get(prayerIndex);
                 LinearLayout card = new LinearLayout(home);
-                card.setOrientation(LinearLayout.VERTICAL);
+                card.setOrientation(LinearLayout.HORIZONTAL);
                 card.setGravity(Gravity.CENTER_VERTICAL);
                 card.setPadding((int) (6 * density), 0,
-                        (int) (5 * density), 0);
+                        (int) (6 * density), 0);
                 card.setBackground(prayerPopupCardBackground(item.isNext));
-                card.addView(createPrayerPopupText(item.name, 10f,
+                LinearLayout words = new LinearLayout(home);
+                words.setOrientation(LinearLayout.VERTICAL);
+                words.setGravity(Gravity.CENTER_VERTICAL);
+                words.addView(createPrayerPopupText(item.name, 10f,
                         item.isNext ? TvUiTokens.ISLAMIC_GOLD : TvUiTokens.TEXT_PRIMARY, true));
-                card.addView(createPrayerPopupText(prayerPopup24Hour(item.timeFormatted), 12f,
+                words.addView(createPrayerPopupText(prayerPopup24Hour(item.timeFormatted), 12f,
                         item.isNext ? TvUiTokens.ISLAMIC_GOLD : TvUiTokens.TEXT_PRIMARY, true));
-                card.setFocusable(false); // A timetable to read; only the azan rows below can be picked.
+                card.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                if (prayerIndex == 1) {
+                    card.setFocusable(false);
+                } else {
+                    FrameLayout mini = new FrameLayout(home);
+                    View track = new View(home);
+                    View knob = new View(home);
+                    mini.addView(track, new FrameLayout.LayoutParams((int) (24 * density), (int) (13 * density),
+                            Gravity.CENTER));
+                    FrameLayout.LayoutParams knobLp = new FrameLayout.LayoutParams((int) (9 * density),
+                            (int) (9 * density), Gravity.CENTER_VERTICAL | Gravity.LEFT);
+                    knobLp.leftMargin = (int) (2 * density);
+                    mini.addView(knob, knobLp);
+                    card.addView(mini, new LinearLayout.LayoutParams((int) (26 * density), (int) (15 * density)));
+                    Runnable paint = () -> {
+                        boolean on = Azan.on(home, prayerIndex);
+                        updateMiniSwitch(track, knob, on);
+                        card.setAlpha(Azan.isMasterEnabled(home) ? 1f : 0.55f);
+                        card.setContentDescription(item.name + ", azan " + (on ? "aktif" : "nonaktif"));
+                    };
+                    paint.run();
+                    card.setTag(paint);
+                    card.setOnClickListener(v -> {
+                        boolean on = !Azan.on(home, prayerIndex);
+                        Azan.set(home, prayerIndex, on);
+                        if (on && !Azan.isMasterEnabled(home)) {
+                            // Turning one prayer on turns the call to prayer on.
+                            Azan.setMasterEnabled(home, true);
+                            if (masterRefresh[0] != null) masterRefresh[0].run();
+                        }
+                        Azan.schedule(home, PrayerTimes.getActiveZone(home));
+                        SoundEffects.playToggle(on);
+                        paint.run();
+                    });
+                    prayerSwitches.add(card);
+                }
                 // Each timetable capsule is fixed at 115dp. Two 3dp inner-side
                 // margins create the exact 6dp center gap without changing capsule width.
                 LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
@@ -235,6 +283,7 @@ final class PrayerPopup {
             if (pair > 0) rowLp.topMargin = Math.round(2 * density);
             rows.addView(gridRow, rowLp);
         }
+        focusOrder.addAll(prayerSwitches);
         addPrayerPopupSpacing(rows);
         String[] soundKeys = {Azan.SOUND_MAKKAH, Azan.SOUND_MADINAH,
                 Azan.SOUND_KLCC, Azan.SOUND_CHIME, Azan.SOUND_SILENT};
@@ -249,27 +298,34 @@ final class PrayerPopup {
         masterSwitch.setClickable(false);
         View switchTrack = new View(home);
         View switchKnob = new View(home);
-        FrameLayout.LayoutParams switchTrackLp = new FrameLayout.LayoutParams(
-                (int) (34 * density), (int) (18 * density), Gravity.CENTER);
-        masterSwitch.addView(switchTrack, switchTrackLp);
+        // The same small switch as each prayer's, at the same right edge as Ashar's and Isya's, so the three
+        // rows of switches line up as one column.
+        masterSwitch.addView(switchTrack, new FrameLayout.LayoutParams(
+                (int) (24 * density), (int) (13 * density), Gravity.CENTER));
         FrameLayout.LayoutParams switchKnobLp = new FrameLayout.LayoutParams(
-                (int) (12 * density), (int) (12 * density),
+                (int) (9 * density), (int) (9 * density),
                 Gravity.CENTER_VERTICAL | Gravity.LEFT);
-        switchKnobLp.leftMargin = (int) (3 * density);
+        switchKnobLp.leftMargin = (int) (2 * density);
         masterSwitch.addView(switchKnob, switchKnobLp);
+        masterRow.setPadding(masterRow.getPaddingLeft(), 0, (int) (6 * density), 0);
         boolean initialAzanEnabled = Azan.isMasterEnabled(home);
-        updatePrayerPopupSwitch(switchTrack, switchKnob, initialAzanEnabled);
+        updateMiniSwitch(switchTrack, switchKnob, initialAzanEnabled);
         masterRow.addView(masterSwitch, new LinearLayout.LayoutParams(
-                (int) (36 * density), (int) (20 * density)));
+                (int) (26 * density), (int) (15 * density)));
         masterRow.setContentDescription(initialAzanEnabled
                 ? "Azan, aktif" : "Azan, nonaktif");
+        masterRefresh[0] = () -> {
+            boolean enabled = Azan.isMasterEnabled(home);
+            updateMiniSwitch(switchTrack, switchKnob, enabled);
+            masterRow.setContentDescription(enabled ? "Azan, aktif" : "Azan, nonaktif");
+            for (View card : prayerSwitches) if (card.getTag() instanceof Runnable) ((Runnable) card.getTag()).run();
+        };
         masterRow.setOnClickListener(v -> {
             boolean enabled = !Azan.isMasterEnabled(home);
             Azan.setMasterEnabled(home, enabled);
             Azan.schedule(home, PrayerTimes.getActiveZone(home));
-            updatePrayerPopupSwitch(switchTrack, switchKnob, enabled);
-            masterRow.setContentDescription(enabled ? "Azan, aktif" : "Azan, nonaktif");
-            SoundEffects.playSelect();
+            masterRefresh[0].run();
+            SoundEffects.playToggle(enabled);
         });
         rows.addView(masterRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (30 * density)));
@@ -289,9 +345,10 @@ final class PrayerPopup {
             }
             String next = soundKeys[(currentIndex + 1) % soundKeys.length];
             Azan.setSoundChoice(home, next);
-            Azan.fetch(home, next);
             SoundEffects.playSelect();
             soundValue.setText(prayerPopupSoundLabel(next, soundKeys, soundLabels) + "  ›");
+            // Fetched in the background; the test below waits for it if it is not here yet.
+            Azan.fetch(home, next);
         });
         LinearLayout.LayoutParams soundLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (28 * density));
@@ -306,12 +363,20 @@ final class PrayerPopup {
         ((TextView) testRow.getChildAt(1)).setTextSize(10f);
         testRow.setOnClickListener(v -> {
             SoundEffects.playSelect();
-            prayerPopupRestoreFocusPending = prayerPopupReturnAnchor != null;
-            home.closeMenu(false);
-            Intent azanIntent = new Intent(home, AzanActivity.class);
-            azanIntent.putExtra("prayer", 4);
-            azanIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            home.startActivity(azanIntent);
+            String choice = Azan.getSoundChoice(home);
+            boolean recording = !Azan.SOUND_CHIME.equals(choice) && !Azan.SOUND_SILENT.equals(choice);
+            if (recording && Azan.recording(home, choice) == null) {
+                // Not here yet: fetched first, then heard; said plainly if it cannot be had.
+                String name = Azan.soundLabel(home, choice);
+                TvFeedback.show(home, home.getString(R.string.azan_audio_downloading, name), Toast.LENGTH_SHORT);
+                Azan.fetch(home, choice, here -> {
+                    if (home.isFinishing() || home.isDestroyed()) return;
+                    if (here) startAzanTest();
+                    else TvFeedback.show(home, home.getString(R.string.azan_audio_failed, name), Toast.LENGTH_LONG);
+                });
+                return;
+            }
+            startAzanTest();
         });
         LinearLayout.LayoutParams testLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (28 * density));
@@ -451,6 +516,33 @@ final class PrayerPopup {
         return row;
     }
 
+    /** The call to prayer for Maghrib, as it would come: the card and the chosen sound. */
+    private void startAzanTest() {
+        // When the card closes, the cursor comes back to the prayer timetable on Home.
+        View timetable = home.findViewById(R.id.prayerHeader);
+        View back = timetable != null && timetable.isFocusable() ? timetable : prayerPopupReturnAnchor;
+        home.closeMenu(false);
+        prayerPopupReturnAnchor = back;
+        prayerPopupRestoreFocusPending = back != null;
+        Intent azanIntent = new Intent(home, AzanActivity.class);
+        azanIntent.putExtra("prayer", 4);
+        azanIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        home.startActivity(azanIntent);
+    }
+
+    private void updateMiniSwitch(View track, View knob, boolean enabled) {
+        GradientDrawable trackShape = new GradientDrawable();
+        trackShape.setCornerRadius(999 * density);
+        trackShape.setColor(enabled ? 0xFF269B68 : 0xFF69727D);
+        trackShape.setStroke(Math.max(1, (int) density), enabled ? 0xCC70D99A : 0x889AA3AD);
+        track.setBackground(trackShape);
+        GradientDrawable knobShape = new GradientDrawable();
+        knobShape.setShape(GradientDrawable.OVAL);
+        knobShape.setColor(Color.WHITE);
+        knob.setBackground(knobShape);
+        knob.setTranslationX(enabled ? 11 * density : 0f);
+    }
+
     private void updatePrayerPopupSwitch(View track, View knob, boolean enabled) {
         GradientDrawable trackShape = new GradientDrawable();
         trackShape.setShape(GradientDrawable.RECTANGLE);
@@ -516,22 +608,9 @@ final class PrayerPopup {
     }
 
     private android.graphics.drawable.Drawable prayerPopupCardBackground(boolean selected) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(GradientDrawable.RECTANGLE);
-        shape.setCornerRadius(10 * density);
-        shape.setColor(selected ? 0x25FFFFFF : 0x13FFFFFF);
-        shape.setStroke(Math.max(1, (int) density),
-                selected ? TvUiTokens.ISLAMIC_GOLD : 0x42FFFFFF);
-        return shape;
-    }
-
-    private android.graphics.drawable.Drawable prayerPopupFocusedBackground() {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(GradientDrawable.RECTANGLE);
-        shape.setCornerRadius(10 * density);
-        shape.setColor(0x34FFFFFF);
-        shape.setStroke(Math.max(2, (int) (2 * density)), TvUiTokens.FOCUS_BORDER);
-        return shape;
+        // Quick Settings' capsule glass; the next prayer keeps its gold edge.
+        return UniversalGlassMaterial.controlIdle(home, density, 10f, 0x662D3741,
+                selected ? TvUiTokens.ISLAMIC_GOLD : 0x559EABB8);
     }
 
     private View findPrayerPopupDirectionalFocus(View current, List<View> focusables, int direction) {
@@ -621,18 +700,17 @@ final class PrayerPopup {
 
         // Popup owns focus while open. Only explicitly registered, visible controls are candidates;
         // the Home header and Dock are never included in the directional graph.
+        // Quick Settings' moving glass cursor, inside this panel.
+        Glider cursor = QuickSettingsDialog.installGliderIn(home, panel, new View[0], density);
         for (View target : focusOrder) {
             target.setFocusable(true);
             target.setFocusableInTouchMode(true);
+            QuickSettingsDialog.addGliderControl(home, cursor, target, density, 10f);
             target.setOnFocusChangeListener((v, hasFocus) -> {
-                if (hasFocus) {
-                    SoundEffects.playNav();
-                    v.setBackground(prayerPopupFocusedBackground());
-                } else if (v.getTag() instanceof Drawable) {
-                    v.setBackground((Drawable) v.getTag());
-                }
+                if (!hasFocus || !v.isShown()) return;
+                SoundEffects.playNav();
+                QuickSettingsDialog.moveDialogGliderTo(v, cursor, density, 10f);
             });
-            if (target.getTag() == null) target.setTag(target.getBackground());
             target.setOnKeyListener((v, keyCode, event) -> {
                 if (event.getAction() != KeyEvent.ACTION_DOWN) {
                     switch (keyCode) {

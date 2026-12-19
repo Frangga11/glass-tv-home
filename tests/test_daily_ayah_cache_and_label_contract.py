@@ -69,9 +69,9 @@ class DailyAyahCacheAndLabelContract(unittest.TestCase):
         self.assertIn('ayahText.setTextDirection(View.TEXT_DIRECTION_LTR)', self.main)
         self.assertIn('ayahText.setGravity(Gravity.END)', self.main)
         self.assertIn('arabic.setTextDirection(View.TEXT_DIRECTION_RTL)', self.main)
-        self.assertIn('arabic.setGravity(Gravity.END)', self.main)
+        self.assertIn('arabic.setGravity(Gravity.RIGHT)', self.main)
         self.assertIn('translation.setTextDirection(View.TEXT_DIRECTION_LTR)', self.main)
-        self.assertIn('translation.setGravity(Gravity.START)', self.main)
+        self.assertIn('line.setTextDirection(View.TEXT_DIRECTION_LTR)', self.main)
 
     def test_daily_ayah_shelf_uses_compact_but_safe_vertical_spacing(self):
         arabic = self.layout[self.layout.index('android:id="@+id/ayahArabic"'):self.layout.index('android:id="@+id/ayahText"')]

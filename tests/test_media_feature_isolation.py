@@ -102,8 +102,9 @@ class MediaFeatureIsolationTest(unittest.TestCase):
         self.assertNotIn('"profile_avatars"', clear)
 
     def test_bundled_default_metadata_does_not_capture_custom_wallpapers(self):
-        self.assertIn('private static final String DEFAULT_DEMPO_FILE = "kabut-pagi-dempo-default.jpg";', self.metadata)
-        self.assertIn('if (picture == null || !DEFAULT_DEMPO_FILE.equals(picture.getName())) return null;', self.metadata)
+        # Only the exact file names of the five bundled Default pictures get their texts.
+        self.assertIn('"kabut-pagi-dempo-default.jpg"', self.metadata)
+        self.assertIn("if (item[1].equals(picture.getName())) return new String[] {item[2], item[3], PLACE};", self.metadata)
 
 
     def test_avatar_qr_callback_targets_the_captured_profile_id(self):
@@ -157,16 +158,8 @@ class MediaFeatureIsolationTest(unittest.TestCase):
 
 
     def test_bulk_wallpaper_cleanup_checks_delete_failures_before_success_feedback(self):
-        delete_all = self.main.split(
-            ".setPositiveButton(R.string.delete_all_action, (d, w) -> {", 1
-        )[1].split(
-            ".setNegativeButton(R.string.cancel_action, null)", 1
-        )[0]
-        keep_one = self.main.split(
-            "case 2: // Keep this, delete others", 1
-        )[1].split(
-            "case 3: // Back", 1
-        )[0]
+        delete_all = self.main.split("private void deleteAllUploadedWallpapers(", 1)[1].split("\n    }\n", 1)[0]
+        keep_one = self.main.split("private void keepOnlyUploadedWallpaper(", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("f.exists() && !f.delete()", delete_all)
         self.assertIn("onCustomWallpaperCleared()", delete_all)
         self.assertIn("f.exists() && !f.delete()", keep_one)
@@ -188,14 +181,9 @@ class MediaFeatureIsolationTest(unittest.TestCase):
 
 
     def test_single_wallpaper_delete_checks_file_delete_result(self):
-        single_delete = self.main.split(
-            "case 1: // Delete this", 1
-        )[1].split(
-            "case 2: // Keep this, delete others", 1
-        )[0]
+        single_delete = self.main.split("private void deleteUploadedWallpaper(", 1)[1].split("\n    }\n", 1)[0]
         self.assertIn("if (!file.exists() || file.delete())", single_delete)
         self.assertIn("R.string.wallpaper_delete_failed", single_delete)
-
 
     def test_partial_wallpaper_delete_refreshes_remaining_custom_files(self):
         method = self.main.split(
@@ -222,10 +210,8 @@ class MediaFeatureIsolationTest(unittest.TestCase):
         )[1].split(
             "} else if (tab == TAB_PRAYER)", 1
         )[0]
-        self.assertIn("WallpaperSettingsDialog.show(this", quick)
-        self.assertIn("openCollection()", quick)
-        self.assertIn("openInterval()", quick)
-        self.assertIn("showNext()", quick)
+        # Quick Settings' own compact wallpaper popup, in the home popups' look.
+        self.assertIn("HomeQuickPopups.wallpaper(this)", quick)
         self.assertIn("showWallpaperCollectionManagementDialog", appearance)
         self.assertIn("showWallpaperIntervalManagementDialog", appearance)
         self.assertIn("showCustomWallpaperManagerManagementDialog", appearance)
@@ -257,7 +243,9 @@ class MediaFeatureIsolationTest(unittest.TestCase):
             "public static synchronized void cleanupOrphanedAvatarUploads(", 1
         )[0]
         self.assertIn("profile.id.equals(excludedProfileId)", cleanup)
-        self.assertIn("candidate.equals(new File(profile.customAvatarPath).getCanonicalFile())", cleanup)
+        # Both the chosen photo and the kept upload count as references (owner, 2026-12-18).
+        self.assertIn("new String[]{profile.customAvatarPath, profile.photoPath}", cleanup)
+        self.assertIn("candidate.equals(new File(used).getCanonicalFile())", cleanup)
         self.assertLess(cleanup.index("return;"), cleanup.index("candidate.delete()"))
 
     def test_standby_clear_commits_empty_state_before_deleting_managed_photos(self):

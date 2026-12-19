@@ -39,10 +39,12 @@ import java.security.spec.X509EncodedKeySpec;
  * service, the one the setup used over Wi-Fi, to run {@code pm trim-caches}. The first time, the TV
  * shows "Allow USB debugging?" once.
  *
- * Built so it cannot hurt the TV: it only ever sends that one command, which can reach nothing but
- * cache folders (no app data, sign-ins or settings); it runs only while Home is idle on screen; and
+ * Built so it cannot hurt the TV: by itself it only ever sends that one command, which can reach nothing
+ * but cache folders (no app data, sign-ins or settings); it runs only while Home is idle on screen; and
  * when debugging is off or the prompt is declined it gives up quietly, tries at most once a day, and
  * stops asking after a few declines.
+ *
+ * <p>One other command exists: {@link #setHome}, sent once when a person picks another main launcher.
  */
 final class CacheCleaner {
     private static final String TAG = "TvHome.Clean";
@@ -68,6 +70,29 @@ final class CacheCleaner {
 
     public interface CleanCallback {
         void onCleanFinished(long bytesFreed, int percentBefore, int percentAfter, boolean systemCachesTrimmed);
+    }
+
+    /** What one clean did, step by step, for the report shown afterwards. */
+    static final class Report {
+        long launcherCacheBytes;
+        int tempFiles;
+        long tempBytes;
+        boolean systemTrimmed;
+        long freeBefore;
+        long freeAfter;
+        long totalBytes;
+        int percentBefore;
+        int percentAfter;
+        long tookMs;
+
+        /** What the storage gained overall: the TV's own count when it saw more than our files. */
+        long freedBytes() {
+            return Math.max(launcherCacheBytes + tempBytes, Math.max(0, freeAfter - freeBefore));
+        }
+    }
+
+    interface ReportCallback {
+        void onReport(Report report);
     }
 
     private CacheCleaner() {
@@ -111,22 +136,37 @@ final class CacheCleaner {
 
     /** Manually triggers an immediate deep cache clean from Settings. */
     public static void cleanNow(Context ctx, CleanCallback callback) {
+        cleanNow(ctx, report -> {
+            if (callback != null) callback.onCleanFinished(report.freedBytes(), report.percentBefore,
+                    report.percentAfter, report.systemTrimmed);
+        });
+    }
+
+    /** As {@link #cleanNow(Context, CleanCallback)}, telling every step on the main thread. */
+    static void cleanNow(Context ctx, ReportCallback callback) {
         if (running) {
             if (callback != null) {
-                callback.onCleanFinished(0, usedPercent(), usedPercent(), false);
+                Report busy = new Report();
+                busy.freeBefore = busy.freeAfter = getFreeStorageBytes();
+                busy.totalBytes = getTotalStorageBytes();
+                busy.percentBefore = busy.percentAfter = usedPercent();
+                callback.onReport(busy);
             }
             return;
         }
         running = true;
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
-            long bytesFreed = 0;
-            int beforePercent = usedPercent();
+            Report report = new Report();
+            long started = android.os.SystemClock.uptimeMillis();
+            report.freeBefore = getFreeStorageBytes();
+            report.totalBytes = getTotalStorageBytes();
+            report.percentBefore = usedPercent();
             boolean systemTrimmed = false;
             try {
                 // 1. Delete app internal and external cache
-                bytesFreed += deleteDirContents(app.getCacheDir());
-                bytesFreed += deleteDirContents(app.getExternalCacheDir());
+                report.launcherCacheBytes += deleteDirContents(app.getCacheDir());
+                report.launcherCacheBytes += deleteDirContents(app.getExternalCacheDir());
 
                 // 2. Clear any lingering .tmp downloads
                 File onlineDir = OnlineWallpapers.dir(app);
@@ -135,7 +175,10 @@ final class CacheCleaner {
                     if (tmps != null) {
                         for (File f : tmps) {
                             long tmpBytes = f.length();
-                            if (f.delete()) bytesFreed += tmpBytes;
+                            if (f.delete()) {
+                                report.tempBytes += tmpBytes;
+                                report.tempFiles++;
+                            }
                         }
                     }
                 }
@@ -155,18 +198,93 @@ final class CacheCleaner {
 
                 // File deletion releases storage immediately; let ART schedule memory reclamation
                 // naturally instead of forcing a stop-the-world collection during launcher use.
-                int afterPercent = usedPercent();
+                report.systemTrimmed = systemTrimmed;
+                report.freeAfter = getFreeStorageBytes();
+                report.percentAfter = usedPercent();
+                report.tookMs = android.os.SystemClock.uptimeMillis() - started;
 
                 if (callback != null) {
-                    long finalFreed = bytesFreed;
-                    boolean finalTrimmed = systemTrimmed;
                     android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-                    mainHandler.post(() -> callback.onCleanFinished(finalFreed, beforePercent, afterPercent, finalTrimmed));
+                    mainHandler.post(() -> callback.onReport(report));
                 }
             } finally {
                 running = false;
             }
         }, "cache-clean-now").start();
+    }
+
+    /** What became of {@link #setHome}. */
+    enum HomeResult { DONE, NOT_ALLOWED, UNREACHABLE }
+
+    interface HomeCallback {
+        void onResult(HomeResult result);
+    }
+
+    /** The command that makes {@code home} the main launcher, or null for a name that is not a component. */
+    static String homeCommand(String home) {
+        if (home == null || !home.matches("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")) return null;
+        return "shell:cmd package set-home-activity '" + home + "' && echo " + TRIM_SUCCESS_MARKER;
+    }
+
+    /** Turns on {@code service} next to the accessibility services already on, or null for a bad name. */
+    static String accessibilityCommand(String enabled, String service) {
+        if (!isComponent(service)) return null;
+        StringBuilder list = new StringBuilder();
+        if (enabled != null && !enabled.equals("null")) {
+            for (String item : enabled.split(":")) {
+                if (item.isEmpty() || item.equals(service)) continue;
+                if (!isComponent(item)) return null;
+                list.append(item).append(':');
+            }
+        }
+        list.append(service);
+        return "shell:settings put secure enabled_accessibility_services '" + list
+                + "' && settings put secure accessibility_enabled 1 && echo " + TRIM_SUCCESS_MARKER;
+    }
+
+    /** Lets {@code listener} read notifications, or null for a bad name. */
+    static String notificationCommand(String listener) {
+        if (!isComponent(listener)) return null;
+        return "shell:cmd notification allow_listener '" + listener + "' && echo " + TRIM_SUCCESS_MARKER;
+    }
+
+    /** Puts the TV in standby, as its remote's power key does. */
+    static String sleepCommand() {
+        return "shell:input keyevent KEYCODE_SLEEP && echo " + TRIM_SUCCESS_MARKER;
+    }
+
+    /** What a person types after {@code adb shell} to do the same by hand. */
+    static String typed(String command) {
+        if (command == null) return "";
+        String body = command.startsWith("shell:") ? command.substring(6) : command;
+        int marker = body.indexOf(" && echo " + TRIM_SUCCESS_MARKER);
+        return marker < 0 ? body : body.substring(0, marker);
+    }
+
+    private static boolean isComponent(String name) {
+        return name != null && name.matches("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+");
+    }
+
+    /** Makes an installed launcher the main one through the TV's own debugging service, if that is on. */
+    static void setHome(Context ctx, android.content.ComponentName home, HomeCallback callback) {
+        run(ctx, homeCommand(home.flattenToString()), callback);
+    }
+
+    /** Runs one checked command through the TV's own debugging service; the TV asks once to allow it. */
+    static void run(Context ctx, String command, HomeCallback callback) {
+        Context app = ctx.getApplicationContext();
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        new Thread(() -> {
+            HomeResult result;
+            try {
+                result = command != null && (shell(app, true, command) || shell(app, false, command))
+                        ? HomeResult.DONE : HomeResult.NOT_ALLOWED;
+            } catch (Exception unreachable) {
+                result = HomeResult.UNREACHABLE;
+            }
+            HomeResult answer = result;
+            main.post(() -> callback.onResult(answer));
+        }, "tv-shell").start();
     }
 
     /** Cleans in the background when it is due; {@code days} 0 means never. */

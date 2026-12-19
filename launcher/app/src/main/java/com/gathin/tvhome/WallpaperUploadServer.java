@@ -751,26 +751,22 @@ public class WallpaperUploadServer {
         return "<!doctype html><html lang='" + AppLanguage.getLanguage(context) + "'><head><meta charset='utf-8'>"
                 + "<meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<meta name='theme-color' content='#101827'><title>" + htmlText(R.string.standby_page_title) + "</title>"
-                + "<style>"
-                + "*{box-sizing:border-box}body{margin:0;padding:24px 16px 40px;background:#0b1220;color:#f8fafc;"
-                + "font-family:system-ui,-apple-system,'Segoe UI',sans-serif;min-height:100vh}"
-                + ".card{max-width:520px;margin:0 auto;padding:24px;border:1px solid #334155;border-radius:24px;"
-                + "background:#172235;box-shadow:0 18px 50px #0008}h1{font-size:24px;margin:0 0 8px}"
-                + "p{color:#cbd5e1;line-height:1.55;font-size:14px}.drop{display:block;margin:22px 0;padding:22px;"
-                + "border:2px dashed #64748b;border-radius:18px;text-align:center;background:#0f1a2b}"
-                + "input{width:100%;color:#e2e8f0}button{width:100%;border:0;border-radius:14px;padding:15px;"
-                + "font-size:16px;font-weight:700;color:#07111f;background:#7dd3fc;margin-top:14px}"
-                + "button:disabled{opacity:.45}#status{margin-top:16px;padding:12px;border-radius:12px;background:#0f1a2b;"
-                + "font-size:14px}#bar{height:7px;background:#334155;border-radius:9px;overflow:hidden;margin-top:10px}"
-                + "#fill{height:100%;width:0;background:#38bdf8;transition:width .15s}small{display:block;color:#94a3b8;"
-                + "margin-top:18px;line-height:1.5}"
-                + "</style></head><body><main class='card'><h1>" + htmlText(R.string.standby_page_heading) + "</h1>"
-                + "<p>" + htmlText(R.string.standby_page_intro) + "</p>"
-                + "<label class='drop'>" + htmlText(R.string.standby_page_choose_photos) + "<br><br><input id='files' type='file' accept='image/jpeg,image/png,image/webp' multiple></label>"
-                + "<button id='send' disabled>" + htmlText(R.string.standby_page_upload_button) + "</button><button id='cancel' type='button' hidden>" + htmlText(R.string.cancel_action) + "</button><div id='status'>" + htmlText(R.string.standby_page_no_photo) + "</div>"
-                + "<div id='bar'><div id='fill'></div></div>"
-                + "<small>" + htmlText(R.string.standby_page_storage_note) + " "
-                + htmlText(R.string.standby_page_limit_note) + "</small></main><script>"
+                + "<style>" + UploadPageStyle.CSS + "</style></head><body>"
+                + "<div class='card'>" + UploadPageStyle.badge()
+                + "<h1>" + htmlText(R.string.standby_page_heading) + "</h1>"
+                + "<p class='subtitle'>" + htmlText(R.string.standby_page_intro) + "</p>"
+                + "<label class='dropzone' for='files'><div class='dropzone-icon'>🌙</div>"
+                + "<div class='dropzone-text'>" + htmlText(R.string.standby_page_choose_photos) + "</div>"
+                + "<div class='dropzone-hint'>" + htmlText(R.string.wallpaper_page_format_hint) + "</div></label>"
+                + "<input id='files' type='file' accept='image/jpeg,image/png,image/webp' multiple>"
+                + "<button class='btn-submit' id='send' disabled>" + htmlText(R.string.standby_page_upload_button) + "</button>"
+                + "<button class='btn-cancel' id='cancel' type='button' hidden>" + htmlText(R.string.cancel_action) + "</button>"
+                + "<div class='progress-wrap' id='bar'><div class='progress-bar' id='fill'></div></div>"
+                + "<div class='status-msg' id='status'>" + htmlText(R.string.standby_page_no_photo) + "</div>"
+                + "<div class='note'>" + htmlText(R.string.standby_page_storage_note) + " "
+                + htmlText(R.string.standby_page_limit_note) + "</div>"
+                + UploadPageStyle.watermark() + "</div>"
+                + UploadPageStyle.footer(htmlText(R.string.wallpaper_page_connected)) + "<script>"
                 + "const endpoint='" + endpoint + "';const input=document.getElementById('files');"
                 + "const send=document.getElementById('send');const cancel=document.getElementById('cancel');const status=document.getElementById('status');"
                 + "const fill=document.getElementById('fill');let files=[],i=0,uploaded=0,failed=0,activeXhr=null;"
@@ -1089,8 +1085,7 @@ public class WallpaperUploadServer {
                 "      font-weight: 600;\n" +
                 "      letter-spacing: 0.5px;\n" +
                 "      margin-bottom: 14px;\n" +
-                "      text-transform: uppercase;\n" +
-                "    }\n" +
+                                "    }\n" +
                 "    .watermark {\n" +
                 "      margin-top: 18px;\n" +
                 "      font-size: 13px;\n" +
@@ -1349,7 +1344,7 @@ public class WallpaperUploadServer {
                 "</head>\n" +
                 "<body>\n" +
                 "  <div class=\"card\">\n" +
-                "    <div class=\"badge\">Dempo Home • by @imsomangge</div>\n" +
+                "    " + UploadPageStyle.badge() + "\n" +
                 "    <h1>" + htmlText(R.string.wallpaper_page_heading) + "</h1>\n" +
                 "    <p class=\"subtitle\">" + htmlText(R.string.wallpaper_page_intro) + "</p>\n" +
                 "\n" +
@@ -1375,7 +1370,7 @@ public class WallpaperUploadServer {
                 "    </div>\n" +
                 "\n" +
                 "    <div class=\"status-msg\" id=\"status-msg\"></div>\n" +
-                "    <div class=\"watermark\">✨ Powered by <strong>@imsomangge</strong></div>\n" +
+                "    " + UploadPageStyle.watermark() + "\n" +
                 "  </div>\n" +
                 "\n" +
                 "  <div class=\"gallery-card\">\n" +
@@ -1391,7 +1386,7 @@ public class WallpaperUploadServer {
                 "\n" +
                 "  <footer>\n" +
                 "    <div>" + htmlText(R.string.wallpaper_page_connected) + "</div>\n" +
-                "    <div style=\"margin-top: 6px; font-weight: 600; color: #64748b;\">Powered by @imsomangge</div>\n" +
+                
                 "  </footer>\n" +
                 "\n" +
                 "  <script>\n" +

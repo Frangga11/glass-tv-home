@@ -22,49 +22,37 @@ public class WeatherActivity extends Activity {
 
     private WeatherBackgroundView weatherBgView;
     private boolean reducedMotion;
-    private TextView weatherLocation;
-    private View btnChangeLocation;
-    private TextView weatherMainTemp;
-    private TextView weatherMainCondition;
-    private TextView weatherMainSub;
-
-    private LinearLayout hourlyContainer;
-    private LinearLayout dailyContainer;
-
-    // Custom Tiles
-    private WindCompassView windCompassView;
-    private MoonPhaseView moonPhaseView;
-    private SunArcView sunArcView;
-    private RadarMapView radarMapView;
-    private PressureGaugeView pressureGaugeView;
-
-    private TextView sunsetText;
-    private TextView uvValText;
-    private TextView uvDescText;
-    private TextView uvAdviceText;
-    private TextView feelsLikeVal;
-
-    private TextView aqiValue;
-    private TextView aqiStatus;
-    private AqiSpectrumBarView aqiBar;
-    private TextView aqiStation;
-    private TextView pm25ValueText;
-    private TextView pm10ValueText;
-    private TextView coValueText;
-    private TextView no2ValueText;
-    private TextView so2ValueText;
-    private TextView pollutantMissingNote;
-    private TextView dewPointValText;
-    private TextView moonPhaseName;
-    private TextView moonriseMoonsetText;
     private boolean destroyed;
 
-    private TextView humidityValText;
-    private TextView precipitationValue;
-    private TextView precipitationSub;
-    private TextView visibilityValue;
-    private TextView visibilitySub;
-    private TextView weatherFooter;
+    private TextView weatherLocation;
+    private TextView weatherTicker;
+    private TextView weatherUpdated;
+    private View weatherRefresh;
+    private ImageView weatherRefreshIcon;
+    private ImageView weatherMainIcon;
+    private TextView weatherDate;
+    private TextView weatherMainTemp;
+    private TextView weatherMainCondition;
+    private TextView weatherFeelsLike;
+    private TextView weatherHigh;
+    private TextView weatherLow;
+    private TextView weatherHumidity;
+    private TextView weatherWind;
+    private ImageView weatherWindArrow;
+    private TextView weatherWindDir;
+    private TextView weatherGust;
+    private TextView weatherDew;
+    private TextView weatherPressure;
+    private TextView weatherUv;
+    private TextView weatherAqiValue;
+    private TextView weatherNo2;
+    private TextView weatherO3;
+    private TextView weatherSo2;
+    private TextView weatherCo;
+    private TextView weatherPm25;
+    private TextView weatherPm10;
+    private LinearLayout hourlyContainer;
+    private LinearLayout dailyContainer;
 
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
@@ -76,6 +64,7 @@ public class WeatherActivity extends Activity {
         super.onCreate(savedInstanceState);
         reducedMotion = Config.isReducedMotion(this);
         setContentView(R.layout.activity_weather);
+        SoundEffects.watch(this);
 
         weatherBgView = findViewById(R.id.weatherBgView);
         if (weatherBgView != null) {
@@ -92,66 +81,51 @@ public class WeatherActivity extends Activity {
             }
         }
         weatherLocation = findViewById(R.id.weatherLocation);
-        btnChangeLocation = findViewById(R.id.btnChangeLocation);
+        weatherTicker = findViewById(R.id.weatherTicker);
+        weatherUpdated = findViewById(R.id.weatherUpdated);
+        weatherRefresh = findViewById(R.id.weatherRefresh);
+        weatherRefreshIcon = findViewById(R.id.weatherRefreshIcon);
+        weatherMainIcon = findViewById(R.id.weatherMainIcon);
+        weatherDate = findViewById(R.id.weatherDate);
         weatherMainTemp = findViewById(R.id.weatherMainTemp);
         weatherMainCondition = findViewById(R.id.weatherMainCondition);
-        weatherMainSub = findViewById(R.id.weatherMainSub);
-
+        weatherFeelsLike = findViewById(R.id.weatherFeelsLike);
+        weatherHigh = findViewById(R.id.weatherHigh);
+        weatherLow = findViewById(R.id.weatherLow);
+        weatherHumidity = findViewById(R.id.weatherHumidity);
+        weatherWind = findViewById(R.id.weatherWind);
+        weatherWindArrow = findViewById(R.id.weatherWindArrow);
+        weatherWindDir = findViewById(R.id.weatherWindDir);
+        weatherGust = findViewById(R.id.weatherGust);
+        weatherDew = findViewById(R.id.weatherDew);
+        weatherPressure = findViewById(R.id.weatherPressure);
+        weatherUv = findViewById(R.id.weatherUv);
+        weatherAqiValue = findViewById(R.id.weatherAqiValue);
+        weatherNo2 = findViewById(R.id.weatherNo2);
+        weatherO3 = findViewById(R.id.weatherO3);
+        weatherSo2 = findViewById(R.id.weatherSo2);
+        weatherCo = findViewById(R.id.weatherCo);
+        weatherPm25 = findViewById(R.id.weatherPm25);
+        weatherPm10 = findViewById(R.id.weatherPm10);
         hourlyContainer = findViewById(R.id.hourlyContainer);
         dailyContainer = findViewById(R.id.dailyContainer);
+        weatherTicker.setSelected(true);  // lets the line of what is coming run past
 
-        windCompassView = findViewById(R.id.windCompassView);
-        moonPhaseView = findViewById(R.id.moonPhaseView);
-        moonPhaseName = findViewById(R.id.moonPhaseName);
-        moonriseMoonsetText = findViewById(R.id.moonriseMoonsetText);
-        sunArcView = findViewById(R.id.sunArcView);
-        radarMapView = findViewById(R.id.radarMapView);
-        pressureGaugeView = findViewById(R.id.pressureGaugeView);
-
-        sunsetText = findViewById(R.id.sunsetText);
-        uvValText = findViewById(R.id.uvValText);
-        uvDescText = findViewById(R.id.uvDescText);
-        uvAdviceText = findViewById(R.id.uvAdviceText);
-        feelsLikeVal = findViewById(R.id.feelsLikeVal);
-
-        aqiValue = findViewById(R.id.aqiValue);
-        aqiStatus = findViewById(R.id.aqiStatus);
-        aqiBar = findViewById(R.id.aqiBar);
-        aqiStation = findViewById(R.id.aqiStation);
-        pm25ValueText = findViewById(R.id.pm25ValueText);
-        pm10ValueText = findViewById(R.id.pm10ValueText);
-        coValueText = findViewById(R.id.coValueText);
-        no2ValueText = findViewById(R.id.no2ValueText);
-        so2ValueText = findViewById(R.id.so2ValueText);
-        pollutantMissingNote = findViewById(R.id.pollutantMissingNote);
-        dewPointValText = findViewById(R.id.dewPointValText);
-
-        humidityValText = findViewById(R.id.humidityValText);
-        precipitationValue = findViewById(R.id.precipValue);
-        precipitationSub = findViewById(R.id.precipSub);
-        visibilityValue = findViewById(R.id.visibilityValue);
-        visibilitySub = findViewById(R.id.visibilitySub);
-        weatherFooter = findViewById(R.id.weatherFooter);
-
-        if (btnChangeLocation != null) {
-            btnChangeLocation.setVisibility(View.GONE);
-        }
-
-        // Setup Card Focus Animators for TV Remote Navigation on Leaf Cards
-        setupCardFocus(findViewById(R.id.tileWind));
-        setupCardFocus(findViewById(R.id.tileMoon));
-        setupCardFocus(findViewById(R.id.tileSunset));
-        setupCardFocus(findViewById(R.id.tileUv));
-        setupCardFocus(findViewById(R.id.tileFeelsLike));
-        setupCardFocus(findViewById(R.id.tileAqi));
-        setupCardFocus(findViewById(R.id.tilePrecip));
-        setupCardFocus(findViewById(R.id.tileVisibility));
-        setupCardFocus(findViewById(R.id.tileDewPoint));
-        setupCardFocus(findViewById(R.id.cardRadar));
-        setupCardFocus(findViewById(R.id.tileHumidity));
-        setupCardFocus(findViewById(R.id.tilePressure));
-
-        populateUi();
+        // Refresh is the one control of the header: it asks for fresh weather and air quality at once.
+        weatherRefresh.setContentDescription(getString(R.string.weather_refresh_action));
+        setupCardFocus(weatherRefresh);
+        weatherRefresh.setOnClickListener(v -> {
+            SoundEffects.playSelect();
+            weatherUpdated.setText(R.string.weather_refreshing);
+            if (!reducedMotion) {
+                weatherRefreshIcon.animate().cancel();
+                weatherRefreshIcon.setRotation(0f);
+                weatherRefreshIcon.animate().rotation(360f).setDuration(700).start();
+            }
+            WeatherAirQuality.sync(this, this::refreshUiIfActive);
+        });
+        // Filled in once, by onResume, which always follows: filling it here too doubled the work before the
+        // panel could first show.
     }
 
     @Override
@@ -206,6 +180,7 @@ public class WeatherActivity extends Activity {
         builder.setNegativeButton(R.string.close_label, (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
         dialog.show();
+        SoundEffects.attach(dialog, false);
         TvDialogStyle.apply(dialog, this, 520, 0);
     }
 
@@ -250,6 +225,7 @@ public class WeatherActivity extends Activity {
         builder.setNegativeButton(R.string.back_action, (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
         dialog.show();
+        SoundEffects.attach(dialog, false);
         TvDialogStyle.apply(dialog, this, 520, 0);
     }
 
@@ -278,6 +254,7 @@ public class WeatherActivity extends Activity {
         builder.setNegativeButton(R.string.back_action, (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
         dialog.show();
+        SoundEffects.attach(dialog, false);
         TvDialogStyle.apply(dialog, this, 520, 0);
     }
 
@@ -311,6 +288,7 @@ public class WeatherActivity extends Activity {
         builder.setNegativeButton(R.string.back_action, (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
         dialog.show();
+        SoundEffects.attach(dialog, false);
         TvDialogStyle.apply(dialog, this, 520, 0);
     }
 
@@ -329,119 +307,98 @@ public class WeatherActivity extends Activity {
             focusKey = label == null ? null : label.getText().toString();
         }
 
-        WeatherAirQuality.FullWeather w = WeatherAirQuality.getFullWeather(this);
+        show(WeatherAirQuality.getFullWeather(this), hadFocus, focusType, focusKey);
+    }
 
-        // 1. Determine Condition and update animated background
+    /** Fills the panel from one reading of the weather; the cursor goes back where it was. */
+    void show(WeatherAirQuality.FullWeather w, boolean hadFocus, String focusType, String focusKey) {
+
+        // The animated sky follows the weather (or the chosen mood), by day and by night.
         WeatherBackgroundView.ConditionType conditionType = determineCondition(w);
-        if (weatherBgView != null) {
-            weatherBgView.setCondition(conditionType);
-        }
+        if (weatherBgView != null) weatherBgView.setCondition(conditionType);
 
-        // 2. Header
+        // Header: the place, what is coming, and the time of the last update.
         Location.Zone chosen = Location.chosen(this);
         String neatLoc = AppLocationManager.getLocationName(this);
         if (neatLoc == null || neatLoc.trim().isEmpty()) neatLoc = (chosen != null) ? chosen.town : w.location;
         if (neatLoc == null || neatLoc.trim().isEmpty()) neatLoc = "Pagar Alam";
         neatLoc = neatLoc.substring(0, 1).toUpperCase(Locale.ROOT) + neatLoc.substring(1);
         weatherLocation.setText(neatLoc);
+        String updated = clockTime(w.updatedTime);
+        weatherUpdated.setText(updated == null ? sourceState(w.weatherAvailable, w.weatherStale,
+                w.weatherRefreshFailed, w.networkAvailable, null) : getString(R.string.weather_updated_at, updated));
+        weatherTicker.setText(ticker(w));
+        java.util.Locale language = getResources().getConfiguration().getLocales().get(0);
+        weatherDate.setText(new java.text.SimpleDateFormat("EEEE, d MMMM yyyy", language).format(new java.util.Date()));
 
-        weatherMainTemp.setText(w.temp >= -100 && w.temp <= 100 ? w.temp + "°" : "—");
-        
-        // The selected visual mood may be manual; weather text always reflects API data.
+        // Now.
+        boolean hasTemp = w.weatherAvailable && w.temp >= -100 && w.temp <= 100;
+        weatherMainTemp.setText(hasTemp ? w.temp + "°C" : "—");
         weatherMainCondition.setText(w.condition == null || w.condition.isEmpty()
                 ? getString(R.string.weather_data_unavailable) : w.condition);
+        boolean night = conditionType == WeatherBackgroundView.ConditionType.NIGHT
+                || (w.isDayAvailable && !w.isDay);
+        weatherMainIcon.setImageResource(getIconDrawable(w.icon, night ? "11 PM" : "12 PM"));
+        boolean hasFeel = w.weatherAvailable && w.apparentTemp >= -100 && w.apparentTemp <= 100;
+        weatherFeelsLike.setText(getString(R.string.weather_feels_pill, hasFeel ? w.apparentTemp + "°C" : "—"));
+        boolean hasRange = w.weatherAvailable && w.highTemp >= -100 && w.lowTemp >= -100;
+        weatherHigh.setText(hasRange ? arrow("▲", 0xFFFF8A80, w.highTemp + "°") : "");
+        weatherLow.setText(hasRange ? arrow("▼", 0xFF80D8FF, w.lowTemp + "°") : "");
+        View highLow = (View) weatherHigh.getParent();
+        highLow.setContentDescription(hasRange
+                ? getString(R.string.weather_high_low_summary, w.highTemp, w.lowTemp) : null);
 
-        if (w.highTemp >= -100 && w.lowTemp >= -100) {
-            weatherMainSub.setText(getString(R.string.weather_high_low_summary, w.highTemp, w.lowTemp));
+        // Six measures.
+        weatherHumidity.setText(w.humidity >= 0 ? w.humidity + "%" : "—");
+        weatherWind.setText(w.windSpeed >= 0 ? getString(R.string.weather_wind_value, w.windSpeed) : "—");
+        boolean hasDirection = w.windSpeed >= 0 && !Float.isNaN(w.windDirection) && w.windDirection >= 0;
+        weatherWindArrow.setVisibility(hasDirection ? View.VISIBLE : View.GONE);
+        weatherWindDir.setVisibility(hasDirection ? View.VISIBLE : View.GONE);
+        if (hasDirection) {
+            // The wind is named by where it comes from; the arrow shows where it blows.
+            weatherWindArrow.setRotation((w.windDirection + 180f) % 360f);
+            String[] compass = getString(R.string.weather_compass).split(",");
+            weatherWindDir.setText(compass[Math.round(w.windDirection / 45f) % 8]);
+        }
+        weatherGust.setText(w.windGust >= 0 ? getString(R.string.weather_wind_value, w.windGust) : "—");
+        weatherDew.setText(Double.isNaN(w.dewPoint) ? "—" : String.format(language, "%.1f°C", w.dewPoint));
+        weatherPressure.setText(w.pressure >= 0 ? w.pressure + " hPa" : "—");
+        weatherUv.setText(w.uvIndex >= 0 ? w.uvIndex + " · " + uvCategoryLabel(w.uvIndex) : "—");
+
+        // The air, pollutant by pollutant; the index in the colour of its band.
+        boolean hasAqi = w.aqiAvailable && w.aqi >= 0;
+        if (hasAqi) {
+            android.text.SpannableStringBuilder index = new android.text.SpannableStringBuilder(String.valueOf(w.aqi));
+            if (w.aqiStatus != null && !w.aqiStatus.isEmpty()) {
+                int start = index.length();
+                index.append(" (").append(w.aqiStatus).append(")");
+                index.setSpan(new android.text.style.ForegroundColorSpan(w.aqiColor), start, index.length(), 0);
+            }
+            weatherAqiValue.setText(index);
         } else {
-            weatherMainSub.setText(getString(R.string.weather_data_unavailable));
+            weatherAqiValue.setText("—");
         }
+        weatherNo2.setText(micrograms(w.nitrogenDioxide, language));
+        weatherO3.setText(micrograms(w.ozone, language));
+        weatherSo2.setText(micrograms(w.sulphurDioxide, language));
+        weatherCo.setText(micrograms(w.carbonMonoxide, language));
+        weatherPm25.setText(micrograms(w.pm25, language));
+        weatherPm10.setText(micrograms(w.pm10, language));
 
-        // 3. Hourly Strip (Apple Weather Conditions Card)
+        // The next three hours (the first entry is now, which the card above already shows).
         hourlyContainer.removeAllViews();
-        LayoutInflater inflater = LayoutInflater.from(this);
-        for (int i = 0; i < w.hourly.size(); i++) {
-            WeatherAirQuality.HourlyItem item = w.hourly.get(i);
-            View v = inflater.inflate(R.layout.item_weather_hourly, hourlyContainer, false);
-            TextView timeView = v.findViewById(R.id.hourlyTime);
-            ImageView iconView = v.findViewById(R.id.hourlyIcon);
-            TextView rainView = v.findViewById(R.id.hourlyRain);
-            TextView tempView = v.findViewById(R.id.hourlyTemp);
-
-            timeView.setText(item.time);
-            if (item.icon == null || item.icon.isEmpty()) iconView.setVisibility(View.INVISIBLE);
-            else iconView.setImageResource(getIconDrawable(item.icon, item.time));
-            tempView.setText(item.temp >= -100 && item.temp <= 100 ? item.temp + "°" : "—");
-
-            if (item.rainChance > 0) {
-                rainView.setVisibility(View.VISIBLE);
-                rainView.setText(item.rainChance + "%");
-            } else {
-                rainView.setVisibility(View.INVISIBLE); // Keep layout height stable and aligned
-            }
-
-            setupFocusAnimation(v, 1.0f);
-            hourlyContainer.addView(v);
-
+        int firstHour = !w.hourly.isEmpty() && getString(R.string.now_label).equals(w.hourly.get(0).time) ? 1 : 0;
+        for (int i = firstHour, shown = 0; i < w.hourly.size() && shown < 3; i++, shown++) {
+            hourlyContainer.addView(hourCell(w.hourly.get(i)), cellLp(shown, 8));
         }
 
-        // 4. 10-Day Forecast (Apple Weather Vertical List with Temp Spectrum Bar)
+        // Seven days; today stands out.
         dailyContainer.removeAllViews();
-        int weekMin = Integer.MAX_VALUE;
-        int weekMax = Integer.MIN_VALUE;
-        for (WeatherAirQuality.DailyItem d : w.daily) {
-            if (d.minTemp >= -100 && d.minTemp <= 100) weekMin = Math.min(weekMin, d.minTemp);
-            if (d.maxTemp >= -100 && d.maxTemp <= 100) weekMax = Math.max(weekMax, d.maxTemp);
-        }
-        boolean hasWeekRange = weekMin != Integer.MAX_VALUE && weekMax != Integer.MIN_VALUE;
-        if (hasWeekRange && weekMax <= weekMin) weekMax = weekMin + 1;
-
-        for (int i = 0; i < w.daily.size(); i++) {
-            WeatherAirQuality.DailyItem item = w.daily.get(i);
-            View v = inflater.inflate(R.layout.item_weather_daily_row, dailyContainer, false);
-            TextView dayView = v.findViewById(R.id.dailyDay);
-            ImageView iconView = v.findViewById(R.id.dailyIcon);
-            TextView rainView = v.findViewById(R.id.dailyRain);
-            TextView minTempView = v.findViewById(R.id.dailyMinTemp);
-            TempRangeBarView barView = v.findViewById(R.id.dailyTempBar);
-            TextView maxTempView = v.findViewById(R.id.dailyMaxTemp);
-            View divider = v.findViewById(R.id.dailyDivider);
-
-            dayView.setText(item.day);
-            if (item.icon == null || item.icon.isEmpty()) iconView.setVisibility(View.INVISIBLE);
-            else iconView.setImageResource(getIconDrawable(item.icon, "12:00"));
-            if (rainView != null) {
-                if (item.rainChance > 0) {
-                    rainView.setVisibility(View.VISIBLE);
-                    rainView.setText(item.rainChance + "%");
-                } else {
-                    rainView.setVisibility(View.INVISIBLE);
-                }
-            }
-
-            boolean validDayRange = item.minTemp >= -100 && item.maxTemp <= 100
-                    && item.maxTemp >= item.minTemp;
-            minTempView.setText(validDayRange ? item.minTemp + "°" : "—");
-            maxTempView.setText(validDayRange ? item.maxTemp + "°" : "—");
-
-            boolean isToday = (i == 0 || "Today".equalsIgnoreCase(item.day) || "Hari ini".equalsIgnoreCase(item.day));
-            if (hasWeekRange && validDayRange) {
-                barView.setVisibility(View.VISIBLE);
-                barView.setRange(weekMin, weekMax, item.minTemp, item.maxTemp,
-                        isToday && w.temp >= -100 && w.temp <= 100 ? w.temp : -999);
-            } else {
-                barView.setVisibility(View.INVISIBLE);
-            }
-
-            if (i == w.daily.size() - 1 && divider != null) {
-                divider.setVisibility(View.GONE);
-            }
-
-            setupFocusAnimation(v, 1.0f);
-            dailyContainer.addView(v);
+        for (int i = 0; i < w.daily.size() && i < 7; i++) {
+            dailyContainer.addView(dayCell(w.daily.get(i), i == 0), cellLp(i, 6));
         }
 
-        // 5. Populate Modular Metric Tiles
+        // The cursor stays where it was across a refresh; at first it rests on the next hour.
         View focusTarget = null;
         if ("hourly".equals(focusType)) focusTarget = findRowByText(hourlyContainer, R.id.hourlyTime, focusKey);
         else if ("daily".equals(focusType)) focusTarget = findRowByText(dailyContainer, R.id.dailyDay, focusKey);
@@ -452,107 +409,197 @@ public class WeatherActivity extends Activity {
         }
         if (focusTarget != null) focusTarget.requestFocus();
         else if (!hadFocus && hourlyContainer.getChildCount() > 0) hourlyContainer.getChildAt(0).requestFocus();
+        else if (!hadFocus) weatherRefresh.requestFocus();
+    }
 
-        if (windCompassView != null) {
-            windCompassView.setVisibility(w.windSpeed >= 0 ? View.VISIBLE : View.INVISIBLE);
-            if (w.windSpeed >= 0) windCompassView.setWind(w.windSpeed, w.windGust, w.windDirection);
+    /** One of the next hours: the time, the sky, the temperature and the chance of rain. */
+    private View hourCell(WeatherAirQuality.HourlyItem item) {
+        LinearLayout cell = capsule(LinearLayout.VERTICAL);
+        String time = hour24(item.time);
+        TextView label = text(time, 12f, 600, 0xFFFFFFFF);
+        label.setId(R.id.hourlyTime);
+        cell.addView(label);
+        cell.addView(sky(item.icon, item.time, 26), skyLp(26, 0, 0, 4));
+        String temperature = item.temp >= -100 && item.temp <= 100 ? item.temp + "°C" : "—";
+        android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder(temperature);
+        if (item.rainChance > 0) {
+            int start = line.length();
+            line.append("  💧").append(String.valueOf(item.rainChance)).append("%");
+            line.setSpan(new android.text.style.ForegroundColorSpan(0xFF7DD3FC), start, line.length(), 0);
+            line.setSpan(new android.text.style.RelativeSizeSpan(0.8f), start, line.length(), 0);
         }
+        TextView temp = text("", 13f, 700, 0xFFFFFFFF);
+        temp.setText(line);
+        cell.addView(temp);
+        cell.setContentDescription(time + ", " + line);
+        return cell;
+    }
 
-        if (sunArcView != null) {
-            sunArcView.setTimes(w.sunrise, w.sunset, w.currentTimeLocal, getString(R.string.weather_sunrise_label));
+    /** One of the seven days, in a column: the day, the sky, the high over the low. */
+    private View dayCell(WeatherAirQuality.DailyItem item, boolean today) {
+        LinearLayout cell = capsule(LinearLayout.VERTICAL);
+        if (today) cell.setBackground(todayBackground());
+        TextView label = text(item.day, 11.5f, today ? 700 : 600, today ? 0xFFFFFFFF : 0xFFD5DEE8);
+        label.setId(R.id.dailyDay);
+        cell.addView(label);
+        cell.addView(sky(item.icon, "12 PM", 28), skyLp(28, 0, 0, 5));  // a day's sky by daylight
+        boolean valid = item.minTemp >= -100 && item.maxTemp <= 100 && item.maxTemp >= item.minTemp;
+        android.text.SpannableStringBuilder range = new android.text.SpannableStringBuilder();
+        if (valid) {
+            range.append(item.maxTemp + "°");
+            int start = range.length();
+            range.append("  " + item.minTemp + "°");
+            range.setSpan(new android.text.style.ForegroundColorSpan(0xFF9FB2C6), start, range.length(), 0);
+        } else {
+            range.append("—");
         }
-        if (moonPhaseView != null) {
-            moonPhaseView.setMoonData(w.moonPhase, AppLocationManager.getLatitude(this) < 0.0);
-        }
-        if (moonPhaseName != null) moonPhaseName.setText(moonPhaseName(w.moonPhase));
-        if (moonriseMoonsetText != null) {
-            moonriseMoonsetText.setText(("—".equals(w.moonrise) && "—".equals(w.moonset)) ? "—"
-                    : getString(R.string.weather_moonrise_set_format, w.moonrise, w.moonset));
-        }
-        if (sunsetText != null) {
-            sunsetText.setText(w.sunset != null ? w.sunset : "—");
-        }
+        TextView temps = text("", 12.5f, 700, 0xFFFFFFFF);
+        temps.setText(range);
+        cell.addView(temps);
+        cell.setContentDescription(item.day + ", " + range);
+        return cell;
+    }
 
-        if (uvValText != null) {
-            uvValText.setText(w.uvIndex >= 0 ? String.valueOf(w.uvIndex) : "—");
-        }
-        if (uvDescText != null) uvDescText.setText(uvCategoryLabel(w.uvIndex));
-        if (uvAdviceText != null) uvAdviceText.setText(uvRecommendation(w.uvIndex));
+    private LinearLayout capsule(int orientation) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(orientation);
+        cell.setGravity(android.view.Gravity.CENTER);
+        cell.setBackgroundResource(R.drawable.weather_glass_cell_focus);
+        setupCardFocus(cell);
+        return cell;
+    }
 
-        if (feelsLikeVal != null) {
-            feelsLikeVal.setText(w.apparentTemp >= -100 && w.apparentTemp <= 100 ? w.apparentTemp + "°" : "—");
-        }
+    private android.graphics.drawable.Drawable todayBackground() {
+        float d = getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable rest = new android.graphics.drawable.GradientDrawable();
+        rest.setCornerRadius(12f * d);
+        rest.setColor(0x29FFFFFF);
+        rest.setStroke(Math.max(1, Math.round(d)), 0x59FFFFFF);
+        android.graphics.drawable.GradientDrawable lit = new android.graphics.drawable.GradientDrawable();
+        lit.setCornerRadius(12f * d);
+        lit.setColor(0x33FFFFFF);
+        lit.setStroke(Math.round(2 * d), 0xF2FFFFFF);
+        android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_focused}, lit);
+        states.addState(new int[]{android.R.attr.state_pressed}, lit);
+        states.addState(new int[0], rest);
+        return states;
+    }
 
-        // Air Quality
-        if (aqiValue != null) aqiValue.setText(w.aqi >= 0 ? String.valueOf(w.aqi) : "—");
-        if (aqiStatus != null) aqiStatus.setText(w.aqiStatus);
-        if (aqiBar != null) {
-            if (w.aqi >= 0) {
-                aqiBar.setVisibility(View.VISIBLE);
-                aqiBar.setAqi(w.aqi);
-            } else {
-                aqiBar.setVisibility(View.INVISIBLE);
-            }
-        }
-        if (aqiStation != null) {
-            String place = (w.stationPlace != null && !w.stationPlace.isEmpty())
-                    ? w.stationPlace : AppLocationManager.getStationPlace(this);
-            aqiStation.setText(getString(R.string.weather_model_reference_detail, place));
-        }
-        setPollutantValue(pm25ValueText, w.pm25, "µg/m³");
-        setPollutantValue(pm10ValueText, w.pm10, "µg/m³");
-        setPollutantValue(coValueText, w.carbonMonoxide / 1000.0, "mg/m³");
-        setPollutantValue(no2ValueText, w.nitrogenDioxide, "µg/m³");
-        setPollutantValue(so2ValueText, w.sulphurDioxide, "µg/m³");
-        boolean missingPollutant = !isAvailable(w.pm25) || !isAvailable(w.pm10)
-                || !isAvailable(w.carbonMonoxide) || !isAvailable(w.nitrogenDioxide)
-                || !isAvailable(w.sulphurDioxide);
-        if (pollutantMissingNote != null) {
-            pollutantMissingNote.setText(R.string.weather_pollutant_missing_note);
-            pollutantMissingNote.setVisibility(missingPollutant ? View.VISIBLE : View.GONE);
-        }
+    private TextView text(String value, float sp, int weight, int colour) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(sp);
+        view.setTypeface(getResources().getFont(R.font.inter));
+        view.setFontVariationSettings("'wght' " + weight);
+        view.setTextColor(colour);
+        // One line without singleLine: a centred single-line TextView scrolls its text out of sight.
+        view.setMaxLines(1);
+        view.setIncludeFontPadding(false);
+        view.setShadowLayer(3f, 0f, 1f, 0x99000000);
+        view.setGravity(android.view.Gravity.CENTER);
+        return view;
+    }
 
-        // Radar Map
-        if (radarMapView != null) {
-            radarMapView.setDetails(w.temp, neatLoc);
-        }
+    private ImageView sky(String icon, String timeForIcon, int sizeDp) {
+        ImageView sky = new ImageView(this);
+        sky.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (icon == null || icon.isEmpty()) sky.setVisibility(View.INVISIBLE);
+        else sky.setImageResource(getIconDrawable(icon, timeForIcon));
+        return sky;
+    }
 
-        // Humidity, precipitation, visibility & pressure
-        if (humidityValText != null) {
-            humidityValText.setText(w.humidity >= 0 ? w.humidity + "%" : "—");
-        }
-        boolean englishMetrics = AppLanguage.LANG_EN.equals(AppLanguage.getLanguage(this));
-        if (precipitationValue != null) {
-            precipitationValue.setText(Double.isNaN(w.precipitationMm) ? "—" : String.format(Locale.ROOT, "%.1f mm", w.precipitationMm));
-        }
-        if (dewPointValText != null) {
-            dewPointValText.setText(Double.isNaN(w.dewPoint) ? "—" : String.format(Locale.ROOT, "%.1f°", w.dewPoint));
-        }
-        if (precipitationSub != null) {
-            precipitationSub.setText(w.rainChanceToday >= 0 ? getString(R.string.weather_precipitation_summary, w.rainChanceToday) : "—");
-        }
-        if (visibilityValue != null) {
-            visibilityValue.setText(Double.isNaN(w.visibilityKm) ? "—" : String.format(Locale.ROOT, "%.1f km", w.visibilityKm));
-        }
-        if (visibilitySub != null) {
-            visibilitySub.setText(Double.isNaN(w.visibilityKm) ? "—" : (w.visibilityKm < 1.0
-                    ? getString(R.string.limited_visibility)
-                    : getString(R.string.good_visibility)));
-        }
-        if (pressureGaugeView != null) {
-            pressureGaugeView.setVisibility(w.pressure >= 0 ? View.VISIBLE : View.INVISIBLE);
-            if (w.pressure >= 0) pressureGaugeView.setPressure(w.pressure);
-        }
+    private LinearLayout.LayoutParams skyLp(int sizeDp, int startDp, int endDp) {
+        return skyLp(sizeDp, startDp, endDp, 0);
+    }
 
-        // 6. Footer
-        if (weatherFooter != null) {
-            String weatherState = sourceState(w.weatherAvailable, w.weatherStale,
-                    w.weatherRefreshFailed, w.networkAvailable, w.updatedTime);
-            String aqiState = sourceState(w.aqiAvailable, w.aqiStale,
-                    w.aqiRefreshFailed, w.networkAvailable, w.aqiUpdatedTime);
-            weatherFooter.setText(getString(R.string.weather_footer_format,
-                    weatherState, aqiState, getString(R.string.weather_data_source)));
+    private LinearLayout.LayoutParams skyLp(int sizeDp, int startDp, int endDp, int verticalDp) {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(sizeDp * d), Math.round(sizeDp * d));
+        lp.setMarginStart(Math.round(startDp * d));
+        lp.setMarginEnd(Math.round(endDp * d));
+        lp.topMargin = Math.round(verticalDp * d);
+        lp.bottomMargin = Math.round(verticalDp * d);
+        return lp;
+    }
+
+    private LinearLayout.LayoutParams cellLp(int index, int gapDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+        if (index > 0) lp.setMarginStart(Math.round(gapDp * getResources().getDisplayMetrics().density));
+        return lp;
+    }
+
+    private static CharSequence arrow(String mark, int colour, String value) {
+        android.text.SpannableString text = new android.text.SpannableString(mark + value);
+        text.setSpan(new android.text.style.ForegroundColorSpan(colour), 0, mark.length(), 0);
+        text.setSpan(new android.text.style.RelativeSizeSpan(0.7f), 0, mark.length(), 0);
+        return text;
+    }
+
+    /** "4 PM" as "16:00"; anything else as it is. */
+    static String hour24(String label) {
+        if (label == null) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2})(?::(\\d{2}))?\\s*([AaPp])[Mm]")
+                .matcher(label.trim());
+        if (!m.matches()) return label;
+        int hour = Integer.parseInt(m.group(1)) % 12;
+        if (Character.toLowerCase(m.group(3).charAt(0)) == 'p') hour += 12;
+        return String.format(Locale.ROOT, "%02d:%s", hour, m.group(2) == null ? "00" : m.group(2));
+    }
+
+    /** "2026-12-19 15:00 Asia/Jakarta" as "15:00"; null when there is no time in it. */
+    static String clockTime(String stamp) {
+        if (stamp == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2}:\\d{2})").matcher(stamp);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** "Tomorrow: high 29° / low 20° · rain chance 60%   ·   Sunrise 05:52 · sunset 18:21" */
+    private CharSequence ticker(WeatherAirQuality.FullWeather w) {
+        android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
+        if (w.daily.size() > 1) {
+            WeatherAirQuality.DailyItem tomorrow = w.daily.get(1);
+            line.append(getString(R.string.weather_ticker_lead));
+            line.setSpan(new android.text.style.ForegroundColorSpan(0xFF6EE7B7), 0, line.length(), 0);
+            line.append(" ").append(getString(R.string.weather_ticker_body, tomorrow.maxTemp + "°",
+                    tomorrow.minTemp + "°", Math.max(0, tomorrow.rainChance) + "%"));
         }
+        if (w.sunrise != null && !"—".equals(w.sunrise)) {
+            if (line.length() > 0) line.append("   ·   ");
+            int start = line.length();
+            line.append(getString(R.string.weather_ticker_sun, hour24(w.sunrise), hour24(w.sunset)));
+            line.setSpan(new android.text.style.ForegroundColorSpan(0xFFFDE68A), start, line.length(), 0);
+        }
+        return line;
+    }
+
+    private static String micrograms(double value, Locale language) {
+        if (Double.isNaN(value) || value < 0) return "—";
+        return String.format(language, value >= 100 ? "%.0f µg/m³" : "%.1f µg/m³", value);
+    }
+
+    private String uvCategoryLabel(int uv) {
+        if (uv <= 2) return getString(R.string.uv_low);
+        if (uv <= 5) return getString(R.string.uv_moderate);
+        if (uv <= 7) return getString(R.string.uv_high);
+        if (uv <= 10) return getString(R.string.uv_very_high);
+        return getString(R.string.uv_extreme);
+    }
+
+    private String aqiDescription(int aqi) {
+        if (aqi <= 50) return getString(R.string.weather_aqi_desc_good);
+        if (aqi <= 100) return getString(R.string.weather_aqi_desc_moderate);
+        if (aqi <= 150) return getString(R.string.weather_aqi_desc_sensitive);
+        if (aqi <= 200) return getString(R.string.weather_aqi_desc_unhealthy);
+        if (aqi <= 300) return getString(R.string.weather_aqi_desc_very_unhealthy);
+        return getString(R.string.weather_aqi_desc_hazardous);
+    }
+
+    /** Dark words on a light band (green, yellow), white on a dark one (purple, maroon). */
+    private static int readableOn(int colour) {
+        double light = 0.2126 * android.graphics.Color.red(colour) + 0.7152 * android.graphics.Color.green(colour)
+                + 0.0722 * android.graphics.Color.blue(colour);
+        return light > 140 ? 0xFF101820 : 0xFFFFFFFF;
     }
 
     private boolean isInside(View candidate, ViewGroup parent) {
@@ -574,46 +621,6 @@ public class WeatherActivity extends Activity {
             if (label != null && value.contentEquals(label.getText())) return row;
         }
         return null;
-    }
-
-    private boolean isAvailable(double value) {
-        return !Double.isNaN(value) && !Double.isInfinite(value);
-    }
-
-    private void setPollutantValue(TextView view, double value, String unit) {
-        if (view == null) return;
-        view.setText(isAvailable(value) ? String.format(Locale.ROOT, "%.1f %s", value, unit) : "—");
-    }
-
-    private String moonPhaseName(double phase) {
-        if (Double.isNaN(phase) || Double.isInfinite(phase)) return getString(R.string.weather_data_unavailable);
-        double p = phase - Math.floor(phase);
-        if (p < 0.0625 || p >= 0.9375) return getString(R.string.weather_moon_new);
-        if (p < 0.1875) return getString(R.string.weather_moon_waxing_crescent);
-        if (p < 0.3125) return getString(R.string.weather_moon_first_quarter);
-        if (p < 0.4375) return getString(R.string.weather_moon_waxing_gibbous);
-        if (p < 0.5625) return getString(R.string.weather_moon_full);
-        if (p < 0.6875) return getString(R.string.weather_moon_waning_gibbous);
-        if (p < 0.8125) return getString(R.string.weather_moon_last_quarter);
-        return getString(R.string.weather_moon_waning_crescent);
-    }
-
-    private String uvCategoryLabel(int uv) {
-        if (uv < 0) return getString(R.string.weather_data_unavailable);
-        if (uv <= 2) return getString(R.string.uv_low);
-        if (uv <= 5) return getString(R.string.uv_moderate);
-        if (uv <= 7) return getString(R.string.uv_high);
-        if (uv <= 10) return getString(R.string.uv_very_high);
-        return getString(R.string.uv_extreme);
-    }
-
-    private String uvRecommendation(int uv) {
-        if (uv < 0) return getString(R.string.weather_data_unavailable);
-        if (uv <= 2) return getString(R.string.uv_advice_low);
-        if (uv <= 5) return getString(R.string.uv_advice_moderate);
-        if (uv <= 7) return getString(R.string.uv_advice_high);
-        if (uv <= 10) return getString(R.string.uv_advice_very_high);
-        return getString(R.string.uv_advice_extreme);
     }
 
     private String sourceState(boolean available, boolean stale, boolean failed,
@@ -753,6 +760,7 @@ public class WeatherActivity extends Activity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            SoundEffects.playClose();
             finish();
             return true;
         }

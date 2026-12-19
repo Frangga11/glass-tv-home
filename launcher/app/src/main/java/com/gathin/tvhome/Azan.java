@@ -71,12 +71,12 @@ final class Azan {
         prefs(ctx).edit().putString("sound_choice", choice).apply();
     }
 
-    static String soundLabel(String choice) {
-        if (SOUND_MADINAH.equals(choice)) return "🕌 Azan Masjid Nabawi Madinah";
-        if (SOUND_KLCC.equals(choice)) return "🇲🇾 Azan Masjid As-Syakirin KLCC";
-        if (SOUND_CHIME.equals(choice)) return "🔔 Nada Chime Lembut (Ringkas)";
-        if (SOUND_SILENT.equals(choice)) return "🔕 Mod Senyap (Visual Sahaja)";
-        return "🕋 Azan Masjidil Haram Makkah";
+    static String soundLabel(Context ctx, String choice) {
+        int label = SOUND_MADINAH.equals(choice) ? R.string.azan_sound_madinah
+                : SOUND_KLCC.equals(choice) ? R.string.azan_sound_klcc
+                : SOUND_CHIME.equals(choice) ? R.string.azan_sound_chime
+                : SOUND_SILENT.equals(choice) ? R.string.azan_sound_silent : R.string.azan_sound_makkah;
+        return LocaleContext.wrap(ctx).getString(label);
     }
 
     /** Sets the alarm for the next prayer that is on, today or tomorrow; clears it when none is. */
@@ -150,19 +150,13 @@ final class Azan {
             if (generic.isFile() && generic.length() > 50_000) return generic;
         }
         File kept = new File(ctx.getFilesDir(), targetName);
-        if (kept.isFile() && kept.length() > 50_000) return kept;
-
-        // Fallback to any existing azan file
-        if (dir != null) {
-            File[] files = dir.listFiles((d, n) -> n.startsWith("azan-") && n.endsWith(".mp3"));
-            if (files != null) {
-                for (File f : files) {
-                    if (f.length() > 50_000) return f;
-                }
-            }
+        // Only the chosen recording: another muezzin in its place would not be what was chosen. Until it has
+        // arrived, the azan card says it is on its way and rings the chime.
+        if (kept.isFile() && kept.length() > 50_000 && !looksLikeMp3(kept)) {
+            //noinspection ResultOfMethodCallIgnored
+            kept.delete();  // a web page kept by an older version in the recording's place
         }
-        File klcc = new File(ctx.getFilesDir(), "azan-klcc.mp3");
-        return (klcc.isFile() && klcc.length() > 50_000) ? klcc : null;
+        return kept.isFile() && kept.length() > 50_000 ? kept : null;
     }
 
     /** Legacy helper. */
@@ -172,9 +166,18 @@ final class Azan {
 
     /** Fetches the recording once in the background. */
     static void fetch(Context ctx, String soundKey) {
-        if (SOUND_CHIME.equals(soundKey) || SOUND_SILENT.equals(soundKey)) return;
+        fetch(ctx, soundKey, null);
+    }
+
+    /** As {@link #fetch(Context, String)}; {@code done} hears on the main thread whether the recording is here. */
+    static void fetch(Context ctx, String soundKey, java.util.function.Consumer<Boolean> done) {
+        if (SOUND_CHIME.equals(soundKey) || SOUND_SILENT.equals(soundKey)) {
+            if (done != null) done.accept(true);
+            return;
+        }
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         final Context app = ctx.getApplicationContext();
-        new Thread(() -> {
+        new Thread(() -> { synchronized (Azan.class) {
             String url = SOURCE_MAKKAH;
             String fileName = "azan-makkah.mp3";
             if (SOUND_MADINAH.equals(soundKey)) {
@@ -185,7 +188,10 @@ final class Azan {
                 fileName = "azan-klcc.mp3";
             }
             File dest = new File(app.getFilesDir(), fileName);
-            if (dest.exists() && dest.length() > 100_000) return;
+            if (dest.exists() && dest.length() > 100_000) {
+                if (done != null) main.post(() -> done.accept(true));
+                return;
+            }
             File part = new File(app.getFilesDir(), fileName + ".part");
             HttpURLConnection c = null;
             try {
@@ -193,21 +199,52 @@ final class Azan {
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(30000);
                 c.setRequestProperty("User-Agent", "Mozilla/5.0 (DempoHome; Android)");
+                c.setInstanceFollowRedirects(true);
+                int code = c.getResponseCode();
+                if (code != HttpURLConnection.HTTP_OK) throw new java.io.IOException("HTTP " + code);
                 try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
                     byte[] buf = new byte[16 * 1024];
                     int r;
                     while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
                 }
-                if (part.length() > 100_000 && part.renameTo(dest)) {
+                // Kept only when it is a recording: a web page in its place (an error, a sign-in) is thrown away.
+                if (part.length() > 100_000 && looksLikeMp3(part) && part.renameTo(dest)) {
                     Log.i(TAG, "azan recording kept: " + fileName);
+                } else {
+                    Log.w(TAG, "azan download was not a recording: " + fileName + ", " + part.length() + " bytes");
                 }
             } catch (Exception e) {
                 Log.w(TAG, "azan recording not fetched: " + e.getMessage());
             } finally {
                 if (c != null) c.disconnect();
                 part.delete();
+                boolean here = dest.isFile() && dest.length() > 100_000;
+                if (done != null) main.post(() -> done.accept(here));
             }
-        }, "azan-fetch").start();
+        } }, "azan-fetch").start();
+    }
+
+    /** An MP3 starts with an ID3 tag or an MPEG audio frame. */
+    static boolean looksLikeMp3(File file) {
+        byte[] head = new byte[3];
+        try (InputStream in = new java.io.FileInputStream(file)) {
+            if (in.read(head) < 3) return false;
+        } catch (java.io.IOException e) {
+            return false;
+        }
+        boolean id3 = head[0] == 'I' && head[1] == 'D' && head[2] == '3';
+        boolean frame = (head[0] & 0xFF) == 0xFF && (head[1] & 0xE0) == 0xE0;
+        return id3 || frame;
+    }
+
+    /** A kept recording that will not play is deleted, so the next try fetches it again. */
+    static void forget(Context ctx, String soundKey) {
+        File file = recording(ctx, soundKey);
+        if (file != null && file.getParentFile() != null
+                && file.getParentFile().equals(ctx.getApplicationContext().getFilesDir())) {
+            //noinspection ResultOfMethodCallIgnored
+            file.delete();
+        }
     }
 
     static void fetch(Context ctx) {

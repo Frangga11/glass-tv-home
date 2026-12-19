@@ -51,7 +51,7 @@ final class DockGeometry {
     static int verticalDockTileWidthPx(int innerWidthPx, float density) {
         int base = Math.max(Math.round(112 * density),
                 Math.min(Math.round(170 * density), innerWidthPx - Math.round(20 * density)));
-        return Math.max(Math.round(80 * density), Math.round(base * DOCK_TILE_SCALE));
+        return Math.max(Math.round(80 * density), Math.round(base * DOCK_TILE_SCALE * AppAdapter.WIDE));
     }
 
     /** Dock slots are Grid cells, so every Dock app stands exactly above its Grid column. */

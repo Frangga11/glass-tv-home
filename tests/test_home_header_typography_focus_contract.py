@@ -59,7 +59,7 @@ class HomeHeaderTypographyFocusContractTest(unittest.TestCase):
         self.assertIn("UniversalGlassMaterial.surface(this, density, 20f,", MAIN)
         self.assertIn("moveTopHighlight(v)", MAIN)
         self.assertIn("btnWifi.setOnClickListener(v -> showWifiPopup())", MAIN)
-        self.assertIn("private void showWifiPopup(Runnable returnToParent)", MAIN)
+        self.assertIn("void showWifiPopup(Runnable returnToParent)", MAIN)
 
     def test_shamsi_date_runtime_override_does_not_reduce_date_size(self):
         self.assertIn("date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);", MAIN)

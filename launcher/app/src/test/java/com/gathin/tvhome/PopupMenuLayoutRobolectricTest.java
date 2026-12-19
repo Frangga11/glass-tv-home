@@ -35,8 +35,8 @@ public class PopupMenuLayoutRobolectricTest {
         Activity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
         LinearLayout parent = new LinearLayout(activity);
         View row = LayoutInflater.from(activity).inflate(R.layout.item_input, parent, false);
-        int minimumPx = Math.round(TvUiTokens.MIN_DPAD_TARGET_DP
-                * activity.getResources().getDisplayMetrics().density);
+        // Remote-only rows: compact like the home popups' capsules, still taller than they are.
+        int minimumPx = Math.round(40 * activity.getResources().getDisplayMetrics().density);
         assertTrue(row.getLayoutParams().height >= minimumPx);
     }
 

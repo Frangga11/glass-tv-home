@@ -61,6 +61,7 @@ public class RecentAppsActivity extends Activity implements RecentAppsAdapter.On
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS | WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
         setContentView(R.layout.activity_recent_apps);
+        SoundEffects.watch(this);
 
         tvRamText = findViewById(R.id.tvRamText);
         pbRam = findViewById(R.id.pbRam);

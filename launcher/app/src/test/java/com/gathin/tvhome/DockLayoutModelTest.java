@@ -486,7 +486,8 @@ public class DockLayoutModelTest {
         int safeContentWidth = 1920 - Math.round(29f * 2f) * 2;
         int widthPx = DockGeometry.horizontalDockTileWidthPx(safeContentWidth, 5, 2f);
         int heightPx = DockGeometry.tileHeightPx(widthPx);
-        assertEquals(287, widthPx);
+        // 6% wider than 16:9 at the same 161px height (owner, 2026-12-18: wide cards, height unchanged).
+        assertEquals(304, widthPx);
         assertEquals(161, heightPx);
     }
 
@@ -499,7 +500,7 @@ public class DockLayoutModelTest {
 
         assertTrue(four > five);
         assertTrue(six < five);
-        assertEquals(Math.round(five * 101f / 180f), DockGeometry.tileHeightPx(five));
+        assertEquals(Math.round(five / AppAdapter.WIDE * 101f / 180f), DockGeometry.tileHeightPx(five));
     }
 
 

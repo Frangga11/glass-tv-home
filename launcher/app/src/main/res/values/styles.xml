@@ -10,11 +10,26 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
+    <!-- Plain and opaque, behind the Android screens that bring no background of their own. -->
+    <style name="Theme.TvHome.Backdrop">
+        <item name="android:windowBackground">@color/tv_ui_backdrop</item>
+    </style>
+
     <style name="Theme.TvHome.Translucent" parent="android:Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:colorBackground">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
+    <!-- A full-screen panel over Home (weather): Home stays alive behind it, so leaving the panel shows Home
+         at once, whole, instead of redrawing it from empty. -->
+    <style name="Theme.TvHome.Panel" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowDisablePreview">true</item>
     </style>
 

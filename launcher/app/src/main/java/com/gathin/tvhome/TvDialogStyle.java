@@ -66,6 +66,7 @@ final class TvDialogStyle {
     static void applyCustom(Dialog dialog, Context context, int maxWidthDp, int maxHeightDp,
                             float dimAmount) {
         if (dialog == null || context == null) return;
+        SoundEffects.attach(dialog, false);  // its opening, closing, moves and bumps
         Window window = dialog.getWindow();
         if (window == null) return;
         float density = context.getResources().getDisplayMetrics().density;

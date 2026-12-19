@@ -286,6 +286,96 @@ public class HomeModesIntegrationTest {
         }
     }
 
+    /**
+     * In the Settings popup, for each of the three packs: every arrow press is heard exactly once, moves and
+     * edges alike, and Back closing the popup is heard once (the owner heard doubles with PS2 and Switch).
+     */
+    @Test public void everyPressInSettingsIsHeardOnceInEachPack() throws Exception {
+        for (String pack : SoundEffects.PACKS) {
+            SoundEffects.setTheme(home, pack);
+            frames(10);
+            home.showSettingsPopup();
+            frames(40);
+            Field ref = ModernSettingsDialog.class.getDeclaredField("sSettingsDialog");
+            ref.setAccessible(true);
+            android.app.Dialog dialog = ((java.lang.ref.WeakReference<android.app.AlertDialog>) ref.get(null)).get();
+            assertTrue(pack + ": Settings is open", dialog != null && dialog.isShowing());
+            android.view.Window.Callback keys = dialog.getWindow().getCallback();
+            int[] presses = {KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP,
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_RIGHT,
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_LEFT};
+            int step = 0;
+            View decor = dialog.getWindow().getDecorView();
+            for (int key : presses) {
+                int before = allSounds(pack);
+                View was = decor.findFocus();
+                // As the window does it: the popup's own handlers first, then the focus search.
+                boolean handled = keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+                if (!handled && was != null) {
+                    int direction = key == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN
+                            : key == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP
+                            : key == KeyEvent.KEYCODE_DPAD_LEFT ? View.FOCUS_LEFT : View.FOCUS_RIGHT;
+                    View next = was.focusSearch(direction);
+                    if (next != null) next.requestFocus(direction);
+                }
+                keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+                frames(30);
+                String what = pack + ", press " + ++step + " (" + KeyEvent.keyCodeToString(key) + ")";
+                if (decor.findFocus() != was) assertEquals(what + ": a move is heard once", before + 1, allSounds(pack));
+                else assertTrue(what + ": never heard twice", allSounds(pack) <= before + 1);
+            }
+            int before = allSounds(pack);
+            keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+            keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+            frames(30);
+            if (dialog.isShowing()) {  // Back went up a level first; once more closes the popup
+                keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+                keys.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+                frames(30);
+                assertEquals(pack + ": each Back is heard once", before + 2, allSounds(pack));
+            } else {
+                assertEquals(pack + ": closing Settings is heard once", before + 1, allSounds(pack));
+            }
+            assertTrue(pack + ": Settings closed", !dialog.isShowing());
+            frames(30);
+        }
+        SoundEffects.setTheme(home, SoundEffects.THEME_PS5);
+    }
+
+    /** Every sound of {@code pack} played so far. */
+    private static int allSounds(String pack) throws Exception {
+        Field pool = SoundEffects.class.getDeclaredField("pool");
+        pool.setAccessible(true);
+        org.robolectric.shadows.ShadowSoundPool shadow = Shadows.shadowOf((android.media.SoundPool) pool.get(null));
+        int count = 0;
+        for (Field f : R.raw.class.getFields()) {
+            if (f.getName().startsWith(pack + "_")) count += shadow.getResourcePlaybacks(f.getInt(null)).size();
+        }
+        return count;
+    }
+
+    /** A TV with HDMI inputs and a long Wi-Fi name keeps the navigation's names whole (seen on a Polytron TV). */
+    @Test public void theNavigationKeepsItsRoomOnEveryTv() throws Exception {
+        android.widget.TextView wifi = home.findViewById(R.id.btnWifi);
+        View nav = home.findViewById(R.id.navPill);
+        assertEquals("Inputs open from Quick Settings, not from the header", View.GONE,
+                home.findViewById(R.id.btnInputs).getVisibility());
+        wifi.setText("Jaringan Rumah Keluarga Besar Lantai Dua 5G");
+        Method apply = MainActivity.class.getDeclaredMethod("applyHeaderWidths");
+        apply.setAccessible(true);
+        for (int i = 0; i < 6; i++) {
+            frames(2);
+            apply.invoke(home);
+        }
+        frames(10);
+        float density = home.getResources().getDisplayMetrics().density;
+        View header = (View) home.findViewById(R.id.leftBlock).getParent();
+        int needed = Math.min(Math.round(header.getWidth() * 0.39f), Math.round(330f * density));
+        assertTrue("navigation " + nav.getWidth() + " < " + needed, nav.getWidth() >= needed - Math.round(2 * density));
+        assertTrue("the Wi-Fi name gave way", wifi.getLayout() == null || wifi.getLayout().getEllipsisCount(0) > 0
+                || wifi.getWidth() < Math.round(150f * density));
+    }
+
     @Test public void carouselMovesOnTheFirstFrameAndNeverJumps() throws Exception {
         for (int capacity : new int[] {4, 5, 6}) {
             String at = "capacity " + capacity + ": ";
@@ -573,9 +663,10 @@ public class HomeModesIntegrationTest {
             assertEquals("OK has nothing to act on yet", panel, home.getCurrentFocus());
             press(key, 5);
             View azan = home.getCurrentFocus();
-            assertTrue("first stop is the azan switch", azan != null
-                    && String.valueOf(azan.getContentDescription()).startsWith("Azan, "));
-            // Up from there would be the timetable, which only shows times.
+            // The first stop is the first prayer of today's timetable: each capsule is that prayer's azan switch.
+            assertTrue("first stop is a prayer's azan switch", azan != null
+                    && String.valueOf(azan.getContentDescription()).contains(", azan "));
+            // Up from the top row stays there: above it are times to read, not controls.
             press(KeyEvent.KEYCODE_DPAD_UP, 5);
             assertEquals(azan, home.getCurrentFocus());
             press(KeyEvent.KEYCODE_DPAD_DOWN, 5);
@@ -611,7 +702,28 @@ public class HomeModesIntegrationTest {
         try (java.io.InputStream in = getClass().getResourceAsStream(resource)) {
             recorded = in == null ? "" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
-        assertEquals(recorded.replaceAll("\\s*\n", "\n").trim(), actual.replaceAll("\\s*\n", "\n").trim());
+        String wanted = recorded.replaceAll("\\s*\n", "\n").trim();
+        String got = allowForTheMomentOfSampling(wanted, actual.replaceAll("\\s*\n", "\n").trim());
+        // A changed screen prints its new recording whole, to replace the file with once it is checked.
+        if (!wanted.equals(got)) System.out.println("RECORDING-BEGIN " + resource + "\n" + actual + "\nRECORDING-END");
+        assertEquals(wanted, got);
+    }
+
+    /**
+     * A step sampled while Home is still scrolling may land a frame earlier or later than it did in the
+     * recording. Where focus is, where Home comes to rest and the app order must match exactly.
+     */
+    private static String allowForTheMomentOfSampling(String recorded, String actual) {
+        String[] want = recorded.split(" "), got = actual.split(" ");
+        if (want.length != got.length) return actual;
+        for (int i = 1; i + 1 < want.length; i++) {
+            String[] w = want[i].split("\\+"), g = got[i].split("\\+");
+            if (want[i].equals(got[i]) || w.length != 2 || g.length != 2 || !w[0].equals(g[0])
+                    || !w[1].matches("\\d+") || !g[1].matches("\\d+")) continue;
+            boolean moving = !want[i - 1].endsWith("+" + w[1]) && !want[i + 1].endsWith("+" + w[1]);
+            if (moving && Math.abs(Integer.parseInt(w[1]) - Integer.parseInt(g[1])) <= 24) got[i] = want[i];
+        }
+        return String.join(" ", got);
     }
 
     private void step(StringBuilder trace) throws Exception {
@@ -625,9 +737,9 @@ public class HomeModesIntegrationTest {
     }
 
     private static int navSounds() throws Exception {
-        Field pool = SoundEffects.class.getDeclaredField("soundPool");
+        Field pool = SoundEffects.class.getDeclaredField("pool");
         pool.setAccessible(true);
-        return Shadows.shadowOf((android.media.SoundPool) pool.get(null)).getResourcePlaybacks(R.raw.ps5_nav).size();
+        return Shadows.shadowOf((android.media.SoundPool) pool.get(null)).getResourcePlaybacks(R.raw.ps5_navigation).size();
     }
 
     private java.util.Map<String, Float> drawnPositions(RecyclerView list, DockAdapter adapter) {

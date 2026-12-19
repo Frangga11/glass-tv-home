@@ -35,7 +35,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertNotIn("R.layout.item_input", self.popup)
         self.assertNotIn("showMenu(", self.popup)
         self.assertNotIn("ScrollView(", self.popup)
-        self.assertIn("panel.setBackground(new GlassDrawable(panel, 20 * density, density, null, 0.5f));", self.popup)
+        self.assertIn("panel.setBackground(UniversalGlassMaterial.panel(home, panel, density, TvUiTokens.POPUP_RADIUS_DP,", self.popup)
         self.assertNotIn("prayerPopupGlassBackground", self.popup)
 
     def test_existing_prayer_schedule_source_and_six_cells_are_preserved(self):
@@ -48,7 +48,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("Location.chosen(home).altitudeMeters", self.popup)
         self.assertNotIn("±800", self.popup)
         self.assertIn("item.isNext", self.popup)
-        self.assertIn("for (int pair = 0; pair < schedule.size(); pair += 2)", self.popup)
+        self.assertIn("for (int pair = 0; pair < rowsOfTimes; pair++)", self.popup)
         self.assertIn("card.setFocusable(false);", self.popup)
         self.assertNotIn("scheduleFocus", self.popup)
         self.assertNotIn("focusOrder.add(header)", self.popup)
@@ -69,11 +69,13 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         ):
             self.assertIn(token, self.popup)
 
-    def test_schedule_cells_are_read_only_and_azan_has_only_the_three_requested_controls(self):
-        self.assertIn("card.addView(createPrayerPopupText(item.name", self.popup)
+    def test_each_prayer_capsule_is_its_own_azan_switch_and_sunrise_stays_read_only(self):
+        # Owner's request (2026-12-18): every capsule of today's schedule turns that prayer's azan on or off.
+        self.assertIn("words.addView(createPrayerPopupText(item.name", self.popup)
         self.assertIn("prayerPopup24Hour(item.timeFormatted)", self.popup)
-        self.assertNotIn("Azan.on(this, prayerIndex)", self.popup)
-        self.assertNotIn("Azan.set(home, selectedPrayer, enabled)", self.popup)
+        self.assertIn("Azan.set(home, prayerIndex, on)", self.popup)
+        self.assertIn("if (prayerIndex == 1)", self.popup)
+        self.assertIn("focusOrder.addAll(prayerSwitches)", self.popup)
         self.assertIn("Azan.isMasterEnabled(home)", self.popup)
         self.assertIn("Suara Azan", self.popup)
         self.assertIn("Tes Suara", self.popup)
@@ -90,7 +92,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("TvResponsiveLayout.safeInsetPx(root.getHeight())", self.popup)
         self.assertIn("panel.measure(", self.popup)
         self.assertLess(
-            self.popup.index("panel.setBackground(new GlassDrawable"),
+            self.popup.index("panel.setBackground(UniversalGlassMaterial.panel"),
             self.popup.index("panel.measure("),
         )
         self.assertIn("View.MeasureSpec.UNSPECIFIED", self.popup)
@@ -189,16 +191,14 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
         self.assertIn("ViewGroup.LayoutParams.MATCH_PARENT, (int) (28 * density)", self.popup)
 
     def test_prayer_popup_uses_the_same_project_glassdrawable_as_other_glass_surfaces(self):
-        self.assertIn(
-            "panel.setBackground(new GlassDrawable(panel, 20 * density, density, null, 0.5f));",
-            self.popup,
-        )
+        # Quick Settings' glass, as every popup opened from the home screen.
+        self.assertIn("panel.setBackground(UniversalGlassMaterial.panel(home, panel, density, TvUiTokens.POPUP_RADIUS_DP,", self.popup)
         self.assertIn("Backdrop.watch(panel)", self.popup)
         self.assertIn("glider.addCompanion(panel)", self.popup)
         self.assertNotIn("prayerPopupGlassBackground", MAIN)
         self.assertNotIn("new Backdrop.Fill()", MAIN)
-        self.assertIn("new GlassDrawable(panel, 20 * density, density, null, 0.5f)", MAIN)
-        self.assertIn("shape.setColor(selected ? 0x25FFFFFF : 0x13FFFFFF)", self.popup)
+        self.assertIn("UniversalGlassMaterial.controlIdle(home, density, 10f, 0x662D3741,", self.popup)
+        self.assertIn("QuickSettingsDialog.installGliderIn(home, panel, new View[0], density)", self.popup)
 
     def test_focus_is_owned_by_popup_and_waits_for_the_first_move(self):
         for token in (
@@ -262,8 +262,7 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
             "masterRow.setBackground(prayerPopupCardBackground(false))",
             "soundRow.setBackground(prayerPopupCardBackground(false))",
             "testRow.setBackground(prayerPopupCardBackground(false))",
-            "v.setBackground(prayerPopupFocusedBackground())",
-            "v.setBackground((Drawable) v.getTag())",
+            "QuickSettingsDialog.moveDialogGliderTo(v, cursor, density, 10f)",
         ):
             self.assertIn(token, self.popup)
         self.assertNotIn('createPrayerPopupText("Waktu Solat Berikutnya"', self.popup)
@@ -280,10 +279,10 @@ class HomePrayerPopupRebuildContractTest(unittest.TestCase):
             "knob.setTranslationX(enabled ? 16 * density : 0f)",
         ):
             self.assertIn(token, MAIN)
-        self.assertIn("updatePrayerPopupSwitch(switchTrack, switchKnob, enabled)", self.popup)
-        self.assertIn("(int) (34 * density), (int) (18 * density), Gravity.CENTER", self.popup)
-        self.assertIn("(int) (12 * density), (int) (12 * density)", self.popup)
-        self.assertIn("(int) (36 * density), (int) (20 * density)", self.popup)
+        # The master switch is the same small switch as each prayer's, in the same column (owner, 2026-12-18).
+        self.assertIn("updateMiniSwitch(switchTrack, switchKnob, enabled)", self.popup)
+        self.assertIn("(int) (24 * density), (int) (13 * density), Gravity.CENTER", self.popup)
+        self.assertIn("(int) (26 * density), (int) (15 * density)", self.popup)
         self.assertIn("(int) (30 * density)", self.popup)
         self.assertIn("Azan.schedule(home, PrayerTimes.getActiveZone(home))", self.popup)
 

@@ -320,6 +320,15 @@ final class QuickSettingsDialog {
             dialogWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             dialogWindow.getDecorView().setPadding(0, 0, 0, 0);
             dialogWindow.setGravity(Gravity.TOP | Gravity.LEFT);
+            // The Profile popup's entrance, and its place set before it shows: no jump after appearing.
+            HomePopupStyle.sameEntrance(activity, dialogWindow);
+            dialogWindow.setLayout(panelWidth, panelHeight);
+            WindowManager.LayoutParams early = dialogWindow.getAttributes();
+            early.x = finalPanelLeft;
+            early.y = panelTop;
+            early.dimAmount = 0f;
+            dialogWindow.setAttributes(early);
+            dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         }
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(false);
@@ -425,6 +434,7 @@ final class QuickSettingsDialog {
             });
         });
         dialog.show();
+        SoundEffects.attach(dialog, false);
         return dialog;
     }
 
@@ -432,13 +442,19 @@ final class QuickSettingsDialog {
      * Quick Settings owns a dialog-window Glider, using the exact same spring-driven shape as
      * Home app icons. Each capsule paints that one moving shape in its own background pass.
      */
-    private static Glider installDialogGlider(Activity activity, AlertDialog dialog, View[] controls,
+    static Glider installDialogGlider(Activity activity, AlertDialog dialog, View[] controls,
                                                float density) {
         Window window = dialog.getWindow();
         if (window == null) return null;
         View decor = window.getDecorView();
         if (!(decor instanceof ViewGroup)) return null;
-        ViewGroup layer = (ViewGroup) decor;
+        Glider glider = installGliderIn(activity, (ViewGroup) decor, controls, density);
+        decor.setTag(glider);
+        return glider;
+    }
+
+    /** The same cursor inside any layer of a window: the prayer timetable panel uses it on Home. */
+    static Glider installGliderIn(Activity activity, ViewGroup layer, View[] controls, float density) {
         Glider glider = new Glider(activity, false);
         glider.setStyle(Glider.GLASS);
         // The popup renders the shared Glider only in clipped capsule companions. This prevents
@@ -449,33 +465,41 @@ final class QuickSettingsDialog {
         glider.setGlassRimStrokeWidth(2.0f * density);
         layer.addView(glider, 0, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        decor.setTag(glider);
         for (View control : controls) {
             if (control == null) continue;
             boolean manageCapsule = "quick_settings_manage_wallpaper".equals(control.getTag());
-            float cornerRadiusDp = manageCapsule ? 7f : 10f;
-            Drawable idle = UniversalGlassMaterial.controlIdle(activity, density, cornerRadiusDp,
-                    CAPSULE_IDLE_FILL, CAPSULE_IDLE_BORDER);
-            control.setBackground(new LayerDrawable(new Drawable[]{
-                    idle, new GliderFocusDrawable(control, glider, cornerRadiusDp * density)
-            }));
-            glider.addCompanion(control);
-            control.setOnFocusChangeListener((view, focused) -> {
-                if (!focused || !view.isShown()) return;
-                moveDialogGliderTo(view, glider, density, cornerRadiusDp);
-                if (view instanceof TextView) {
-                    TextView label = (TextView) view;
-                    label.setTextColor(PANEL_TEXT_PRIMARY);
-                    label.setShadowLayer(0.8f * density, 0f,
-                            0.35f * density, 0x60000000);
-                }
-            });
+            addGliderControl(activity, glider, control, density, manageCapsule ? 7f : 10f);
         }
         return glider;
     }
 
+    /**
+     * One capsule in the Quick Settings look: its idle glass, and the moving glass cursor painted inside it.
+     * Popups that open from the home screen's navigation (Wi-Fi, Profile) use this too, so all match.
+     */
+    static void addGliderControl(Activity activity, Glider glider, View control, float density,
+                                 float cornerRadiusDp) {
+        if (glider == null || control == null) return;
+        Drawable idle = UniversalGlassMaterial.controlIdle(activity, density, cornerRadiusDp,
+                CAPSULE_IDLE_FILL, CAPSULE_IDLE_BORDER);
+        control.setBackground(new LayerDrawable(new Drawable[]{
+                idle, new GliderFocusDrawable(control, glider, cornerRadiusDp * density)
+        }));
+        glider.addCompanion(control);
+        control.setOnFocusChangeListener((view, focused) -> {
+            if (!focused || !view.isShown()) return;
+            moveDialogGliderTo(view, glider, density, cornerRadiusDp);
+            if (view instanceof TextView) {
+                TextView label = (TextView) view;
+                label.setTextColor(PANEL_TEXT_PRIMARY);
+                label.setShadowLayer(0.8f * density, 0f,
+                        0.35f * density, 0x60000000);
+            }
+        });
+    }
+
     /** Aligns the Glider's outer silver rim to the actual capsule perimeter. */
-    private static void moveDialogGliderTo(View view, Glider glider, float density,
+    static void moveDialogGliderTo(View view, Glider glider, float density,
                                            float cornerRadiusDp) {
         if (view == null || glider == null || !view.isShown()
                 || view.getWidth() <= 0 || view.getHeight() <= 0) return;
@@ -697,6 +721,16 @@ final class QuickSettingsDialog {
 
         private static String safe(String value, String fallback) {
         return value == null || value.trim().isEmpty() ? fallback : value;
+    }
+
+    /**
+     * Where Quick Settings' left edge falls on screen under this Settings capsule. The popups opened from it
+     * (Inputs, Language, Restart, Turn off, Wallpaper) start at the same edge.
+     */
+    static int panelLeftOnScreen(View settingsAnchor, float density) {
+        int[] at = new int[2];
+        settingsAnchor.getLocationOnScreen(at);
+        return settingsIconCenterX(settingsAnchor, at[0], density) - dp(density, 12) - dp(density, 18) / 2;
     }
 
     private static int settingsIconCenterX(View anchor, int anchorScreenX, float density) {
