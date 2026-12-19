@@ -1081,4 +1081,18 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="weather_air_quality_title">Air Quality</string>
     <string name="weather_uv_short">UV index</string>
     <string name="weather_sun_short">Sunrise · Sunset</string>
+    <string name="weather_compass">N,NE,E,SE,S,SW,W,NW</string>
+    <string name="weather_gust_short">Max Gust</string>
+    <string name="weather_dew_short">Dew Point</string>
+    <string name="weather_feels_pill">Feels like %s</string>
+    <string name="weather_aqi_index">Air Quality Index</string>
+    <string name="weather_no2">Nitrogen Dioxide</string>
+    <string name="weather_o3">Ozone</string>
+    <string name="weather_so2">Sulphur Dioxide</string>
+    <string name="weather_co">Carbon Monoxide</string>
+    <string name="weather_pm25_name">Particulate 2.5</string>
+    <string name="weather_pm10_name">Particulate 10</string>
+    <string name="weather_ticker_lead">Tomorrow:</string>
+    <string name="weather_ticker_body">high %1$s / low %2$s · rain chance %3$s</string>
+    <string name="weather_ticker_sun">Sunrise %1$s · sunset %2$s</string>
 </resources>

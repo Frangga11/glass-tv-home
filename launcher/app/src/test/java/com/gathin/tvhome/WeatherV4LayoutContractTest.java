@@ -30,10 +30,12 @@ public class WeatherV4LayoutContractTest {
         Activity activity = Robolectric.buildActivity(TestActivity.class).setup().get();
         View root = LayoutInflater.from(activity).inflate(R.layout.activity_weather, null, false);
 
-        for (int id : new int[]{R.id.weatherBgView, R.id.weatherLocation, R.id.weatherUpdated, R.id.weatherRefresh,
-                R.id.weatherMainIcon, R.id.weatherMainTemp, R.id.weatherMainCondition, R.id.weatherFeelsLike,
-                R.id.weatherHigh, R.id.weatherLow, R.id.weatherAqiValue, R.id.weatherAqiLabel,
-                R.id.weatherAqiDescription, R.id.weatherHumidity, R.id.weatherWind, R.id.weatherPressure,
+        for (int id : new int[]{R.id.weatherBgView, R.id.weatherMainCard, R.id.weatherLocation, R.id.weatherTicker,
+                R.id.weatherUpdated, R.id.weatherRefresh, R.id.weatherClock, R.id.weatherDate, R.id.weatherMainIcon,
+                R.id.weatherMainTemp, R.id.weatherFeelsLike, R.id.weatherMainCondition, R.id.weatherHigh,
+                R.id.weatherLow, R.id.weatherHumidity, R.id.weatherWind, R.id.weatherWindArrow, R.id.weatherGust,
+                R.id.weatherDew, R.id.weatherPressure, R.id.weatherUv, R.id.weatherAqiValue, R.id.weatherNo2,
+                R.id.weatherO3, R.id.weatherSo2, R.id.weatherCo, R.id.weatherPm25, R.id.weatherPm10,
                 R.id.hourlyContainer, R.id.dailyContainer}) {
             assertNotNull(root.findViewById(id));
         }
@@ -43,10 +45,10 @@ public class WeatherV4LayoutContractTest {
         Activity weather = Robolectric.buildActivity(WeatherActivity.class).setup().get();
         View panel = weather.findViewById(R.id.weatherPanel);
         float density = weather.getResources().getDisplayMetrics().density;
-        panel.measure(View.MeasureSpec.makeMeasureSpec(Math.round(640 * density), View.MeasureSpec.EXACTLY),
+        panel.measure(View.MeasureSpec.makeMeasureSpec(Math.round(900 * density), View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         org.junit.Assert.assertTrue("panel is " + panel.getMeasuredHeight() / density + "dp tall",
-                panel.getMeasuredHeight() <= 520 * density);
+                panel.getMeasuredHeight() <= 510 * density);
     }
 
     private static void assertNoScroller(View view) {

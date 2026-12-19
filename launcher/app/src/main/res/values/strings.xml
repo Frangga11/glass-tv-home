@@ -1079,4 +1079,18 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="weather_air_quality_title">Kualitas Udara</string>
     <string name="weather_uv_short">Indeks UV</string>
     <string name="weather_sun_short">Terbit · Terbenam</string>
+    <string name="weather_compass">U,TL,T,TG,S,BD,B,BL</string>
+    <string name="weather_gust_short">Hembusan Maks</string>
+    <string name="weather_dew_short">Titik Embun</string>
+    <string name="weather_feels_pill">Terasa %s</string>
+    <string name="weather_aqi_index">Indeks Kualitas Udara</string>
+    <string name="weather_no2">Nitrogen Dioksida</string>
+    <string name="weather_o3">Ozon</string>
+    <string name="weather_so2">Sulfur Dioksida</string>
+    <string name="weather_co">Karbon Monoksida</string>
+    <string name="weather_pm25_name">Partikulat 2.5</string>
+    <string name="weather_pm10_name">Partikulat 10</string>
+    <string name="weather_ticker_lead">Prakiraan besok:</string>
+    <string name="weather_ticker_body">tertinggi %1$s / terendah %2$s · peluang hujan %3$s</string>
+    <string name="weather_ticker_sun">Terbit %1$s · terbenam %2$s</string>
 </resources>

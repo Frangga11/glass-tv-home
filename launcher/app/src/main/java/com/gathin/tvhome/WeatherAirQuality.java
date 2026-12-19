@@ -139,6 +139,9 @@ final class WeatherAirQuality {
         final List<HourlyItem> hourly;
         final List<DailyItem> daily;
 
+        /** Ozone near the ground, µg/m³; NaN until the air is read with it. */
+        double ozone = Double.NaN;
+
         FullWeather(String location, String stationId, String stationPlace, boolean isJasSource,
                     int temp, int apparentTemp, String condition, String icon,
                     int highTemp, int lowTemp, int humidity, int windSpeed, float windDirection, int windGust,
@@ -314,7 +317,7 @@ final class WeatherAirQuality {
                 JSONObject wJson = fetchJson(weatherUrl);
 
                 String aqiUrl = String.format(Locale.ROOT,
-                        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,us_aqi&timezone=auto",
+                        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi&timezone=auto",
                         lat, lon);
                 JSONObject aqiJson = fetchJson(aqiUrl);
 
@@ -629,6 +632,7 @@ final class WeatherAirQuality {
         carbonMonoxide = aqCurrent == null ? Double.NaN : doubleValue(aqCurrent, "carbon_monoxide");
         nitrogenDioxide = aqCurrent == null ? Double.NaN : doubleValue(aqCurrent, "nitrogen_dioxide");
         sulphurDioxide = aqCurrent == null ? Double.NaN : doubleValue(aqCurrent, "sulphur_dioxide");
+        double ozone = aqCurrent == null ? Double.NaN : doubleValue(aqCurrent, "ozone");
         aqiAvailable = aqi >= 0;
         if (aqCurrent != null) {
             String sourceTime = aqCurrent.optString("time", "");
@@ -659,7 +663,7 @@ final class WeatherAirQuality {
         boolean aqiRefreshFailed = prefs.getBoolean(KEY_AQI_LAST_FAILED, false);
         boolean networkAvailable = isNetworkAvailable(context);
 
-        return new FullWeather(locationName, stationId, stationPlace, isJas, temp, apparentTemp,
+        FullWeather reading = new FullWeather(locationName, stationId, stationPlace, isJas, temp, apparentTemp,
                 code < 0 ? (isEnglish ? "Unavailable" : "Tidak tersedia") : getWeatherCondition(code, isEnglish),
                 code < 0 ? "" : getWeatherIcon(code), highTemp, lowTemp, humidity, windSpeed,
                 windDirection, windGust, precipitationMm, visibilityKm, pressure, dewPoint,
@@ -668,6 +672,8 @@ final class WeatherAirQuality {
                 weatherStale, aqiStale, weatherRefreshFailed, aqiRefreshFailed, networkAvailable,
                 isDayAvailable, isDay, uvIndex, rainChanceToday, sunrise, sunset, aqi, aqiStatus, aqiColor,
                 aqiParam, pm25, pm10, updated, hourly, daily);
+        reading.ozone = ozone;
+        return reading;
     }
 
     static double doubleValue(JSONObject object, String key) {
