@@ -102,8 +102,9 @@ class MediaFeatureIsolationTest(unittest.TestCase):
         self.assertNotIn('"profile_avatars"', clear)
 
     def test_bundled_default_metadata_does_not_capture_custom_wallpapers(self):
-        self.assertIn('private static final String DEFAULT_DEMPO_FILE = "kabut-pagi-dempo-default.jpg";', self.metadata)
-        self.assertIn('if (picture == null || !DEFAULT_DEMPO_FILE.equals(picture.getName())) return null;', self.metadata)
+        # Only the exact file names of the five bundled Default pictures get their texts.
+        self.assertIn('"kabut-pagi-dempo-default.jpg"', self.metadata)
+        self.assertIn("if (item[1].equals(picture.getName())) return new String[] {item[2], item[3], PLACE};", self.metadata)
 
 
     def test_avatar_qr_callback_targets_the_captured_profile_id(self):
