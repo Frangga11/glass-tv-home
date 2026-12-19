@@ -85,8 +85,8 @@ final class SettingsFocusCursorDrawable extends Drawable {
 
         innerShape.set(boundsShape);
         innerShape.inset(1.35f * density, 1.35f * density);
-        cyanReflection.setStrokeWidth(1f * density);
-        cyanReflection.setColor(0x8067E8F9);
+        cyanReflection.setStrokeWidth(2f * density);
+        cyanReflection.setColor(TvUiTokens.SETTINGS_CURSOR);
         cyanReflection.setShadowLayer(1f * density, 0f, 0f, 0x5038DDF4);
         canvas.drawRoundRect(innerShape, Math.max(0f, radius - 1.35f * density),
                 Math.max(0f, radius - 1.35f * density), cyanReflection);

@@ -78,17 +78,38 @@ final class TvUiTokens {
     static final int CARD_BOTTOM_MARGIN_DP = 10;
     static final int MIN_DPAD_TARGET_DP = 56;
 
-    // The launcher's settings popup. Seven categories fit a 540dp-high TV without scrolling.
-    static final float SETTINGS_PAGE_TITLE_SP = 24f;
-    static final float SETTINGS_BRAND_SP = 20f;
-    static final float SETTINGS_ROW_TITLE_SP = 16f;
+    // The launcher's settings popup. It keeps the screen's own proportions, and every page is built on
+    // one rhythm: capsules of one height, one gap between them.
+    static final int SETTINGS_POPUP_WIDTH_DP = 840;
+    static final int SETTINGS_POPUP_HEIGHT_DP = 472;
+    static final int SETTINGS_POPUP_PADDING_DP = 18;
+    static final int SETTINGS_SIDEBAR_WIDTH_DP = 204;
+    static final int SETTINGS_COLUMN_GAP_DP = 18;
+    static final int SETTINGS_HEADER_HEIGHT_DP = 40;
+    static final int SETTINGS_FOOTER_HEIGHT_DP = 22;
+    static final int SETTINGS_PANEL_SHADE = 0x66121A22; // the glass' deeper bottom, for long texts
+    static final int SETTINGS_PANEL_SHADE_TOP = 0x2E22303C; // the glass' lighter top
+    static final int SETTINGS_CURSOR = 0xFF5CC8FF; // the only blue in the popup: where the remote is
+    static final int SETTINGS_SWITCH_OFF = 0xFF8B98A5;
+    static final int SETTINGS_SELECTED = 0x2EFFFFFF;
+    static final float SETTINGS_PAGE_TITLE_SP = 22f;
+    static final float SETTINGS_BRAND_SP = 18f;
+    /** The name and the time in the settings header. */
+    static final float SETTINGS_WORDMARK_SP = 19f;
+    /** Small capitals over or under a larger line: the popup's place, the date. */
+    static final float SETTINGS_EYEBROW_SP = 10.5f;
+    static final float SETTINGS_ROW_TITLE_SP = 15f;
     static final float SETTINGS_VALUE_SP = 14f;
     static final float SETTINGS_SECTION_SP = 13f;
-    static final float SETTINGS_ROW_SUMMARY_SP = 13f;
-    static final int SETTINGS_CONTROL_HEIGHT_DP = 44;
-    static final int SETTINGS_ROW_MIN_HEIGHT_DP = 60;
-    static final int SETTINGS_ROW_PADDING_HORIZONTAL_DP = 18;
-    static final int SETTINGS_ROW_PADDING_VERTICAL_DP = 9;
+    static final float SETTINGS_ROW_SUMMARY_SP = 12.5f;
+    static final float SETTINGS_HINT_SP = 12f;
+    static final int SETTINGS_CONTROL_HEIGHT_DP = 40;
+    static final int SETTINGS_NAV_ROW_HEIGHT_DP = 42;
+    static final int SETTINGS_NAV_ROW_GAP_DP = 4;
+    static final int SETTINGS_ROW_MIN_HEIGHT_DP = 56;
+    static final int SETTINGS_FRONT_ROW_HEIGHT_DP = 50;
+    static final int SETTINGS_ROW_PADDING_HORIZONTAL_DP = 16;
+    static final int SETTINGS_ROW_PADDING_VERTICAL_DP = 7;
     static final int SETTINGS_ROW_GAP_DP = 8;
 
     private TvUiTokens() { }

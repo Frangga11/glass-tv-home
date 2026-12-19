@@ -10,7 +10,14 @@ class PopupFamilyGlassMaterialContractTest(unittest.TestCase):
     def test_settings_shell_changes_material_only_and_keeps_white_text(self):
         settings = (JAVA / "ModernSettingsDialog.java").read_text(encoding="utf-8")
         tokens = (JAVA / "TvUiTokens.java").read_text(encoding="utf-8")
-        self.assertIn("UniversalGlassMaterial.panel(activity, root, density, 24f", settings)
+        rows = (JAVA / "SettingsRows.java").read_text(encoding="utf-8")
+        sheet = (JAVA / "SettingsSheet.java").read_text(encoding="utf-8")
+        self.assertIn("UniversalGlassMaterial.panel(ctx, owner, density, TvUiTokens.POPUP_RADIUS_DP", rows)
+        self.assertIn("UniversalGlassMaterial.controlIdle(ctx, density, radiusDp", rows)
+        # One glass each, and never the dialog style's second one behind it.
+        self.assertIn("root.setBackground(SettingsRows.panel(activity, root, density))", settings)
+        self.assertIn("root.setBackground(SettingsRows.panel(context, root, density))", sheet)
+        self.assertNotIn("TvDialogStyle.apply(", settings + sheet)
         self.assertIn("TvUiTokens.TEXT_PRIMARY", settings)
         self.assertIn("static final int TEXT_PRIMARY = 0xFFFFFFFF", tokens)
 
@@ -52,7 +59,7 @@ class PopupFamilyGlassMaterialContractTest(unittest.TestCase):
         cursor = (JAVA / "SettingsFocusCursorDrawable.java").read_text(encoding="utf-8")
         tokens = (JAVA / "TvUiTokens.java").read_text(encoding="utf-8")
         self.assertIn("new SettingsFocusCursorDrawable(density, TvUiTokens.NAV_ROW_RADIUS_DP)", settings)
-        self.assertIn("new SettingsFocusCursorDrawable(density, TvUiTokens.CARD_RADIUS_DP)", settings)
+        self.assertEqual(1, settings.count("new SettingsFocusCursorDrawable("), "every category has the same cursor")
         selection_block = settings[settings.index("Runnable updateSidebarSelection"):settings.index("View[] activeSidebarView")]
         self.assertNotIn("pcBg.setStroke", selection_block)
         self.assertNotIn("rbg.setStroke", selection_block)

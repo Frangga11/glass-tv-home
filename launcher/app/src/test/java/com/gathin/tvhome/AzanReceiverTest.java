@@ -92,7 +92,9 @@ public class AzanReceiverTest {
             assertEquals(View.VISIBLE, window.getVisibility());
 
             card.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
-            assertEquals("gone on the press itself", View.INVISIBLE, window.getVisibility());
+            // Gone from sight on the press itself, while the window keeps the remote until the release.
+            assertEquals("gone on the press itself", 0f, card.findViewById(android.R.id.content).getAlpha(), 0f);
+            assertEquals(View.VISIBLE, window.getVisibility());
             assertFalse("the release must not reach the app underneath", card.isFinishing());
             card.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
             assertTrue(card.isFinishing());

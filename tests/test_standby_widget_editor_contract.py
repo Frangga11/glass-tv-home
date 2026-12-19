@@ -15,7 +15,8 @@ class StandbyWidgetEditorContractTest(unittest.TestCase):
     def test_editor_supports_move_save_cancel_and_reset(self):
         editor = EDITOR.read_text(encoding="utf-8")
         for token in ("KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_UP",
-                      "KEYCODE_DPAD_DOWN", '"widget_x"', '"widget_y"', "Simpan", "Batal", "Reset",
+                      "KEYCODE_DPAD_DOWN", 'xKey(shape[0])', 'yKey(shape[0])', "R.string.widget_editor_save",
+                      "R.string.widget_editor_cancel", "R.string.widget_editor_reset",
                       "dispatchKeyEvent", "selectedAction", "perform[0].run()"):
             self.assertIn(token, editor)
         self.assertNotIn("button.setOnKeyListener", editor)
@@ -66,20 +67,24 @@ class StandbyWidgetEditorContractTest(unittest.TestCase):
         controller = controller_path.read_text(encoding="utf-8")
         for token in ('"linear", "column", "bentang", "compact"', "R.string.standby_shape_title"):
             self.assertIn(token, settings)
-        self.assertIn('getString("widget_layout", StandbyWidgetLayoutController.COMPACT)', main)
+        self.assertIn('getString("widget_layout", StandbyWidgetLayoutController.DEFAULT_SHAPE)', main)
         self.assertIn("StandbyWidgetLayoutController.apply(", main)
-        for token in ("buildLinear(", "buildColumn(", "buildBentang(", "restoreCompact(",
+        for token in ("buildLinear(", "buildColumn(", "buildBentang(", "buildCompact(",
                       "refreshPalette(", "nightstandPrayerSchedule"):
             self.assertIn(token, controller)
         self.assertNotIn('putString("widget_shape"', settings)
 
-    def test_widget_layout_controller_reuses_live_views_and_restores_compact_tree(self):
+    def test_widget_layout_controller_builds_each_shape_in_clear_glass(self):
         controller = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/StandbyWidgetLayoutController.java").read_text(encoding="utf-8")
-        self.assertIn("WeakHashMap<LinearLayout, Snapshot>", controller)
-        self.assertIn("root.findViewById(R.id.nightstandClock)", controller)
-        self.assertIn("root.findViewById(R.id.nightstandPrayerSchedule)", controller)
-        self.assertIn("detach(label)", controller)
-        self.assertIn("content.addView(child, s.childParams[i])", controller)
+        dream = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ClockDream.java").read_text(encoding="utf-8")
+        self.assertIn("WeakHashMap<LinearLayout, Parts>", controller)
+        self.assertIn("new StandbyGlass(", controller)
+        # One reckoning for the countdown and the highlighted prayer, in 24-hour time.
+        self.assertIn("static String duration(Context c, int minutes)", controller)
+        self.assertIn('clock.setFormat24Hour("HH:mm")', controller)
+        # Android's screensaver shows the chosen shape where it was put.
+        self.assertIn("StandbyWidgetLayoutController.apply(this, (LinearLayout) content", dream)
+        self.assertIn("StandbyWidgetLayoutController.place(content", dream)
 
 
 if __name__ == "__main__":

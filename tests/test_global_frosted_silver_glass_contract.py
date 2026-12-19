@@ -64,7 +64,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         activated = next(item for item in selector.findall("item")
                          if item.attrib.get(ns + "state_activated") == "true")
         selected = activated.find("shape/stroke")
-        self.assertEqual(focused.attrib[ns + "color"], "@color/tv_ui_focus_border")
+        self.assertEqual(focused.attrib[ns + "color"], "@color/tv_ui_settings_cursor")
         self.assertEqual(selected.attrib[ns + "color"], "@color/tv_ui_selected_border")
 
     def test_recent_apps_focus_does_not_scale_cards_and_keeps_readable_label(self):
@@ -91,15 +91,14 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
                        if item.attrib.get(ns + "state_focused") == "true")
         self.assertEqual(focused.find("shape/stroke").attrib[ns + "color"], "@color/tv_ui_focus_border")
 
-    def test_wallpaper_interval_rows_keep_selected_state_without_focus_zoom(self):
-        main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
-        start = main.index("for (int i = 0; i < options.size(); i++)")
-        end = main.index("final int chosenMin = opt.minutes;", start)
-        row = main[start:end]
-        self.assertIn("row.setSelected(isActive)", row)
-        self.assertIn("TvFocusIndicator.createSelectableRoundedStateBackground(", row)
-        self.assertNotIn("scaleX(", row)
-        self.assertNotIn("scaleY(", row)
+    def test_popup_choices_keep_selected_state_without_focus_zoom(self):
+        sheet = (JAVA / "SettingsSheet.java").read_text(encoding="utf-8")
+        rows = (JAVA / "SettingsRows.java").read_text(encoding="utf-8")
+        self.assertIn("row.setSelected(true)", sheet)
+        self.assertIn("static Drawable capsule(", rows)
+        for source in (sheet, rows):
+            self.assertNotIn("scaleX(", source)
+            self.assertNotIn("scaleY(", source)
 
     def test_media_popup_dpad_focus_does_not_zoom_controls(self):
         main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
@@ -254,7 +253,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         self.assertIn("meaningLabel.setTextColor(TvUiTokens.TEXT_SECONDARY)", main)
         self.assertIn("hijri.setTextColor(TvUiTokens.TEXT_SECONDARY)", main)
         self.assertIn("arabic.setTextDirection(View.TEXT_DIRECTION_RTL)", main)
-        self.assertIn("arabic.setGravity(Gravity.END)", main)
+        self.assertIn("arabic.setGravity(Gravity.RIGHT)", main)
 
     def test_islamic_arabic_visual_uses_gold_and_preserves_rtl(self):
         ns = "{http://schemas.android.com/apk/res/android}"
@@ -284,7 +283,7 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         zone_focused = next(item for item in zone.findall("item")
                             if item.attrib.get(ns + "state_focused") == "true")
         self.assertEqual(zone_focused.find("shape/solid").attrib[ns + "color"], "@color/tv_ui_focus_halo")
-        self.assertEqual(zone_focused.find("shape/stroke").attrib[ns + "color"], "@color/tv_ui_focus_border")
+        self.assertEqual(zone_focused.find("shape/stroke").attrib[ns + "color"], "@color/tv_ui_settings_cursor")
         recent = ET.parse(RES / "drawable/bg_recent_card.xml").getroot()
         self.assertEqual(recent.find("solid").attrib[ns + "color"], "#C83B4651")
         self.assertEqual(recent.find("stroke").attrib[ns + "color"], "#99DCE5ED")
@@ -294,10 +293,12 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         switch = (JAVA / "UserSwitchDialog.java").read_text(encoding="utf-8")
         self.assertIn("tvTag.setTextColor(TvUiTokens.ACCENT_SECTION)", modern)
         self.assertIn("pRow.setSelected(isCur)", modern)
-        self.assertIn("TvFocusIndicator.createSelectableRoundedStateBackground(", modern)
+        self.assertIn("pRow.setBackground(capsule(activity, density, TvUiTokens.NAV_ROW_RADIUS_DP))", modern)
         self.assertIn("activeLabel.setTextColor(TvUiTokens.ACCENT_SECTION)", switch)
         self.assertIn("itemCol.setSelected(isActive)", switch)
-        self.assertIn("TvFocusIndicator.createSelectableRoundedStateBackground(", switch)
+        self.assertIn("HomePopupStyle.show(activity, root, controls.toArray(new View[0]), first, onDismiss)", switch)
+        style = (JAVA / "HomePopupStyle.java").read_text(encoding="utf-8")
+        self.assertIn("QuickSettingsDialog.installDialogGlider(activity, dialog, controls, density)", style)
         indicator = (JAVA / "TvFocusIndicator.java").read_text(encoding="utf-8")
         self.assertIn("states.addState(new int[]{android.R.attr.state_focused}, focused)", indicator)
         self.assertIn("states.addState(new int[]{android.R.attr.state_selected}, selected)", indicator)
@@ -323,12 +324,13 @@ class GlobalFrostedSilverGlassContractTest(unittest.TestCase):
         self.assertIn("closeAction.setBackground(closeFocus)", main)
         self.assertIn("TvUiTokens.FOCUS_HALO", main)
         self.assertIn("TvUiTokens.FOCUS_BORDER", main)
-        self.assertIn("btnCheckNow.setTextColor(TvUiTokens.TEXT_PRIMARY)", main)
 
     def test_dynamic_dialog_focus_surfaces_use_shared_silver_tokens(self):
         main = (JAVA / "MainActivity.java").read_text(encoding="utf-8")
-        self.assertIn("on.setColor(TvUiTokens.SURFACE_FOCUSED)", main)
-        self.assertIn("on.setStroke(Math.max(1, (int) (2 * density)), TvUiTokens.FOCUS_BORDER)", main)
+        # Popups take every focus surface from the shared rows; the main activity paints none itself.
+        rows = (JAVA / "SettingsRows.java").read_text(encoding="utf-8")
+        self.assertIn("cursor ? TvUiTokens.SETTINGS_CURSOR : TvUiTokens.NAV_SELECTION_BORDER", rows)
+        self.assertNotIn("setSingleChoiceItems", main)
         self.assertNotIn("new int[]{0xFF000000", main)
         settings = (JAVA / "ModernSettingsDialog.java").read_text(encoding="utf-8")
         self.assertNotIn("0xFF176B87", settings)

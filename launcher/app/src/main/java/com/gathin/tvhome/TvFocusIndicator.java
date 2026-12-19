@@ -101,7 +101,7 @@ final class TvFocusIndicator {
         ring.setShape(GradientDrawable.OVAL);
         ring.setColor(Color.TRANSPARENT);
         ring.setStroke(Math.max(1, Math.round(TvUiTokens.FOCUS_STROKE_DP * density)),
-                TvUiTokens.FOCUS_BORDER);
+                TvUiTokens.SETTINGS_CURSOR);
         focusRing.setBackground(ring);
         focusRing.setVisibility(View.GONE);
 
@@ -109,6 +109,8 @@ final class TvFocusIndicator {
         int ringSize = Math.max(1, frameSizePx - 2 * inset);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ringSize, ringSize, Gravity.CENTER);
         frame.addView(focusRing, lp);
+        // The ring is the cursor; Android would add a pale square behind it.
+        frame.setDefaultFocusHighlightEnabled(false);
 
         frame.setOnFocusChangeListener((view, hasFocus) -> {
             focusRing.setVisibility(hasFocus ? View.VISIBLE : View.GONE);

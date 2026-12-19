@@ -10,7 +10,6 @@ SETTINGS = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsD
 DOCK = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/DockAdapter.java").read_text(encoding="utf-8")
 GEOMETRY = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/DockGeometry.java").read_text(encoding="utf-8")
 HOME_XML = ROOT / "launcher/app/src/main/res/layout/activity_main.xml"
-OTA_XML = ROOT / "launcher/app/src/main/res/layout/dialog_ota_update.xml"
 NAV_BG = ROOT / "launcher/app/src/main/res/drawable/header_nav_tab_bg.xml"
 GLASS_BG = ROOT / "launcher/app/src/main/res/drawable/header_glass_pill_bg.xml"
 PILL_BG = ROOT / "launcher/app/src/main/res/drawable/pill_bg.xml"
@@ -43,20 +42,16 @@ class HomeUiProportionGlassFocusContractTest(unittest.TestCase):
         self.assertIn("Intent.ACTION_VIEW", UPDATE)
         self.assertIn("application/vnd.android.package-archive", UPDATE)
         self.assertIn("canRequestPackageInstalls()", UPDATE)
-        self.assertIn("R.id.btnCheckNow", MAIN)
+        self.assertIn("R.string.ota_check_now", MAIN)
 
     def test_update_red_badge_and_auto_controls_are_absent(self):
         home = ET.parse(HOME_XML).getroot()
         self.assertFalse(any(node.get(ANDROID + "id") == "@+id/badgeSettingsUpdate"
                              for node in home.iter()))
-        ota = ET.parse(OTA_XML).getroot()
-        ids = {node.get(ANDROID + "id") for node in ota.iter()}
-        self.assertIn("@+id/btnCheckNow", ids)
-        self.assertIn("@+id/btnClose", ids)
-        self.assertIn("@+id/tvManualStatus", ids)
-        self.assertNotIn("@+id/btnChangeTime", ids)
-        self.assertNotIn("@+id/btnToggleAuto", ids)
-        self.assertNotIn("@+id/tvAutoStatus", ids)
+        # With the channel off there is nothing to check, so the popup says so instead of offering a button.
+        popup = MAIN[MAIN.index("void showManualUpdateDialog()"):MAIN.index("private void updateNowPlayingUi(")]
+        self.assertIn("available ? R.string.ota_manual_update_status : R.string.update_no_release_yet", popup)
+        self.assertLess(popup.index("if (available) {"), popup.index("R.string.ota_check_now"))
         for path in (
             ROOT / "launcher/app/src/main/res/values/strings.xml",
             ROOT / "launcher/app/src/main/res/values-en/strings.xml",

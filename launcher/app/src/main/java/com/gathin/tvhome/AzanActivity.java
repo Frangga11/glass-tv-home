@@ -42,6 +42,8 @@ public class AzanActivity extends Activity {
     private TextView hint;
     /** True once the card has been on screen: until then a stop is the screensaver going, not the owner. */
     private boolean shown;
+    /** A Back or OK pressed on this card, whose release may close it. */
+    private boolean pressedHere;
 
     @Override
     protected void attachBaseContext(android.content.Context newBase) {
@@ -130,6 +132,7 @@ public class AzanActivity extends Activity {
 
         // Attach the card first, then register it to redraw with the shared Home backdrop.
         setContentView(card);
+        SoundEffects.watch(this);
         // Backdrop maps the same blurred Home wallpaper into this floating Activity window.
         Backdrop.watch(card);
         card.requestFocus();
@@ -145,7 +148,7 @@ public class AzanActivity extends Activity {
         } else {
             File file = Azan.recording(this, soundChoice);
             if (file == null) {
-                hint.setText(AppLanguage.strAzanPopupDownloadingHint(this, Azan.soundLabel(soundChoice)));
+                hint.setText(AppLanguage.strAzanPopupDownloadingHint(this, Azan.soundLabel(this, soundChoice)));
                 Azan.fetch(this, soundChoice);
                 playChime();
                 handler.postDelayed(this::finish, 8000);
@@ -167,7 +170,7 @@ public class AzanActivity extends Activity {
                 .build();
         audio.requestAudioFocus(focus);
         try {
-            player = MediaPlayer.create(this, R.raw.ps5_select);
+            player = MediaPlayer.create(this, R.raw.ps5_confirm);
             if (player != null) {
                 player.setOnCompletionListener(mp -> handler.postDelayed(this::finish, 5000));
                 player.start();
@@ -197,7 +200,7 @@ public class AzanActivity extends Activity {
             player.setDataSource(file.getPath());
             player.setOnCompletionListener(mp -> finish());
             player.setOnErrorListener((mp, what, extra) -> {
-                finish();
+                recordingFailed(soundChoice);
                 return true;
             });
             player.prepare();
@@ -206,8 +209,24 @@ public class AzanActivity extends Activity {
             }
             player.start();
         } catch (Exception e) {
-            finish();
+            recordingFailed(soundChoice);
         }
+    }
+
+    /**
+     * The kept recording would not play: it is thrown away and fetched again, and this time the chime is
+     * heard, with the card saying why, instead of the card closing in silence.
+     */
+    private void recordingFailed(String soundChoice) {
+        android.util.Log.w("TvHome.Azan", "recording would not play: " + soundChoice);
+        if (player != null) {
+            try { player.release(); } catch (RuntimeException ignored) { }
+            player = null;
+        }
+        Azan.forget(this, soundChoice);
+        Azan.fetch(this, soundChoice);
+        if (hint != null) hint.setText(AppLanguage.strAzanPopupDownloadingHint(this, Azan.soundLabel(this, soundChoice)));
+        playChime();
     }
 
     /**
@@ -221,9 +240,16 @@ public class AzanActivity extends Activity {
                 && code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER
                 && code != KeyEvent.KEYCODE_NUMPAD_ENTER) return super.dispatchKeyEvent(event);
         if (event.getAction() == KeyEvent.ACTION_UP) {
-            finish();
+            // Only the release of a press made here: the OK that started the test from the prayer popup is
+            // released on this card, and closed it at once, silencing the azan before it was heard.
+            if (pressedHere) finish();
+            return true;
         } else if (event.getRepeatCount() == 0) {
-            getWindow().getDecorView().setVisibility(View.INVISIBLE);
+            pressedHere = true;
+            // Hidden, but the window keeps the remote: hiding the window itself handed the rest of the press
+            // (its repeats and release) to Home, which took it as Back and emptied the screen.
+            View content = findViewById(android.R.id.content);
+            if (content != null) content.setAlpha(0f);
             if (player != null) player.setVolume(0f, 0f);
             handler.postDelayed(this::finish, 1_000); // In case the release never comes.
         }

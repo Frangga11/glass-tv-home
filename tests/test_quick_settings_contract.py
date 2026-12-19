@@ -33,7 +33,7 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertNotIn("catch (Exception", lookup)
 
     def test_focus_keeps_white_text_and_uses_dark_halo_on_glass(self):
-        focus_block = DIALOG[DIALOG.index("if (view instanceof TextView)"):DIALOG.index("\n                }", DIALOG.index("if (view instanceof TextView)")) + 18]
+        focus_block = DIALOG[DIALOG.index("if (view instanceof TextView)"):DIALOG.index("\n            }", DIALOG.index("if (view instanceof TextView)")) + 14]
         self.assertIn("label.setTextColor(PANEL_TEXT_PRIMARY);", focus_block)
         self.assertNotIn("0xFF17232B", focus_block)
         self.assertIn("0.8f * density", focus_block)
@@ -179,7 +179,7 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertIn("actions::openInputs", DIALOG)
         self.assertIn("@Override public void openInputs() {", MAIN)
         self.assertIn("showInputs();", MAIN)
-        self.assertIn("private void showInputs()", MAIN)
+        self.assertIn("void showInputs()", MAIN)
         self.assertIn("TvInputManager tim = (TvInputManager) getSystemService(TV_INPUT_SERVICE);", MAIN)
         self.assertIn("TvContract.buildChannelUriForPassthroughInput(inputId)", MAIN)
         self.assertIn("private void openInput(String inputId)", MAIN)
@@ -204,7 +204,7 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertIn("params.gravity = anchoredWindowGravity();", wifi_dialog)
         self.assertIn("return Gravity.TOP | Gravity.RIGHT;", wifi_dialog)
         self.assertIn("params.dimAmount = popupDimAmount();", wifi_dialog)
-        self.assertIn("return 0.08f;", wifi_dialog)
+        self.assertIn("return 0f;  // as Quick Settings", wifi_dialog)
 
     def test_wifi_popup_refinement_preserves_compact_width_and_balanced_type(self):
         wifi_dialog = (JAVA / "WifiSettingsDialog.java").read_text(encoding="utf-8")
@@ -222,10 +222,11 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertIn("static int networkRowGapDp() { return 4; }", wifi_dialog)
         self.assertIn("static float popupTitleSizeSp() { return 12f; }", wifi_dialog)
         self.assertIn("static int popupTitleIconSizeDp() { return 12; }", wifi_dialog)
-        self.assertIn("static int networkScrollRightInsetDp() { return 4; }", wifi_dialog)
+        self.assertIn("static int networkScrollRightInsetDp() { return 8; }", wifi_dialog)
         self.assertIn("TvUiTokens.ROW_RADIUS_DP - 2f", wifi_dialog)
         self.assertIn("float capsuleRadius = capsuleRadiusDp(tag);", wifi_dialog)
-        self.assertIn("params.rightMargin = -dp(density, networkScrollRightInsetDp());", wifi_dialog)
+        self.assertIn("networkViewport.rightMargin = -dp(density, networkScrollRightInsetDp());", wifi_dialog)
+        self.assertNotIn("params.rightMargin = -dp(density, networkScrollRightInsetDp());", wifi_dialog)
         self.assertIn("static float popupSectionSizeSp() { return 11f; }", wifi_dialog)
         self.assertIn("static float popupMetaSizeSp() { return 10f; }", wifi_dialog)
         self.assertIn("static float popupFooterSizeSp() { return 11f; }", wifi_dialog)
@@ -270,7 +271,7 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertNotIn('label = "⌁  " + label', wifi_dialog)
         for resource in ("values/strings.xml", "values-id/strings.xml", "values-en/strings.xml"):
             content = (RES / resource).read_text(encoding="utf-8")
-            self.assertIn('<string name="wifi_scan_updated"></string>', content)
+            self.assertNotIn('<string name="wifi_scan_updated"></string>', content)
         for resource in ("values/strings.xml", "values-id/strings.xml"):
             content = (RES / resource).read_text(encoding="utf-8")
             self.assertIn('name="wifi_open_android_settings">Pengaturan Wi-Fi &gt;', content)
@@ -293,8 +294,8 @@ class QuickSettingsContractTest(unittest.TestCase):
         self.assertIn("if (direction == UP) return WALLPAPER_MANAGE;", interval_graph)
 
     def test_cache_result_callback_does_not_retain_or_use_destroyed_activity(self):
-        self.assertIn("new java.lang.ref.WeakReference<>(MainActivity.this)", MAIN)
-        self.assertIn("activity == null || activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus()", MAIN)
+        self.assertIn("new java.lang.ref.WeakReference<>(this)", MAIN)
+        self.assertIn("activity == null || activity.isFinishing() || activity.isDestroyed()) return;\n                activity.showCacheResult(", MAIN)
 
     def test_quick_settings_network_summary_is_independent_of_optional_top_bar_pill(self):
         self.assertIn("private String getQuickSettingsNetworkSummary()", MAIN)

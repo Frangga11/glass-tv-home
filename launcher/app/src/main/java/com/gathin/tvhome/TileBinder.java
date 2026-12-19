@@ -42,7 +42,7 @@ final class TileBinder {
     }
 
     void launch(AppAdapter.Entry entry) {
-        SoundEffects.playSelect();
+        SoundEffects.playLaunch();
         boolean leavesHome = entry.kind == AppAdapter.Entry.HOME_SETTINGS
                 || entry.kind == AppAdapter.Entry.SYSTEM_HOME;
         // Both lead to the TV's own Home screen, where no app is locked.

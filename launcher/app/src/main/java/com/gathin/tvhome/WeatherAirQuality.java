@@ -139,6 +139,9 @@ final class WeatherAirQuality {
         final List<HourlyItem> hourly;
         final List<DailyItem> daily;
 
+        /** Ozone near the ground, µg/m³; NaN until the air is read with it. */
+        double ozone = Double.NaN;
+
         FullWeather(String location, String stationId, String stationPlace, boolean isJasSource,
                     int temp, int apparentTemp, String condition, String icon,
                     int highTemp, int lowTemp, int humidity, int windSpeed, float windDirection, int windGust,
@@ -239,6 +242,36 @@ final class WeatherAirQuality {
         }
     }
 
+    /** The air quality glyph, in the colour of its level, centred on the line. */
+    static final class AqiGlyphSpan extends ReplacementSpan {
+        private final android.graphics.drawable.Drawable glyph;
+        private final int size;
+        private final int gap;
+
+        AqiGlyphSpan(Context context, int color) {
+            float density = context.getResources().getDisplayMetrics().density;
+            size = Math.round(16f * density);
+            gap = Math.round(6f * density);
+            glyph = context.getDrawable(R.drawable.ic_wx_wind).mutate();
+            glyph.setTint(color);
+            glyph.setBounds(0, 0, size, size);
+        }
+
+        @Override
+        public int getSize(Paint paint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
+            return size + gap;
+        }
+
+        @Override
+        public void draw(Canvas canvas, CharSequence text, int start, int end,
+                         float x, int top, int y, int bottom, Paint paint) {
+            canvas.save();
+            canvas.translate(x, (top + bottom - size) / 2f);
+            glyph.draw(canvas);
+            canvas.restore();
+        }
+    }
+
     /** Forces an immediate background sync regardless of cache freshness. */
     static void sync(Context context, Runnable onUpdated) {
         syncInternal(context, onUpdated, true);
@@ -284,7 +317,7 @@ final class WeatherAirQuality {
                 JSONObject wJson = fetchJson(weatherUrl);
 
                 String aqiUrl = String.format(Locale.ROOT,
-                        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,us_aqi&timezone=auto",
+                        "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.4f&longitude=%.4f&current=pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,us_aqi&timezone=auto",
                         lat, lon);
                 JSONObject aqiJson = fetchJson(aqiUrl);
 
@@ -410,8 +443,8 @@ final class WeatherAirQuality {
         if (legacyJasCache || !cacheMatchesLocation(prefs, KEY_AQI_LAT, KEY_AQI_LON, selectedLat, selectedLon)) {
             aqiJson = null;
         }
-        String weatherText = isEnglish ? "Weather unavailable" : "Cuaca tidak tersedia";
-        String aqiText = isEnglish ? "US AQI unavailable" : "US AQI tidak tersedia";
+        // Each half of the Home capsule has room for a few words: the icon carries the rest.
+        String weatherText = isEnglish ? "Weather –" : "Cuaca –";
         int aqi = -1;
         try {
             if (weatherJson != null) {
@@ -420,7 +453,7 @@ final class WeatherAirQuality {
                     int temp = roundedValue(current, "temperature_2m");
                     int code = intValue(current, "weather_code");
                     if (temp >= -100 && temp <= 100) {
-                        weatherText = getWeatherIcon(code) + " " + temp + "° " + getWeatherCondition(code, isEnglish);
+                        weatherText = (getWeatherIcon(code) + " " + temp + "° " + getShortCondition(code, isEnglish)).trim();
                     }
                 }
             }
@@ -431,8 +464,6 @@ final class WeatherAirQuality {
         } catch (Exception e) {
             Log.w(TAG, "Unable to format cached weather/AQI: " + e.getMessage());
         }
-        if (aqi >= 0) aqiText = "US AQI " + aqi + " " + getAqiStatus(aqi, isEnglish);
-
         SpannableStringBuilder sb = new SpannableStringBuilder();
         int weatherStart = sb.length();
         sb.append(weatherText);
@@ -441,9 +472,21 @@ final class WeatherAirQuality {
         sb.append("\uFFFC");
         sb.setSpan(new WeatherDividerSpan(context.getResources().getDisplayMetrics().density),
                 separatorStart, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        // Air: a glyph in the level's colour, the index, then its meaning in the same colour.
+        int glyphStart = sb.length();
+        sb.append("\uFFFC");
+        sb.setSpan(new AqiGlyphSpan(context, aqi < 0 ? 0xFF9E9E9E : getAqiColor(aqi)),
+                glyphStart, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         int aqiStart = sb.length();
-        sb.append(aqiText);
-        sb.setSpan(new ForegroundColorSpan(aqi < 0 ? 0xFF9E9E9E : getAqiColor(aqi)), aqiStart, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append(aqi < 0 ? "AQI –" : "AQI " + aqi);
+        sb.setSpan(new ForegroundColorSpan(aqi < 0 ? 0xFF9E9E9E : 0xFFFFFFFF), aqiStart, sb.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (aqi >= 0) {
+            int statusStart = sb.length();
+            sb.append(" ").append(getShortAqiStatus(aqi, isEnglish));
+            sb.setSpan(new ForegroundColorSpan(getAqiColor(aqi)), statusStart, sb.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         return sb;
     }
 
@@ -589,6 +632,7 @@ final class WeatherAirQuality {
         carbonMonoxide = aqCurrent == null ? Double.NaN : doubleValue(aqCurrent, "carbon_monoxide");
         nitrogenDioxide = aqCurrent == null ? Double.NaN : doubleValue(aqCurrent, "nitrogen_dioxide");
         sulphurDioxide = aqCurrent == null ? Double.NaN : doubleValue(aqCurrent, "sulphur_dioxide");
+        double ozone = aqCurrent == null ? Double.NaN : doubleValue(aqCurrent, "ozone");
         aqiAvailable = aqi >= 0;
         if (aqCurrent != null) {
             String sourceTime = aqCurrent.optString("time", "");
@@ -619,7 +663,7 @@ final class WeatherAirQuality {
         boolean aqiRefreshFailed = prefs.getBoolean(KEY_AQI_LAST_FAILED, false);
         boolean networkAvailable = isNetworkAvailable(context);
 
-        return new FullWeather(locationName, stationId, stationPlace, isJas, temp, apparentTemp,
+        FullWeather reading = new FullWeather(locationName, stationId, stationPlace, isJas, temp, apparentTemp,
                 code < 0 ? (isEnglish ? "Unavailable" : "Tidak tersedia") : getWeatherCondition(code, isEnglish),
                 code < 0 ? "" : getWeatherIcon(code), highTemp, lowTemp, humidity, windSpeed,
                 windDirection, windGust, precipitationMm, visibilityKm, pressure, dewPoint,
@@ -628,6 +672,8 @@ final class WeatherAirQuality {
                 weatherStale, aqiStale, weatherRefreshFailed, aqiRefreshFailed, networkAvailable,
                 isDayAvailable, isDay, uvIndex, rainChanceToday, sunrise, sunset, aqi, aqiStatus, aqiColor,
                 aqiParam, pm25, pm10, updated, hourly, daily);
+        reading.ozone = ozone;
+        return reading;
     }
 
     static double doubleValue(JSONObject object, String key) {
@@ -765,6 +811,32 @@ final class WeatherAirQuality {
             default:
                 return isEnglish ? "Unavailable" : "Tidak tersedia";
         }
+    }
+
+    /** One or two words for the Home capsule; the icon beside it tells drizzle from showers. */
+    static String getShortCondition(int code, boolean isEnglish) {
+        switch (code) {
+            case 0: return isEnglish ? "Clear" : "Cerah";
+            case 1: case 2: return isEnglish ? "Cloudy" : "Berawan";
+            case 3: return isEnglish ? "Overcast" : "Mendung";
+            case 45: case 48: return isEnglish ? "Fog" : "Kabut";
+            case 51: case 53: case 55: case 56: case 57: return isEnglish ? "Drizzle" : "Gerimis";
+            case 61: case 63: case 65: case 66: case 67: return isEnglish ? "Rain" : "Hujan";
+            case 71: case 73: case 75: case 77: return isEnglish ? "Snow" : "Salju";
+            case 80: case 81: case 82: case 85: case 86: return isEnglish ? "Showers" : "Hujan lebat";
+            case 95: case 96: case 99: return isEnglish ? "Storm" : "Badai";
+            default: return "";
+        }
+    }
+
+    /** The air quality level in a word or two; its colour says the rest. */
+    static String getShortAqiStatus(int aqi, boolean isEnglish) {
+        if (aqi <= 50) return isEnglish ? "Good" : "Baik";
+        if (aqi <= 100) return isEnglish ? "Fair" : "Sedang";
+        if (aqi <= 150) return isEnglish ? "Sensitive" : "Kurang sehat";
+        if (aqi <= 200) return isEnglish ? "Unhealthy" : "Tidak sehat";
+        if (aqi <= 300) return isEnglish ? "Very poor" : "Sangat buruk";
+        return isEnglish ? "Hazardous" : "Berbahaya";
     }
 
     private static String getWeatherIcon(int code) {

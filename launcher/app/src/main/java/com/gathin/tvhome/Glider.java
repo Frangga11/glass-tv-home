@@ -213,7 +213,10 @@ final class Glider extends View {
      * used by Grid-focused tiles. Dock cards do not participate in Grid scrolling.
      */
     void moveToScreen(float l, float t, float r, float b, float radius) {
-        moveTo(l, t + yShift, r, b + yShift, radius);
+        // Screen coordinates are where the shape is drawn: aim() takes the Grid's earlier scrolling
+        // out once. Adding it back drew a Dock card's or a header capsule's shape as far above it as
+        // the Grid had been scrolled, so after scrolling the cursor showed in the middle of the screen.
+        moveTo(l, t, r, b, radius);
     }
 
     /**
@@ -221,7 +224,7 @@ final class Glider extends View {
      * Retargeting springs on every animation frame causes lag; the Dock itself supplies the motion.
      */
     void moveToScreenImmediately(float l, float t, float r, float b, float radius) {
-        float[] to = aim(l, t + yShift, r, b + yShift, radius);
+        float[] to = aim(l, t, r, b, radius);
         for (int i = 0; i < springs.length; i++) {
             springs[i].cancel();
             edges[i] = to[i];

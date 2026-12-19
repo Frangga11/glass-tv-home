@@ -29,24 +29,23 @@ class StandbySettingsSubtabsContractTest(unittest.TestCase):
         settings = SETTINGS.read_text(encoding="utf-8")
         main = MAIN.read_text(encoding="utf-8")
         editor = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/StandbyWidgetEditor.java").read_text(encoding="utf-8")
-        self.assertIn('"widget_x"', editor)
-        self.assertIn('"widget_y"', editor)
+        self.assertIn('StandbyWidgetLayoutController.xKey(shape[0])', editor)
+        self.assertIn('StandbyWidgetLayoutController.yKey(shape[0])', editor)
         self.assertIn('"widget_layout"', settings)
         for shape in ("linear", "column", "wide", "compact"):
             self.assertIn("R.string.standby_shape_" + shape, settings)
         self.assertIn("applyStandbyPanelPreferences()", main)
         controller = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/StandbyWidgetLayoutController.java").read_text(encoding="utf-8")
-        self.assertIn("UniversalGlassMaterial.homeCapsule(", controller)
+        self.assertIn("new StandbyGlass(", controller)  # clear frosted glass, from the picture behind
         self.assertIn("StandbyWidgetLayoutController.apply(", main)
         self.assertIn("Gravity.TOP | Gravity.START", main)
 
     def test_subtabs_are_compact_and_dpad_navigation_is_explicit(self):
         settings = SETTINGS.read_text(encoding="utf-8")
-        self.assertIn('KEYCODE_DPAD_LEFT && target > 0', settings)
-        self.assertIn('KEYCODE_DPAD_RIGHT && target < subtabViews.length - 1', settings)
+        # Left and Right follow the strip itself; the popup's one set of rules owns its edges.
+        self.assertIn('tabView.setTag("settings.subtab")', settings)
         self.assertIn('KEYCODE_DPAD_DOWN', settings)
         self.assertIn('KEYCODE_DPAD_UP', settings)
-        self.assertIn('findFirstFocusableAfter(rightContent, tabStrip)', settings)
         self.assertIn('control.setNextFocusUpId', settings)
         self.assertIn('subtabViews[selectedIndex].setNextFocusDownId', settings)
         self.assertIn('collectFocusableAfter(rightContent, tabStrip, standbyControls)', settings)

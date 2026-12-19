@@ -38,9 +38,11 @@ public class WifiSettingsDialogTest {
         assertNotNull(networkList);
         assertTrue(networkList instanceof android.widget.ScrollView);
         assertTrue(((android.widget.ScrollView) networkList).isVerticalScrollBarEnabled());
-        assertEquals(View.SCROLLBARS_INSIDE_INSET, ((android.widget.ScrollView) networkList).getScrollBarStyle());
-        // INSIDE_INSET reserves scrollbar width in addition to the explicit 4dp content gutter.
-        assertTrue(networkList.getPaddingRight() >= Math.round(4 * activity.getResources().getDisplayMetrics().density));
+        // The scrollbar draws in its own 8dp gutter, outside the capsules, which keep the buttons' width.
+        assertEquals(View.SCROLLBARS_OUTSIDE_OVERLAY, ((android.widget.ScrollView) networkList).getScrollBarStyle());
+        int gutter = Math.round(8 * activity.getResources().getDisplayMetrics().density);
+        assertEquals(gutter, networkList.getPaddingRight());
+        assertEquals(-gutter, ((android.widget.LinearLayout.LayoutParams) networkList.getLayoutParams()).rightMargin);
         assertEquals(Math.round(WifiSettingsDialog.networkViewportHeightDp()
                         * activity.getResources().getDisplayMetrics().density),
                 networkList.getLayoutParams().height);
@@ -53,7 +55,7 @@ public class WifiSettingsDialogTest {
         assertEquals(Math.round(12 * activity.getResources().getDisplayMetrics().density), root.getPaddingLeft());
         assertEquals(Math.round(12 * activity.getResources().getDisplayMetrics().density), root.getPaddingRight());
         assertEquals(Math.round(5 * activity.getResources().getDisplayMetrics().density), root.getPaddingTop());
-        assertEquals(4, WifiSettingsDialog.networkRowRightBleedDp());
+        assertEquals(0, WifiSettingsDialog.networkRowRightBleedDp());
         assertEquals(Math.round(14 * activity.getResources().getDisplayMetrics().density), root.getPaddingBottom());
         assertEquals(Math.round(26 * activity.getResources().getDisplayMetrics().density), header.getLayoutParams().height);
         assertNotNull(footer);
@@ -76,7 +78,7 @@ public class WifiSettingsDialogTest {
         assertTrue(WifiSettingsDialog.networkStatusIconColor() != 0);
         assertEquals(12f, WifiSettingsDialog.popupTitleSizeSp(), 0.001f);
         assertEquals(12, WifiSettingsDialog.popupTitleIconSizeDp());
-        assertEquals(4, WifiSettingsDialog.networkScrollRightInsetDp());
+        assertEquals(8, WifiSettingsDialog.networkScrollRightInsetDp());
         assertEquals(14f, WifiSettingsDialog.capsuleRadiusDp("wifi_toggle"), 0.001f);
         assertEquals(12f, WifiSettingsDialog.capsuleRadiusDp("wifi_rescan"), 0.001f);
         assertEquals(11f, WifiSettingsDialog.popupSectionSizeSp(), 0.001f);

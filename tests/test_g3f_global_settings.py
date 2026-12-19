@@ -27,7 +27,7 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
 
     def test_global_settings_has_header_status_and_split_panes(self):
         source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsDialog.java").read_text()
-        self.assertIn('brandTitle.setText(R.string.settings_brand)', source)
+        self.assertIn('brandTitle.setContentDescription(activity.getString(R.string.settings_brand))', source)
         self.assertIn("activity.getGlobalSettingsNetworkSummary()", source)
         self.assertIn("body.addView(leftCol, leftLp)", source)
         self.assertIn("body.addView(rightCol, rightLp)", source)
@@ -35,7 +35,7 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
     def test_search_routes_to_control_and_focuses_it(self):
         source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsDialog.java").read_text()
         self.assertIn("buildSearchEntries(activity)", source)
-        self.assertIn("findControlBySearchEntry(rightContent, selected)", source)
+        self.assertIn("findControlBySearchEntry(rightContent, match)", source)
         self.assertIn("entry.id.equals(stableId)", source)
         self.assertIn('frame.setTag("profile.avatar.builtin." + idx)', source)
         self.assertIn('pRow.setTag("profile.profile." + p.id)', source)
@@ -53,14 +53,12 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
             with self.subTest(control_id=control_id):
                 self.assertIn('"' + control_id + '"', source)
 
-    def test_profile_identity_summary_follows_page_title(self):
+    def test_profile_front_page_has_five_rows_and_four_pages_behind_it(self):
         source = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/ModernSettingsDialog.java").read_text()
-        profile = source[source.index("if (tab == TAB_PROFILE)"):source.index("} else if (tab == TAB_HOME_SCREEN)", source.index("if (tab == TAB_PROFILE)"))]
-        title = profile.index("rightContent.addView(tvTitle);")
-        summary = profile.index("rightContent.addView(profileSummary, 1, profileSummaryLp);")
-        avatars = profile.index("rightContent.addView(tvAvatars);")
-        self.assertLess(title, summary)
-        self.assertLess(summary, avatars)
+        profile = source[source.index("if (tab == TAB_PROFILE)"):source.index("// === TAB 1: HOME SCREEN ===")]
+        self.assertEqual(profile.count("frontRows.addView(frontRow("), 5)
+        self.assertEqual(profile.count("openProfilePage.accept(PROFILE_"), 5)
+        self.assertIn("profileHero(activity, density, outfit, activeP, activeChildMode)", profile)
 
     def test_external_android_settings_return_refreshes_without_new_network_owner(self):
         main = (ROOT / "launcher/app/src/main/java/com/gathin/tvhome/MainActivity.java").read_text()
@@ -72,10 +70,8 @@ class GlobalSettingsSourceContractTest(unittest.TestCase):
         self.assertIn("findControlByDescription(content, focusedDescription)", settings)
         self.assertIn("WeakReference<View> originFocus", settings)
         self.assertIn("origin.post(origin::requestFocus)", settings)
-        self.assertIn("legacyFocusSignature(current)", settings)
-        self.assertGreaterEqual(settings.count("summaryAvatar.setImageDrawable"), 3)
-        self.assertIn("resolveLegacySidebarFocusPath(leftCol, searchBox", settings)
-        self.assertIn("resolveLegacyRightFocusPath(rightContent, activeTab[0]", settings)
+        # The popup always opens on its category, so no focus path is kept between visits.
+        self.assertNotIn("settings_focus_path", settings)
 
 
 if __name__ == "__main__":
