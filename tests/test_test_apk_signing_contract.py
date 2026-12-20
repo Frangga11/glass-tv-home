@@ -44,6 +44,10 @@ class ReleaseSigningContractTest(unittest.TestCase):
         self.assertIn('rm -f "$RUNNER_TEMP/dempo-release.p12"', RELEASE)
         self.assertNotIn("upload-artifact", RELEASE)
 
+    def test_the_release_stays_a_draft_only_the_owner_sees(self):
+        self.assertIn('--notes "$notes" --draft', RELEASE)
+        self.assertNotIn("--prerelease", RELEASE)
+
     def test_a_test_signed_apk_is_never_published_as_a_release(self):
         self.assertLess(RELEASE.index('grep -q "CN=Android Debug"'), RELEASE.index("gh release create"))
 

@@ -54,7 +54,9 @@ names (never their values).
 
 Pushing a version tag (`v0.5.0`, `v0.6.0`, ...) runs **Signed release APK**. It runs the unit tests, builds,
 signs with the release key, refuses an APK signed with the test key, and attaches `Dempo-Home-<version>.apk`
-(and its SHA-256) to a GitHub Release, as a direct `.apk` download. Raise `versionCode` and `versionName` in
+(and its SHA-256) to a **draft** GitHub Release. A draft is visible only to the repository's owner and
+collaborators: download the APK from it and share the file with the people it is meant for. Dempo Home is not
+published for everyone, because its console sound packs are recordings it has no licence to distribute. Raise `versionCode` and `versionName` in
 `launcher/app/build.gradle` before each release.
 
 ## Moving a TV from a test build to the release
