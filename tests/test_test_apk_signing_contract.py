@@ -14,6 +14,13 @@ class TestApkSigningContractTest(unittest.TestCase):
         self.assertLess(keep, make)
         self.assertLess(make, build)
 
+    def test_the_shared_test_key_wins_over_a_branch_cache(self):
+        keep = CI.index("path: ~/.android/debug.keystore")
+        shared = CI.index("secrets.DEMPO_TEST_KEYSTORE_BASE64")
+        make = CI.index("keytool -genkeypair")
+        self.assertLess(keep, shared)
+        self.assertLess(shared, make)
+
     def test_apk_is_verified_before_it_is_published(self):
         self.assertLess(CI.index('apksigner" verify'), CI.index("Publish the test APK"))
 
@@ -24,6 +31,33 @@ class TestApkSigningContractTest(unittest.TestCase):
     def test_no_key_file_in_the_repository(self):
         found = [p for ext in ("*.jks", "*.keystore", "*.p12") for p in ROOT.rglob(ext)]
         self.assertEqual([], found)
+
+
+RELEASE = (ROOT / ".github/workflows/release-signed.yml").read_text(encoding="utf-8")
+GRADLE = (ROOT / "launcher/app/build.gradle").read_text(encoding="utf-8")
+
+
+class ReleaseSigningContractTest(unittest.TestCase):
+    def test_release_runs_only_on_a_version_tag_or_by_hand(self):
+        self.assertIn('tags: ["v*"]', RELEASE)
+        self.assertIn("workflow_dispatch:", RELEASE)
+        self.assertNotIn("pull_request", RELEASE)
+
+    def test_the_key_comes_from_secrets_and_is_removed(self):
+        for name in ("DEMPO_RELEASE_KEYSTORE_BASE64", "DEMPO_RELEASE_STORE_PASSWORD",
+                     "DEMPO_RELEASE_KEY_ALIAS", "DEMPO_RELEASE_KEY_PASSWORD"):
+            self.assertIn("secrets." + name, RELEASE)
+        self.assertIn('$RUNNER_TEMP/dempo-release.p12', RELEASE)
+        self.assertIn('rm -f "$RUNNER_TEMP/dempo-release.p12"', RELEASE)
+        self.assertNotIn("upload-artifact", RELEASE)
+
+    def test_a_test_signed_apk_is_never_published_as_a_release(self):
+        self.assertLess(RELEASE.index('grep -q "CN=Android Debug"'), RELEASE.index("gh release create"))
+
+    def test_test_builds_keep_the_test_key(self):
+        self.assertIn("signingConfig releaseStore ? signingConfigs.release : signingConfigs.debug", GRADLE)
+        self.assertIn("System.getenv('DEMPO_RELEASE_STORE_FILE')", GRADLE)
+        self.assertNotIn("storePassword '", GRADLE)
 
 
 if __name__ == "__main__":

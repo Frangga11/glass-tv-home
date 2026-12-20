@@ -16,14 +16,30 @@ android {
         versionName '0.5.0'
     }
 
+    // The release key lives only with the owner and in the repository's Actions secrets, never in the repository.
+    // The release workflow hands it over through these four variables; without them (every test build) the
+    // kept test key signs, as before. See docs/RELEASE.md.
+    def releaseStore = System.getenv('DEMPO_RELEASE_STORE_FILE')
+    signingConfigs {
+        if (releaseStore) {
+            release {
+                storeFile file(releaseStore)
+                storeType 'pkcs12'
+                storePassword System.getenv('DEMPO_RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('DEMPO_RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('DEMPO_RELEASE_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
             // R8 strips and optimises the code (AndroidX included): smaller APK, faster start on a slow TV CPU.
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            // Sideloaded over ADB, never published: sign with the debug key so it installs over a debug build.
-            signingConfig signingConfigs.debug
+            // Test builds: the kept test key, so each one installs over the last. Releases: the owner's key.
+            signingConfig releaseStore ? signingConfigs.release : signingConfigs.debug
         }
     }
 
