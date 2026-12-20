@@ -114,8 +114,30 @@ final class Config {
         return ctx.getExternalFilesDir(null);
     }
 
+    /**
+     * Total memory at or below this marks a TV whose GPU cannot keep the full motion at 60 fps. Measured on a
+     * Polytron 2K Google TV (1.44 GB): 57-79% of frames late with the full motion, 6% with reduced_motion.
+     * A 2 GB box reports about 1.9 GB and keeps the full motion.
+     */
+    static final long WEAK_TV_TOTAL_MEM = 1600L * 1024 * 1024;
+
+    /** reduced_motion when neither config.xml nor a theme says otherwise: on for a weak TV. */
+    static boolean weakTv(Context ctx) {
+        try {
+            android.app.ActivityManager am = ctx.getSystemService(android.app.ActivityManager.class);
+            if (am == null) return false;
+            if (am.isLowRamDevice()) return true;
+            android.app.ActivityManager.MemoryInfo info = new android.app.ActivityManager.MemoryInfo();
+            am.getMemoryInfo(info);
+            return info.totalMem > 0 && info.totalMem <= WEAK_TV_TOTAL_MEM;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
     static boolean isReducedMotion(Context ctx) {
-        boolean reducedMotion = ctx.getResources().getBoolean(R.bool.reduced_motion);
+        // A theme's "reduced_motion" (true or false) still decides; without one, a weak TV gets the calmer motion.
+        boolean reducedMotion = ctx.getResources().getBoolean(R.bool.reduced_motion) || weakTv(ctx);
         File dir = dir(ctx);
         JSONObject json = read(dir != null ? new File(dir, FILE_NAME) : null);
         return json != null ? bool(json, "reduced_motion", reducedMotion) : reducedMotion;
@@ -135,7 +157,7 @@ final class Config {
         int rowsBelow = res.getInteger(R.integer.rows_below_dock);
         boolean shamsi = res.getBoolean(R.bool.shamsi_date);
         boolean moduleCards = res.getBoolean(R.bool.module_cards);
-        boolean reducedMotion = res.getBoolean(R.bool.reduced_motion);
+        boolean reducedMotion = res.getBoolean(R.bool.reduced_motion) || weakTv(ctx);
         String vpn = res.getString(R.string.vpn_app).trim();
         boolean homeSettings = res.getBoolean(R.bool.show_home_settings_shortcut);
         boolean networkPill = res.getBoolean(R.bool.show_network_pill);
