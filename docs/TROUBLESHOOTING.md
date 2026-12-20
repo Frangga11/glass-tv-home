@@ -108,6 +108,13 @@ fails on purpose and the rollback is printed instead of run.
   package that also claims HOME (PatchWall on Xiaomi) makes Android drop the default. The install
   script now picks the known stock launcher among the candidates by itself; otherwise choose one on
   the TV or pass `STOCK_LAUNCHER=<package>`.
+- **Home's mic capsule does nothing on Google TV**, seen on a Polytron Google TV 11 (MediaTek, built by
+  CVTE): the log shows `katniss_interactor_CallerValidator: Untrusted caller: id.dempo.home`. Google TV's
+  assistant takes `ACTION_ASSIST` only from Google's own launcher and the system, and drops the rest
+  without an error. The capsule now asks the system first (`Activity.showAssist`), which is how the
+  remote's mic reaches the assistant. The remote's mic itself works with the stock launcher disabled.
+  On these remotes it is hold-to-talk: hold the button while speaking. A short tap opens the voice
+  panel, hears nothing (`EMPTY_QUERY`, `NO_SPEECH_DETECTED` in the log) and closes it.
 
 ## Accessibility helper enabled but the remote button does nothing
 
