@@ -1,0 +1,53 @@
+# Polytron 2K Google TV (ro.product.model=POLYTRON2K, device hirano), Google TV / Android 11
+# Built by CVTE on a MediaTek SoC (com.cvte.* and com.mediatek.* packages), 1.44 GB RAM
+# (MemTotal 1442964 kB, ro.config.low_ram=false). Set up on 2026-12-20 from a phone with Bugjaeger.
+#
+# Apply:   TV_HOST=<tv ip> tools/disable.sh examples/polytron-2k-google-tv/debloat.txt
+# Undo:    TV_HOST=<tv ip> tools/restore.sh examples/polytron-2k-google-tv/debloat.txt com.google.android.apps.tv.launcherx
+# Everything is DISABLED, not uninstalled. Comment out any line you want to keep.
+#
+# Stock launcher: com.google.android.apps.tv.launcherx. Home candidates on this TV: launcherx,
+# com.google.android.tungsten.setupwraith/.RecoveryActivity and com.android.tv.settings/.system.FallbackHome.
+# Already disabled before this list on the TV it was made on, so not listed (restore.sh would turn them
+# ON): com.mediatek.wwtv.tvcenter (Live TV app), com.mediatek.wwtv.mediaplayer (USB player),
+# com.cvte.autobacklight, com.cvte.tv.hisensefac, com.cvte.tv.hisenseproductregister,
+# fusion.android.tv.demo, com.google.android.marvin.talkback. HDMI still works with tvcenter off.
+#
+# Quirks on this firmware, all checked on the TV:
+# - set-home-activity prints Success but Home stays on setupwraith's RecoveryActivity (priority 1)
+#   until setupwraith is disabled; with launcherx off and setupwraith on, the screen went black
+#   whenever Android opened Home by itself, and only the Home button brought Dempo Home back.
+#   Order that works: install, start Dempo Home, disable launcherx, disable setupwraith, then
+#   set-home-activity last, then check resolve-activity. Re-enable both before a factory reset.
+# - Installed from a phone (Bugjaeger) the app is not compiled ahead of time: the first start took
+#   about 6 s on the main thread and hit an ANR (black screen). `cmd package compile -m speed -f
+#   id.dempo.home` after every install fixes it (build-and-install.sh already does this).
+# - 1.44 GB of RAM: Dempo Home turns reduced_motion on by itself; with the full motion 70% of
+#   frames were late, with it about 1%.
+# - Google Assistant (katniss) refuses ACTION_ASSIST from a non-Google launcher ("Untrusted caller");
+#   Dempo Home's mic capsule goes through Activity.showAssist. The remote's mic is hold-to-talk.
+# - A short press of power is standby; a long press opens the power menu. Holding Restart or
+#   Power off in that menu offers safe mode, where Dempo Home is off until a normal restart.
+# - screencap fails here ("open mma dev failed").
+# - The firmware may clear enabled_accessibility_services; Dempo Home's HomeKeyService and
+#   InputKeyService were off after a reinstall and had to be set again.
+
+# Google extras
+android.autoinstalls.config.google.gtvpai    # partner auto-installs
+com.google.android.partnersetup
+com.google.android.onetimeinitializer
+com.google.android.feedback
+com.google.android.play.games
+com.google.android.syncadapters.calendar
+com.android.printspooler
+com.google.android.apps.tv.dreamx            # Google TV screensaver; Dempo Home's ClockDream can replace it
+
+# Stock home. Disable only after the new launcher is installed and set as home.
+com.google.android.tungsten.setupwraith      # its RecoveryActivity otherwise takes over Home
+com.google.android.apps.tv.launcherx
+
+# Kept on purpose: com.google.android.katniss (voice), com.google.android.apps.mediashell (Chromecast),
+# com.mediatek.tvinput and com.mediatek.tv.service (HDMI/TV inputs), com.cvte.hotkey.dispatcher and
+# com.cvte.zy.remote.shortcut (remote keys), com.airoha.android.btd and com.google.android.tv.remote.service
+# (Bluetooth remote and its mic), com.dolby.android.audio.service, com.at.factory.*, mediatek.factorymenu.ui,
+# com.android.tv.settings, com.google.android.inputmethod.latin.

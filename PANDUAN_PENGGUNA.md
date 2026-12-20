@@ -346,6 +346,17 @@ Aplikasi **Bugjaeger Mobile ADB** (percuma di Google Play Store telefon) membole
    - Masuk tab **Packages (ikon kotak 📦)** di Bugjaeger.
    - Tekan butang tambah (**+**) di atas, pilih fail `app-release.apk` yang telah dimuat turun ke telefon anda.
    - Bugjaeger akan memasang Glass TV terus ke TV dalam beberapa saat!
+   - **Wajib selepas setiap pemasangan**, di tab Commands (pemasangan dari telefon tidak menyusun kod
+     lebih dahulu; pada TV lemah, permulaan pertama boleh tersekat dan skrin menjadi hitam):
+     ```bash
+     cmd package compile -m speed -f id.dempo.home
+     ```
+   - **Google TV (cth Polytron 2K)**: urutan menjadikannya Home ada dalam
+     [`examples/polytron-2k-google-tv/debloat.txt`](examples/polytron-2k-google-tv/debloat.txt).
+     Ringkasnya: buka Dempo Home dulu, matikan `launcherx` dan `setupwraith`, baru
+     `cmd package set-home-activity id.dempo.home/com.gathin.tvhome.MainActivity`, kemudian semak
+     `cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME`.
+     Tanpa mematikan `setupwraith`, skrin boleh menjadi hitam setiap kali Android membuka Home sendiri.
 5. **Buang Iklan & Sekat Tracking dari Telefon**:
    - Masuk tab **Commands (ikon terminal ⚡)** di Bugjaeger.
    - Salin dan tampal perintah ini untuk sekat iklan sistem:
