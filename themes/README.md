@@ -55,7 +55,9 @@ decodes the picture into memory on every Home start. Pictures larger than the sc
 `"reduced_motion": true` keeps the look but calms the movement: the highlight spring is stiff instead
 of bouncing, tiles zoom without overshoot, fades are shorter, and Home does not replay the tile
 entrance when you come back to it. Use it on TVs whose GPU cannot keep up; a MediaTek MT5895 on
-Android 10 is the known case. The default, `false`, keeps the normal motion.
+Android 10 is the known case. A TV with 1.6 GB of memory or less turns it on by itself (on a Polytron
+2K Google TV with 1.44 GB, late frames fell from 57-79% to 6%). Set `"reduced_motion": false` to keep the
+full motion there; every other TV keeps the normal motion unless the theme says `true`.
 
 ```json
 { "reduced_motion": true }

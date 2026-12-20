@@ -3629,7 +3629,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 boolean hasTiles = gridCount > 0 || dockCount > 0;
                 boolean gridReady = grid.getVisibility() != View.VISIBLE || gridCount == 0 || grid.getChildCount() > 0;
                 boolean dockReady = dockCount == 0 || dockRecycler.getChildCount() > 0;
-                boolean focusReady = heroShown || !lastFocusedDock || dockCount == 0;
+                // The shelf only shows for a focused dock tile. A fresh start puts focus on Beranda, and a
+                // remembered top pill keeps it up there: no shelf comes, so waiting for one held every
+                // fresh start for the whole FIRST_FRAME_WAIT_MS ("gave up waiting" with everything else ready).
+                boolean focusGoesToTop = holdBerandaFocus || lastFocusWasTopPill;
+                boolean focusReady = heroShown || !lastFocusedDock || dockCount == 0 || focusGoesToTop;
                 boolean whole = hasTiles && gridReady && dockReady && parked
                         && (wallBitmap != null || !expectsWallpaper) && focusReady;
                 if (!whole && android.os.SystemClock.uptimeMillis() - start < FIRST_FRAME_WAIT_MS) {
@@ -6714,6 +6718,21 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
      */
     private void triggerGoogleAssistant() {
         SoundEffects.playSelect();
+        // First the way the remote's own mic button goes: Android itself asks the TV's assistant to open.
+        // Google TV's assistant refuses ACTION_ASSIST started by a launcher that is not Google's
+        // ("Untrusted caller") and says nothing, so the press used to vanish. showAssist() is answered
+        // by the system on behalf of the app in front, which Home is when its mic capsule is pressed.
+        try {
+            Bundle assistArgs = new Bundle();
+            assistArgs.putInt("search_type", 1);                                 // 1: voice, not keyboard
+            if (showAssist(assistArgs)) {
+                android.util.Log.i("TvHome.Voice", "voice search: system assistant (showAssist)");
+                return;
+            }
+            android.util.Log.i("TvHome.Voice", "showAssist declined; trying the intents");
+        } catch (RuntimeException e) {
+            android.util.Log.w("TvHome.Voice", "showAssist refused; trying the intents", e);
+        }
         java.util.List<Intent> ways = new java.util.ArrayList<>();
         // Google TV / Android TV voice search, asked for by voice as Leanback's own mic button does.
         for (String pkg : new String[]{"com.google.android.katniss", "com.google.android.googlequicksearchbox", null}) {
