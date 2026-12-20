@@ -14,6 +14,13 @@ class TestApkSigningContractTest(unittest.TestCase):
         self.assertLess(keep, make)
         self.assertLess(make, build)
 
+    def test_the_shared_test_key_wins_over_a_branch_cache(self):
+        keep = CI.index("path: ~/.android/debug.keystore")
+        shared = CI.index("secrets.DEMPO_TEST_KEYSTORE_BASE64")
+        make = CI.index("keytool -genkeypair")
+        self.assertLess(keep, shared)
+        self.assertLess(shared, make)
+
     def test_apk_is_verified_before_it_is_published(self):
         self.assertLess(CI.index('apksigner" verify'), CI.index("Publish the test APK"))
 

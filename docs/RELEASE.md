@@ -57,6 +57,24 @@ signs with the release key, refuses an APK signed with the test key, and attache
 (and its SHA-256) to a GitHub Release, as a direct `.apk` download. Raise `versionCode` and `versionName` in
 `launcher/app/build.gradle` before each release.
 
+## One test key for every branch
+
+CI used to keep its test key in the Actions cache. A cache made on one pull request's branch is not shared with
+the branches beside it, so each branch made its own key, and a test APK from one branch refused to install over
+one from another ("signatures do not match"). Seen on 2026-12-20: three branches, three different test keys.
+
+Give CI one test key as a secret, made once in Termux (a throwaway key, not the release key; its password is
+`android` because the build expects that):
+
+```sh
+keytool -genkeypair -keystore dempo-test.keystore -storetype PKCS12 -storepass android -keypass android \
+  -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10950
+base64 -w0 dempo-test.keystore | gh secret set DEMPO_TEST_KEYSTORE_BASE64 -R Frangga11/glass-tv-home
+```
+
+From then on every test APK, from any branch, installs over the last. TVs that already have a test build need
+one last uninstall to move to this key (see below).
+
 ## Moving a TV from a test build to the release
 
 A TV with a test build installed cannot update to the release: the keys differ. Dempo Home has to be uninstalled
