@@ -770,7 +770,7 @@ adb shell pm disable-user --user 0 %1$s</string>
     <string name="standby_photos_needed">Belum ada foto. Unggah dulu dari ponsel.</string>
     <string name="update_no_release_yet">Belum ada rilis publik, jadi belum ada yang bisa diperiksa dari sini. Untuk saat ini, versi baru dipasang manual lewat berkas APK.</string>
     <string name="wallpaper_collection_sheet_summary">Gambar diunduh saat koleksi pertama kali dipilih.</string>
-    <string name="wallpaper_default">Kabut Pagi Dempo</string>
+    <string name="wallpaper_default">Default Wallpaper</string>
     <string name="wallpaper_default_summary">Wallpaper bawaan, tanpa internet.</string>
     <string name="wallpaper_natural">Alam</string>
     <string name="wallpaper_natural_summary">Pegunungan, hutan, dan aurora.</string>

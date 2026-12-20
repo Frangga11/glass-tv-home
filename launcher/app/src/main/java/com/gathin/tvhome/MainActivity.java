@@ -540,9 +540,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         String activeCat = reconcileActiveWallpaperCategoryForStartup();
         if ("Default".equalsIgnoreCase(activeCat)) {
             placesMode = false;
-            File defaultWallpaper = getBundledDefaultWallpaper();
-            wallpapers = defaultWallpaper != null
-                    ? Collections.singletonList(defaultWallpaper) : Collections.emptyList();
+            wallpapers = getBundledDefaultWallpapers();
         } else if ("Custom".equalsIgnoreCase(activeCat)) {
             placesMode = false;
             File customDir = new File(getFilesDir(), "custom_wallpapers");
@@ -6850,13 +6848,28 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
         styleGlassDialog(dialog, maxWidthDp, maxHeightDp);
     }
 
-    private File getBundledDefaultWallpaper() {
+    /** The five Default pictures, copied from the APK when missing or changed, in their order. */
+    private List<File> getBundledDefaultWallpapers() {
+        List<File> pictures = new ArrayList<>();
+        for (String[] item : WallpaperMetadata.DEFAULTS) {
+            File picture = getBundledDefaultWallpaper(item[0], item[1]);
+            if (picture != null) pictures.add(picture);
+        }
+        return pictures;
+    }
+
+    private File getBundledDefaultWallpaper(String asset, String name) {
         // The APK asset is the single source of truth. Never reuse an unverified legacy cache.
-        File target = new File(getFilesDir(), "kabut-pagi-dempo-default.jpg");
-        File staged = new File(getFilesDir(), "kabut-pagi-dempo-default.jpg.tmp");
-        File backup = new File(getFilesDir(), "kabut-pagi-dempo-default.jpg.bak");
-        try (java.io.InputStream in = getAssets().open("kabut-pagi-dempo.jpg");
-             java.io.FileOutputStream out = new java.io.FileOutputStream(staged, false)) {
+        File target = new File(getFilesDir(), name);
+        try (android.content.res.AssetFileDescriptor fd = getAssets().openFd(asset)) {
+            // Already copied from this APK: the same length. Saves rewriting five pictures at every start.
+            if (target.isFile() && target.length() == fd.getLength()) return target;
+        } catch (Exception compressed) {
+            // A compressed asset has no length up front: copy it, as before.
+        }
+        File staged = new File(getFilesDir(), name + ".tmp");
+        File backup = new File(getFilesDir(), name + ".bak");
+        try (java.io.InputStream in = getAssets().open(asset);             java.io.FileOutputStream out = new java.io.FileOutputStream(staged, false)) {
             byte[] buffer = new byte[8192];
             int count;
             while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
@@ -6905,9 +6918,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
             // Keep the existing hero shelf state while the bundled image is re-applied.
             // setPlace() will update it when the metadata changes; hiding it here first
             // can leave the shelf invisible when Default is selected again with the same title.
-            File bundled = getBundledDefaultWallpaper();
-            if (bundled != null) {
-                wallpapers = Collections.singletonList(bundled);
+            List<File> bundled = getBundledDefaultWallpapers();
+            if (!bundled.isEmpty()) {
+                wallpapers = bundled;
                 getSharedPreferences("wallpaper", MODE_PRIVATE).edit().putInt("index", -1).apply();
                 showNextWallpaper(true);
             } else {
