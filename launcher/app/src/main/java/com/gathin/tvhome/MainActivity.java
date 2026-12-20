@@ -3629,7 +3629,11 @@ public class MainActivity extends Activity implements AppAdapter.TileListener, D
                 boolean hasTiles = gridCount > 0 || dockCount > 0;
                 boolean gridReady = grid.getVisibility() != View.VISIBLE || gridCount == 0 || grid.getChildCount() > 0;
                 boolean dockReady = dockCount == 0 || dockRecycler.getChildCount() > 0;
-                boolean focusReady = heroShown || !lastFocusedDock || dockCount == 0;
+                // The shelf only shows for a focused dock tile. A fresh start puts focus on Beranda, and a
+                // remembered top pill keeps it up there: no shelf comes, so waiting for one held every
+                // fresh start for the whole FIRST_FRAME_WAIT_MS ("gave up waiting" with everything else ready).
+                boolean focusGoesToTop = holdBerandaFocus || lastFocusWasTopPill;
+                boolean focusReady = heroShown || !lastFocusedDock || dockCount == 0 || focusGoesToTop;
                 boolean whole = hasTiles && gridReady && dockReady && parked
                         && (wallBitmap != null || !expectsWallpaper) && focusReady;
                 if (!whole && android.os.SystemClock.uptimeMillis() - start < FIRST_FRAME_WAIT_MS) {
